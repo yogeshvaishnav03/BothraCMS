@@ -681,11 +681,6 @@ export default function AuditPage() {
             </div>
           </div>
         </div>
-                <X className="w-3.5 h-3.5" />
-              </button>
-            )}
-          </div>
-        </div>
 
         {/* Audit Log Table */}
         {error ? (

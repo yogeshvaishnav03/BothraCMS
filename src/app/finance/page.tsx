@@ -201,15 +201,35 @@ export default function FinancePage() {
     recipientName?: string;
   } | null>(null);
 
-  // Bill Modal state
+  // Bill Modal & Edit Bill state
   const [showBillModal, setShowBillModal] = useState(false);
   const [editingBill, setEditingBill] = useState<any>(null);
+  const [showEditBillModal, setShowEditBillModal] = useState(false);
   const [editBillReason, setEditBillReason] = useState("");
   const [editBillNumber, setEditBillNumber] = useState("");
+  const [editBillPartyId, setEditBillPartyId] = useState("");
+  const [editBillProjectId, setEditBillProjectId] = useState("");
   const [editBillDate, setEditBillDate] = useState("");
   const [editBillDueDate, setEditBillDueDate] = useState("");
+  const [editBillAmount, setEditBillAmount] = useState("");
   const [editBillNotes, setEditBillNotes] = useState("");
   const [editBillCostHead, setEditBillCostHead] = useState("");
+
+  // Payment Edit state
+  const [editingPayment, setEditingPayment] = useState<any>(null);
+  const [showEditPaymentModal, setShowEditPaymentModal] = useState(false);
+  const [editPaymentReason, setEditPaymentReason] = useState("");
+  const [editPaymentDate, setEditPaymentDate] = useState("");
+  const [editPaymentAmount, setEditPaymentAmount] = useState("");
+  const [editPaymentMethod, setEditPaymentMethod] = useState<"BANK_TRANSFER" | "UPI" | "CASH" | "CHEQUE" | "NEFT_RTGS">("BANK_TRANSFER");
+  const [editPaymentAccount, setEditPaymentAccount] = useState("");
+  const [editPaymentCustomAccount, setEditPaymentCustomAccount] = useState("");
+  const [editPaymentRef, setEditPaymentRef] = useState("");
+  const [editPaymentCostHead, setEditPaymentCostHead] = useState("");
+  const [editPaymentNotes, setEditPaymentNotes] = useState("");
+  const [editPaymentRecipientName, setEditPaymentRecipientName] = useState("");
+  const [editPaymentPartyId, setEditPaymentPartyId] = useState("");
+  const [editPaymentProjectId, setEditPaymentProjectId] = useState("");
   const [billPartyId, setBillPartyId] = useState("");
   const [billProjectId, setBillProjectId] = useState("");
   const [billNumber, setBillNumber] = useState("");
@@ -437,6 +457,8 @@ export default function FinancePage() {
         setShowExpenseModal(false);
         setSettlingEntry(null);
         setShowBillModal(false);
+        setShowEditBillModal(false);
+        setShowEditPaymentModal(false);
         setShowReverseModal(false);
         setAttachmentTarget(null);
         setApprovePaymentTarget(null);
@@ -444,7 +466,7 @@ export default function FinancePage() {
         setReRequestPaymentTarget(null);
       }
     };
-    if (showPaymentModal || showExpenseModal || showBillModal || showReverseModal || attachmentTarget || approvePaymentTarget || rejectPaymentTarget || reRequestPaymentTarget) {
+    if (showPaymentModal || showExpenseModal || showBillModal || showEditBillModal || showEditPaymentModal || showReverseModal || attachmentTarget || approvePaymentTarget || rejectPaymentTarget || reRequestPaymentTarget) {
       document.body.style.overflow = "hidden";
       window.addEventListener("keydown", handleKeyDown);
       return () => {
@@ -452,7 +474,7 @@ export default function FinancePage() {
         window.removeEventListener("keydown", handleKeyDown);
       };
     }
-  }, [showPaymentModal, showExpenseModal, showBillModal, showReverseModal, attachmentTarget, approvePaymentTarget, rejectPaymentTarget, reRequestPaymentTarget]);
+  }, [showPaymentModal, showExpenseModal, showBillModal, showEditBillModal, showEditPaymentModal, showReverseModal, attachmentTarget, approvePaymentTarget, rejectPaymentTarget, reRequestPaymentTarget]);
 
   // Ask the server what TDS this payment would hold back, as the form changes.
   useEffect(() => {
@@ -765,6 +787,139 @@ export default function FinancePage() {
     }
   };
 
+  // Open Edit Bill Modal
+  const handleOpenEditBill = (b: any) => {
+    setEditingBill(b);
+    setEditBillNumber(b.billNumber || "");
+    setEditBillPartyId(b.partyId || "");
+    setEditBillProjectId(b.projectId || "");
+    setEditBillDate(b.billDate ? new Date(b.billDate).toISOString().split("T")[0] : "");
+    setEditBillDueDate(b.dueDate ? new Date(b.dueDate).toISOString().split("T")[0] : "");
+    setEditBillAmount(b.totalAmount ? String(b.totalAmount / 100) : "");
+    setEditBillCostHead(b.costHead || "");
+    setEditBillNotes(b.notes || "");
+    setEditBillReason("");
+    setShowEditBillModal(true);
+  };
+
+  // Submit Edit Bill
+  const handleEditBillSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingBill) return;
+    if (!editBillReason || editBillReason.trim().length < 5) {
+      setErrorMessage("A justification reason (minimum 5 characters) is required for modifying an official bill record");
+      return;
+    }
+    setSubmitting(true);
+    setErrorMessage(null);
+    try {
+      const payload: any = {
+        billNumber: editBillNumber.trim(),
+        partyId: editBillPartyId,
+        projectId: editBillProjectId || null,
+        billDate: editBillDate || undefined,
+        dueDate: editBillDueDate || null,
+        totalAmount: editBillAmount ? Math.round(Number(editBillAmount) * 100) : undefined,
+        costHead: editBillCostHead || null,
+        notes: editBillNotes || null,
+        reason: editBillReason.trim(),
+      };
+
+      const res = await fetch(`/api/finance/bills/${editingBill.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        setErrorMessage(data.error?.message || "Failed to update bill record");
+      } else {
+        setStatusMessage(`Bill #${editBillNumber} updated successfully with change history recorded.`);
+        setShowEditBillModal(false);
+        setEditingBill(null);
+        setEditBillReason("");
+        loadData();
+      }
+    } catch (err: any) {
+      setErrorMessage(err.message || "An unexpected error occurred while modifying the bill");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  // Open Edit Payment Modal
+  const handleOpenEditPayment = (p: any) => {
+    setEditingPayment(p);
+    setEditPaymentAmount(p.amount ? String(p.amount / 100) : "");
+    setEditPaymentDate(p.paymentDate ? new Date(p.paymentDate).toISOString().split("T")[0] : "");
+    setEditPaymentMethod(p.method || "BANK_TRANSFER");
+    setEditPaymentAccount(p.payingAccount || "HDFC Bank Operating A/C (A/C: ...4421)");
+    setEditPaymentCustomAccount("");
+    setEditPaymentRef(p.referenceNumber || "");
+    setEditPaymentCostHead(p.costHead || "CEMENT_BINDING");
+    setEditPaymentNotes(p.notes || p.approvalQuery || "");
+    setEditPaymentRecipientName(p.recipientName || p.party?.name || "");
+    setEditPaymentPartyId(p.partyId || "");
+    setEditPaymentProjectId(p.projectId || "");
+    setEditPaymentReason("");
+    setShowEditPaymentModal(true);
+  };
+
+  // Submit Edit Payment
+  const handleEditPaymentSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingPayment) return;
+    if (!editPaymentReason || editPaymentReason.trim().length < 5) {
+      setErrorMessage("A justification reason (minimum 5 characters) is required for modifying an official payment record");
+      return;
+    }
+    setSubmitting(true);
+    setErrorMessage(null);
+    try {
+      const finalAccount =
+        editPaymentAccount === "CUSTOM"
+          ? editPaymentCustomAccount.trim()
+          : editPaymentAccount;
+
+      const payload: any = {
+        amount: editPaymentAmount ? Math.round(Number(editPaymentAmount) * 100) : undefined,
+        paymentDate: editPaymentDate || undefined,
+        method: editPaymentMethod,
+        payingAccount: finalAccount || null,
+        referenceNumber: editPaymentRef.trim(),
+        costHead: editPaymentCostHead || null,
+        notes: editPaymentNotes || null,
+        approvalQuery: editPaymentNotes || null,
+        recipientName: editPaymentRecipientName || null,
+        partyId: editPaymentPartyId || null,
+        projectId: editPaymentProjectId || null,
+        reason: editPaymentReason.trim(),
+      };
+
+      const res = await fetch(`/api/finance/payments/${editingPayment.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        setErrorMessage(data.error?.message || "Failed to update payment record");
+      } else {
+        setStatusMessage(`Payment #${editPaymentRef} updated successfully with change history recorded.`);
+        setShowEditPaymentModal(false);
+        setEditingPayment(null);
+        setEditPaymentReason("");
+        loadData();
+      }
+    } catch (err: any) {
+      setErrorMessage(err.message || "An unexpected error occurred while modifying the payment");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   // Map of target payment id -> total settled / reimbursed amount in paise
   const settlementMap = useMemo(() => {
     const map = new Map<string, number>();
@@ -823,30 +978,39 @@ export default function FinancePage() {
     }
   }, [bills, handleOpenPayForBill]);
 
-  const renderPayingAccountOptions = () => {
-    if (configuredBankAccounts.length > 0) {
-      return (
-        <>
-          {configuredBankAccounts.map((b) => {
-            const val = `${b.bankName} - ${b.accountHolder} (A/C: ...${b.accountLast4})`;
-            return (
-              <option key={b.id} value={val}>
-                {val}
-              </option>
-            );
-          })}
-          <option value="Site Office Petty Cash Wallet">Site Office Petty Cash Wallet</option>
-          <option value="Supervisor Out-of-Pocket">Supervisor Out-of-Pocket / Personal UPI</option>
-          <option value="CUSTOM">Other / Custom Bank Account...</option>
-        </>
-      );
-    }
+  const renderPayingAccountOptions = (extraValue?: string) => {
+    const defaultAccounts =
+      configuredBankAccounts.length > 0
+        ? configuredBankAccounts.map(
+            (b) => `${b.bankName} - ${b.accountHolder} (A/C: ...${b.accountLast4})`
+          )
+        : [
+            "HDFC Bank Operating A/C (A/C: ...4421)",
+            "ICICI Bank Project Escrow A/C (A/C: ...9012)",
+            "State Bank of India CMS Current A/C (A/C: ...1109)",
+          ];
+
+    const standardOptions = [
+      ...defaultAccounts,
+      "Site Office Petty Cash Wallet",
+      "Supervisor Out-of-Pocket",
+      "CUSTOM",
+    ];
+
+    const hasExtra = extraValue && !standardOptions.includes(extraValue);
 
     return (
       <>
-        <option value="HDFC Bank Operating A/C (A/C: ...4421)">HDFC Bank Operating A/C (A/C: ...4421)</option>
-        <option value="ICICI Bank Project Escrow A/C (A/C: ...9012)">ICICI Bank Project Escrow A/C (A/C: ...9012)</option>
-        <option value="State Bank of India CMS Current A/C (A/C: ...1109)">State Bank of India CMS Current A/C (A/C: ...1109)</option>
+        {hasExtra && (
+          <option key="extra-val" value={extraValue}>
+            {extraValue} (Current Record)
+          </option>
+        )}
+        {defaultAccounts.map((val) => (
+          <option key={val} value={val}>
+            {val}
+          </option>
+        ))}
         <option value="Site Office Petty Cash Wallet">Site Office Petty Cash Wallet</option>
         <option value="Supervisor Out-of-Pocket">Supervisor Out-of-Pocket / Personal UPI</option>
         <option value="CUSTOM">Other / Custom Bank Account...</option>
@@ -2845,6 +3009,17 @@ export default function FinancePage() {
                           </td>
                           <td className="py-3 px-4 text-right whitespace-nowrap">
                             <div className="flex items-center justify-end gap-1.5">
+                              {(canWriteFinance || canSuperAdminAct) && !isReversed && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenEditPayment(p)}
+                                  className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer"
+                                  title="Edit Payment Record (Requires justification reason)"
+                                >
+                                  <Edit2 className="w-3 h-3 text-slate-500" />
+                                  <span>Edit</span>
+                                </button>
+                              )}
                               <button
                                 onClick={() =>
                                   setAttachmentTarget({
@@ -3193,7 +3368,18 @@ export default function FinancePage() {
                               <span>Receipts & Docs</span>
                             </button>
 
-                            <div className="flex items-center gap-1.5 ml-auto">
+                            <div className="flex items-center gap-1.5 ml-auto flex-wrap">
+                              {(canWriteFinance || canSuperAdminAct) && !isReversed && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenEditPayment(p)}
+                                  className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer"
+                                  title="Edit Payment Record (Requires justification reason)"
+                                >
+                                  <Edit2 className="w-3 h-3 text-slate-500" />
+                                  <span>Edit</span>
+                                </button>
+                              )}
                               {isPending && canSuperAdminAct ? (
                                 <>
                                   <button
@@ -3585,6 +3771,17 @@ export default function FinancePage() {
                                 <span>Generate Bill</span>
                               </button>
                             )}
+                            {(canWriteFinance || canSuperAdminAct) && (
+                              <button
+                                type="button"
+                                onClick={() => handleOpenEditBill(b)}
+                                className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer"
+                                title="Edit Bill Record (Requires justification reason)"
+                              >
+                                <Edit2 className="w-3 h-3 text-slate-500" />
+                                <span>Edit</span>
+                              </button>
+                            )}
                             <button
                               onClick={() =>
                                 setAttachmentTarget({
@@ -3773,7 +3970,18 @@ export default function FinancePage() {
                             : "Balance Due"}
                         </span>
 
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          {(canWriteFinance || canSuperAdminAct) && (
+                            <button
+                              type="button"
+                              onClick={() => handleOpenEditBill(b)}
+                              className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 transition cursor-pointer"
+                              title="Edit Bill Record (Requires justification reason)"
+                            >
+                              <Edit2 className="w-3.5 h-3.5 text-slate-500" />
+                              <span>Edit</span>
+                            </button>
+                          )}
                           {(canWriteFinance || canSuperAdminAct) && b.outstandingAmount > 0 && (
                             <button
                               type="button"
@@ -6240,6 +6448,528 @@ export default function FinancePage() {
                             ? "Submit for Approval (₹20,000+)"
                             : "Save Expense (Paid)"}
                         </span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
+
+        {/* Modal: Edit Bill Record */}
+        {showEditBillModal && editingBill && (
+          <div className="fixed inset-0 z-[70] bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto animate-fade-in">
+            <div className="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-slate-200 max-h-[92dvh] flex flex-col overflow-hidden animate-scale-in">
+              {/* Header */}
+              <div className="flex items-center justify-between gap-2 p-4 sm:p-5 border-b border-slate-100 shrink-0 bg-white">
+                <div className="font-bold text-slate-900 text-base sm:text-lg flex items-center gap-2 min-w-0">
+                  <div className="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                    <Edit2 className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <span className="truncate block">Edit Bill #{editingBill.billNumber}</span>
+                    <span className="text-[11px] font-normal text-slate-500 block">
+                      Permanent change audit trail will be recorded
+                    </span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowEditBillModal(false);
+                    setEditingBill(null);
+                  }}
+                  className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 shrink-0 cursor-pointer transition"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              {/* Form Content */}
+              <form onSubmit={handleEditBillSubmit} className="p-4 sm:p-5 overflow-y-auto space-y-4 flex-1">
+                {/* Audit Notice Banner */}
+                <div className="p-3 bg-amber-50/80 border border-amber-200/80 rounded-xl flex items-start gap-2.5 text-xs text-amber-900">
+                  <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                  <div>
+                    <span className="font-bold">Audit Trail Enforcement:</span> All modifications are tracked with your user identity, previous and updated values, timestamp, and mandatory justification reason.
+                  </div>
+                </div>
+
+                {/* Bill Number & Party */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                      Bill / Invoice # <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={editBillNumber}
+                      onChange={(e) => setEditBillNumber(e.target.value)}
+                      placeholder="e.g. INV-2026-001"
+                      className="w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-amber-500"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                      Vendor / Contractor <span className="text-rose-500">*</span>
+                    </label>
+                    <select
+                      value={editBillPartyId}
+                      onChange={(e) => setEditBillPartyId(e.target.value)}
+                      required
+                      className="w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-amber-500"
+                    >
+                      <option value="">Select Vendor...</option>
+                      {parties.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name} ({p.type})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                {/* Project Site & Total Amount */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                      Project Site
+                    </label>
+                    <select
+                      value={editBillProjectId}
+                      onChange={(e) => setEditBillProjectId(e.target.value)}
+                      className="w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-amber-500"
+                    >
+                      <option value="">-- General / Office --</option>
+                      {sites.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.name} ({s.code || "SITE"})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                      Total Bill Amount (₹) <span className="text-rose-500">*</span>
+                    </label>
+                    <div className="relative">
+                      <span className="absolute left-3 top-2.5 text-slate-400 font-bold text-sm">₹</span>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        required
+                        value={editBillAmount}
+                        onChange={(e) => setEditBillAmount(e.target.value)}
+                        placeholder="0.00"
+                        className="w-full bg-slate-50 border border-slate-200 rounded-lg pl-7 pr-3 py-2.5 text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Dates: Bill Date & Due Date */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                      Bill Date <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                      type="date"
+                      required
+                      value={editBillDate}
+                      onChange={(e) => setEditBillDate(e.target.value)}
+                      className="w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-amber-500"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                      Due Date (Optional)
+                    </label>
+                    <input
+                      type="date"
+                      value={editBillDueDate}
+                      onChange={(e) => setEditBillDueDate(e.target.value)}
+                      className="w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-amber-500"
+                    />
+                  </div>
+                </div>
+
+                {/* Cost Head / Category */}
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                    Cost Head / Category
+                  </label>
+                  <select
+                    value={editBillCostHead}
+                    onChange={(e) => setEditBillCostHead(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-amber-500"
+                  >
+                    <option value="">-- Select Category --</option>
+                    {EXPENSE_CATEGORY_GROUPS.map((g) => (
+                      <optgroup key={g.group} label={g.group}>
+                        {g.options.map((opt) => (
+                          <option key={opt.value} value={opt.value}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </optgroup>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Notes */}
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                    Notes / Remarks
+                  </label>
+                  <input
+                    type="text"
+                    value={editBillNotes}
+                    onChange={(e) => setEditBillNotes(e.target.value)}
+                    placeholder="Optional notes regarding this bill"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-amber-500"
+                  />
+                </div>
+
+                {/* Mandatory Justification Reason */}
+                <div className="bg-amber-50/50 p-3.5 rounded-xl border border-amber-200">
+                  <label className="block text-xs font-bold text-slate-800 uppercase mb-1 flex items-center justify-between">
+                    <span className="flex items-center gap-1">
+                      <span>Reason for Editing Bill</span>
+                      <span className="text-rose-500">*</span>
+                    </span>
+                    <span className={`text-[10px] font-mono ${editBillReason.trim().length >= 5 ? "text-emerald-600 font-bold" : "text-amber-700"}`}>
+                      {editBillReason.trim().length}/5 chars min
+                    </span>
+                  </label>
+                  <textarea
+                    rows={2}
+                    required
+                    value={editBillReason}
+                    onChange={(e) => setEditBillReason(e.target.value)}
+                    placeholder="Provide justification for this change (e.g. Corrected invoice total as per revised tax credit invoice from vendor)"
+                    className="w-full bg-white border border-amber-300 rounded-lg p-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-amber-500"
+                  />
+                  <p className="text-[11px] text-slate-500 mt-1">
+                    This reason will be permanently saved in the immutable change audit log.
+                  </p>
+                </div>
+
+                {/* Actions Footer */}
+                <div className="pt-2 flex items-center justify-end gap-2 border-t border-slate-100">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowEditBillModal(false);
+                      setEditingBill(null);
+                    }}
+                    className="px-4 py-2 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-100 font-bold text-xs transition cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={submitting || editBillReason.trim().length < 5}
+                    className="px-5 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 disabled:bg-slate-200 disabled:text-slate-400 text-slate-950 font-black text-xs shadow-sm transition flex items-center justify-center gap-1.5 cursor-pointer disabled:cursor-not-allowed"
+                  >
+                    {submitting ? (
+                      <>
+                        <div className="w-3.5 h-3.5 border-2 border-slate-950 border-t-transparent rounded-full animate-spin shrink-0" />
+                        <span>Updating...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Check className="w-4 h-4 shrink-0 stroke-[3]" />
+                        <span>Save Changes</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
+
+        {/* Modal: Edit Payment Record */}
+        {showEditPaymentModal && editingPayment && (
+          <div className="fixed inset-0 z-[70] bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto animate-fade-in">
+            <div className="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-slate-200 max-h-[92dvh] flex flex-col overflow-hidden animate-scale-in">
+              {/* Header */}
+              <div className="flex items-center justify-between gap-2 p-4 sm:p-5 border-b border-slate-100 shrink-0 bg-white">
+                <div className="font-bold text-slate-900 text-base sm:text-lg flex items-center gap-2 min-w-0">
+                  <div className="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+                    <Edit2 className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <span className="truncate block">Edit Payment #{editingPayment.referenceNumber}</span>
+                    <span className="text-[11px] font-normal text-slate-500 block">
+                      Permanent change audit trail will be recorded
+                    </span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowEditPaymentModal(false);
+                    setEditingPayment(null);
+                  }}
+                  className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 shrink-0 cursor-pointer transition"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              {/* Form Content */}
+              <form onSubmit={handleEditPaymentSubmit} className="p-4 sm:p-5 overflow-y-auto space-y-4 flex-1">
+                {/* Audit Notice Banner */}
+                <div className="p-3 bg-amber-50/80 border border-amber-200/80 rounded-xl flex items-start gap-2.5 text-xs text-amber-900">
+                  <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                  <div>
+                    <span className="font-bold">Audit Trail Enforcement:</span> All modifications are tracked with your user identity, previous and updated values, timestamp, and mandatory justification reason.
+                  </div>
+                </div>
+
+                {/* Amount & Date */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                      Payment Amount (₹) <span className="text-rose-500">*</span>
+                    </label>
+                    <div className="relative">
+                      <span className="absolute left-3 top-2.5 text-slate-400 font-bold text-sm">₹</span>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        required
+                        value={editPaymentAmount}
+                        onChange={(e) => setEditPaymentAmount(e.target.value)}
+                        placeholder="0.00"
+                        className="w-full bg-slate-50 border border-slate-200 rounded-lg pl-7 pr-3 py-2.5 text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                      Payment Date <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                      type="date"
+                      required
+                      value={editPaymentDate}
+                      onChange={(e) => setEditPaymentDate(e.target.value)}
+                      className="w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-amber-500"
+                    />
+                  </div>
+                </div>
+
+                {/* Payment Method & UTR / Ref Number */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                      Payment Method <span className="text-rose-500">*</span>
+                    </label>
+                    <select
+                      value={editPaymentMethod}
+                      onChange={(e) => setEditPaymentMethod(e.target.value as any)}
+                      required
+                      className="w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-amber-500"
+                    >
+                      <option value="BANK_TRANSFER">Bank Transfer / NEFT / RTGS</option>
+                      <option value="UPI">UPI (GPay, PhonePe, Paytm)</option>
+                      <option value="CHEQUE">Cheque</option>
+                      <option value="CASH">Cash</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                      Reference / UTR # <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={editPaymentRef}
+                      onChange={(e) => setEditPaymentRef(e.target.value)}
+                      placeholder="e.g. UTR / Cheque / Txn ID"
+                      className="w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-amber-500"
+                    />
+                  </div>
+                </div>
+
+                {/* Paid From Account */}
+                <div>
+                  <label className="text-xs font-semibold text-slate-700 uppercase mb-1 flex items-center gap-1.5">
+                    <Landmark className="w-3.5 h-3.5 text-slate-600 shrink-0" />
+                    <span>Paid From (Bank / Cash Account) *</span>
+                  </label>
+                  <select
+                    value={editPaymentAccount}
+                    onChange={(e) => setEditPaymentAccount(e.target.value)}
+                    required
+                    className="w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-amber-500"
+                  >
+                    {renderPayingAccountOptions(editPaymentAccount)}
+                  </select>
+
+                  {editPaymentAccount === "CUSTOM" && (
+                    <input
+                      type="text"
+                      required
+                      placeholder="Enter Bank Name, Branch & Account details"
+                      value={editPaymentCustomAccount}
+                      onChange={(e) => setEditPaymentCustomAccount(e.target.value)}
+                      className="w-full mt-2 bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-sm font-medium"
+                    />
+                  )}
+                </div>
+
+                {/* Payee / Party & Project Site */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                      Payee / Vendor
+                    </label>
+                    <select
+                      value={editPaymentPartyId}
+                      onChange={(e) => {
+                        setEditPaymentPartyId(e.target.value);
+                        const sel = parties.find((p) => p.id === e.target.value);
+                        if (sel) setEditPaymentRecipientName(sel.name);
+                      }}
+                      className="w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-amber-500"
+                    >
+                      <option value="">-- Manual / Direct Recipient --</option>
+                      {parties.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name} ({p.type})
+                        </option>
+                      ))}
+                    </select>
+                    {!editPaymentPartyId && (
+                      <input
+                        type="text"
+                        value={editPaymentRecipientName}
+                        onChange={(e) => setEditPaymentRecipientName(e.target.value)}
+                        placeholder="Recipient Name"
+                        className="w-full mt-1.5 bg-slate-50 border border-slate-200 rounded-lg p-2 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-amber-500"
+                      />
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                      Project Site
+                    </label>
+                    <select
+                      value={editPaymentProjectId}
+                      onChange={(e) => setEditPaymentProjectId(e.target.value)}
+                      className="w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-amber-500"
+                    >
+                      <option value="">-- General / Office --</option>
+                      {sites.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.name} ({s.code || "SITE"})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                {/* Cost Head / Category */}
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                    Cost Head / Category
+                  </label>
+                  <select
+                    value={editPaymentCostHead}
+                    onChange={(e) => setEditPaymentCostHead(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-amber-500"
+                  >
+                    <option value="">-- Select Category --</option>
+                    {EXPENSE_CATEGORY_GROUPS.map((g) => (
+                      <optgroup key={g.group} label={g.group}>
+                        {g.options.map((opt) => (
+                          <option key={opt.value} value={opt.value}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </optgroup>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Notes */}
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                    Notes / Remarks
+                  </label>
+                  <input
+                    type="text"
+                    value={editPaymentNotes}
+                    onChange={(e) => setEditPaymentNotes(e.target.value)}
+                    placeholder="Optional notes or reference query"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-amber-500"
+                  />
+                </div>
+
+                {/* Mandatory Justification Reason */}
+                <div className="bg-amber-50/50 p-3.5 rounded-xl border border-amber-200">
+                  <label className="block text-xs font-bold text-slate-800 uppercase mb-1 flex items-center justify-between">
+                    <span className="flex items-center gap-1">
+                      <span>Reason for Editing Payment</span>
+                      <span className="text-rose-500">*</span>
+                    </span>
+                    <span className={`text-[10px] font-mono ${editPaymentReason.trim().length >= 5 ? "text-emerald-600 font-bold" : "text-amber-700"}`}>
+                      {editPaymentReason.trim().length}/5 chars min
+                    </span>
+                  </label>
+                  <textarea
+                    rows={2}
+                    required
+                    value={editPaymentReason}
+                    onChange={(e) => setEditPaymentReason(e.target.value)}
+                    placeholder="Provide justification for this change (e.g. Corrected UTR reference number per bank settlement confirmation slip)"
+                    className="w-full bg-white border border-amber-300 rounded-lg p-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-amber-500"
+                  />
+                  <p className="text-[11px] text-slate-500 mt-1">
+                    This reason will be permanently saved in the immutable change audit log.
+                  </p>
+                </div>
+
+                {/* Actions Footer */}
+                <div className="pt-2 flex items-center justify-end gap-2 border-t border-slate-100">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowEditPaymentModal(false);
+                      setEditingPayment(null);
+                    }}
+                    className="px-4 py-2 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-100 font-bold text-xs transition cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={submitting || editPaymentReason.trim().length < 5}
+                    className="px-5 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 disabled:bg-slate-200 disabled:text-slate-400 text-slate-950 font-black text-xs shadow-sm transition flex items-center justify-center gap-1.5 cursor-pointer disabled:cursor-not-allowed"
+                  >
+                    {submitting ? (
+                      <>
+                        <div className="w-3.5 h-3.5 border-2 border-slate-950 border-t-transparent rounded-full animate-spin shrink-0" />
+                        <span>Updating...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Check className="w-4 h-4 shrink-0 stroke-[3]" />
+                        <span>Save Changes</span>
                       </>
                     )}
                   </button>

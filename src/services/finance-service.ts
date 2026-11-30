@@ -20,14 +20,37 @@ export interface UpdateBillInput {
   organizationId: string;
   billId: string;
   partyId?: string;
-  projectId?: string;
+  projectId?: string | null;
   billNumber?: string;
   billDate?: Date;
-  dueDate?: Date;
+  dueDate?: Date | null;
+  totalAmount?: number; // paise
   lines?: BillLineInput[];
-  notes?: string;
+  notes?: string | null;
   costHead?: string | null;
   gst?: { rate?: number | null; interState?: boolean | null; itcEligible?: boolean; reverseCharge?: boolean } | null;
+  reason: string;
+  userId: string;
+  role: Role;
+  permissions?: Permission[];
+}
+
+export interface UpdatePaymentInput {
+  organizationId: string;
+  paymentId: string;
+  partyId?: string | null;
+  projectId?: string | null;
+  recipientType?: string | null;
+  recipientName?: string | null;
+  payingAccount?: string | null;
+  paymentDate?: Date;
+  amount?: number; // paise
+  currency?: string;
+  method?: string;
+  referenceNumber?: string;
+  costHead?: string | null;
+  notes?: string | null;
+  approvalQuery?: string | null;
   reason: string;
   userId: string;
   role: Role;
@@ -678,6 +701,10 @@ export class FinanceService {
     let gstFields: Record<string, unknown> = {};
     let lineTax: { gstRate: number | null; taxAmount: number }[] = [];
     let linesTotal = 0;
+
+    if (input.totalAmount !== undefined && (!input.lines || input.lines.length === 0)) {
+      calculatedTotal = roundPaise(input.totalAmount);
+    }
 
     if (input.lines && input.lines.length > 0) {
       linesTotal = roundPaise(
@@ -1331,6 +1358,105 @@ export class FinanceService {
   }
 
   /**
+   * Modifies an existing payment record with justification tracking and immutable audit log.
+   */
+  static async updatePayment(input: UpdatePaymentInput) {
+    assertPermission({ role: input.role, permissions: input.permissions }, "finance:write");
+
+    if (!input.reason || input.reason.trim().length < 5) {
+      throw new Error("A justification reason of at least 5 characters is mandatory for modifying an official payment record");
+    }
+
+    const existingPayment = await prisma.payment.findFirst({
+      where: { id: input.paymentId, organizationId: input.organizationId },
+      include: {
+        allocations: { where: { reversedAt: null } },
+        party: true,
+      },
+    });
+
+    if (!existingPayment) {
+      throw new Error("NotFound: Payment not found or outside organization scope");
+    }
+
+    if (existingPayment.status === "REVERSED") {
+      throw new Error("Cannot edit a reversed payment record");
+    }
+
+    // Check if new amount is lower than allocated amount
+    const alreadyAllocated = existingPayment.allocations.reduce(
+      (sum: number, a: any) => sum + (a.amount || 0),
+      0
+    );
+
+    if (input.amount !== undefined) {
+      const newAmountPaise = roundPaise(input.amount);
+      if (newAmountPaise < alreadyAllocated) {
+        throw new Error(
+          `Payment amount (₹${(newAmountPaise / 100).toFixed(2)}) cannot be reduced below the amount already allocated to bills (₹${(alreadyAllocated / 100).toFixed(2)}).`
+        );
+      }
+    }
+
+    return await prisma.$transaction(async (tx: any) => {
+      const updateData: any = {};
+      if (input.paymentDate) updateData.paymentDate = input.paymentDate;
+      if (input.amount !== undefined) updateData.amount = roundPaise(input.amount);
+      if (input.currency) updateData.currency = input.currency;
+      if (input.method) updateData.method = input.method;
+      if (input.payingAccount !== undefined) updateData.payingAccount = input.payingAccount;
+      if (input.referenceNumber !== undefined) updateData.referenceNumber = input.referenceNumber;
+      if (input.costHead !== undefined) updateData.costHead = input.costHead;
+      if (input.notes !== undefined) updateData.notes = input.notes;
+      if (input.approvalQuery !== undefined) updateData.approvalQuery = input.approvalQuery;
+      if (input.recipientName !== undefined) updateData.recipientName = input.recipientName;
+      if (input.recipientType !== undefined) updateData.recipientType = input.recipientType;
+      if (input.partyId !== undefined) updateData.partyId = input.partyId;
+      if (input.projectId !== undefined) updateData.projectId = input.projectId;
+
+      const updatedPayment = await tx.payment.update({
+        where: { id: existingPayment.id },
+        data: updateData,
+        include: { allocations: true, party: true, project: true },
+      });
+
+      await tx.auditEvent.create({
+        data: {
+          organizationId: input.organizationId,
+          actorUserId: input.userId,
+          action: "PAYMENT_UPDATED",
+          entityType: "PAYMENT",
+          entityId: updatedPayment.id,
+          reason: input.reason.trim(),
+          beforeJson: JSON.stringify({
+            amount: existingPayment.amount,
+            method: existingPayment.method,
+            payingAccount: existingPayment.payingAccount,
+            referenceNumber: existingPayment.referenceNumber,
+            paymentDate: existingPayment.paymentDate,
+            notes: existingPayment.notes,
+            costHead: existingPayment.costHead,
+            partyId: existingPayment.partyId,
+          }),
+          afterJson: JSON.stringify({
+            amount: updatedPayment.amount,
+            method: updatedPayment.method,
+            payingAccount: updatedPayment.payingAccount,
+            referenceNumber: updatedPayment.referenceNumber,
+            paymentDate: updatedPayment.paymentDate,
+            notes: updatedPayment.notes,
+            costHead: updatedPayment.costHead,
+            partyId: updatedPayment.partyId,
+            reason: input.reason.trim(),
+          }),
+        },
+      });
+
+      return updatedPayment;
+    });
+  }
+
+  /**
    * Retrieves single-source-of-truth party statement
    */
   static async getPartyStatement(organizationId: string, partyId: string) {
@@ -1440,3 +1566,4 @@ export class FinanceService {
 }
 
 export const updateBill = FinanceService.updateBill;
+export const updatePayment = FinanceService.updatePayment;

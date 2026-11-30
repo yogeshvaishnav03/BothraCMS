@@ -16,6 +16,7 @@ const updateBillSchema = z.object({
   dueDate: z.string().optional().nullable(),
   costHead: z.enum(COST_HEAD_KEYS).optional().nullable(),
   notes: z.string().optional().nullable(),
+  totalAmount: z.number().positive().optional(),
   reason: z.string().min(5, "A detailed reason (minimum 5 characters) is required for modifying an official bill record"),
   gst: z
     .object({
@@ -115,6 +116,7 @@ async function handleUpdate(req: NextRequest, billId: string) {
       billDate: data.billDate ? new Date(data.billDate) : undefined,
       dueDate: data.dueDate ? new Date(data.dueDate) : undefined,
       costHead: data.costHead,
+      totalAmount: data.totalAmount ? Math.round(data.totalAmount) : undefined,
       notes: data.notes || undefined,
       gst: data.gst,
       lines: data.lines as any,
