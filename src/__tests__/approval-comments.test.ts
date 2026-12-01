@@ -227,6 +227,9 @@ describe("Approval Requests - Questions & Comments Thread", () => {
     });
     expect(notif).toBeTruthy();
     expect(notif?.message).toContain("Why do we need 18 TON urgently today?");
+    expect(notif?.href).toContain(`openApprovalId=${encodeURIComponent(materialRequest.id)}`);
+    expect(notif?.href).toContain("openApprovalType=MATERIAL_REQUEST");
+    expect(notif?.href).toContain("focusComments=1");
   });
 
   it("allows requester (Site Supervisor) to reply and notifies Super Admin", async () => {
@@ -255,6 +258,8 @@ describe("Approval Requests - Questions & Comments Thread", () => {
     });
     expect(notifForAdmin).toBeTruthy();
     expect(notifForAdmin?.message).toContain("Basement retaining wall masonry");
+    expect(notifForAdmin?.href).toContain(`openApprovalId=${encodeURIComponent(materialRequest.id)}`);
+    expect(notifForAdmin?.href).toContain("focusComments=1");
   });
 
   it("returns comments chronologically inside GET /api/approvals and GET /api/approvals/comments", async () => {

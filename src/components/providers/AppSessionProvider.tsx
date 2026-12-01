@@ -23,6 +23,9 @@ export interface AlertToastState {
   href: string;
   severity?: string;
   createdAt?: string;
+  type?: string;
+  entityType?: string;
+  entityId?: string;
 }
 
 interface AppSessionContextValue {
@@ -295,6 +298,9 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
                 href: latest.href || "/",
                 severity: latest.severity,
                 createdAt: latest.createdAt,
+                type: latest.type,
+                entityType: latest.entityType,
+                entityId: latest.entityId,
               });
               playAlertChime();
 

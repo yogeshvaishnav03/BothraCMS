@@ -51,6 +51,13 @@ export default function ApprovalsWidget({
   const [commentingId, setCommentingId] = useState<string | null>(null);
   const [commentText, setCommentText] = useState("");
   const [commentSubmittingId, setCommentSubmittingId] = useState<string | null>(null);
+  const [pendingOpenTarget, setPendingOpenTarget] = useState<{
+    entityId: string;
+    entityType?: string;
+    focusComments?: boolean;
+    refreshed?: boolean;
+  } | null>(null);
+  const [focusCommentsKey, setFocusCommentsKey] = useState(0);
 
   const fetchApprovals = async () => {
     try {
@@ -80,7 +87,93 @@ export default function ApprovalsWidget({
 
   useEffect(() => {
     fetchApprovals();
+
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      const urlId = params.get("openApprovalId");
+      const urlType = params.get("openApprovalType") || "";
+      const urlFocus = params.get("focusComments") === "1";
+
+      if (urlId) {
+        setPendingOpenTarget({ entityId: urlId, entityType: urlType, focusComments: urlFocus });
+        try {
+          sessionStorage.removeItem("buildtrack_open_approval_comment");
+        } catch {
+          // ignore
+        }
+      } else {
+        try {
+          const stored = sessionStorage.getItem("buildtrack_open_approval_comment");
+          if (stored) {
+            sessionStorage.removeItem("buildtrack_open_approval_comment");
+            const parsed = JSON.parse(stored);
+            if (parsed?.entityId && (!parsed.ts || Date.now() - parsed.ts < 120_000)) {
+              setPendingOpenTarget({
+                entityId: parsed.entityId,
+                entityType: parsed.entityType || "",
+                focusComments: parsed.focusComments !== false,
+              });
+            }
+          }
+        } catch {
+          // ignore
+        }
+      }
+
+      const handleOpenApproval = (e: Event) => {
+        const detail = (e as CustomEvent<{ entityId?: string; entityType?: string; focusComments?: boolean }>).detail;
+        if (!detail?.entityId) return;
+        try {
+          sessionStorage.removeItem("buildtrack_open_approval_comment");
+        } catch {
+          // ignore
+        }
+        setPendingOpenTarget({
+          entityId: detail.entityId,
+          entityType: detail.entityType || "",
+          focusComments: detail.focusComments !== false,
+          refreshed: true,
+        });
+        void fetchApprovals();
+      };
+
+      window.addEventListener("openApprovalComments", handleOpenApproval);
+      return () => window.removeEventListener("openApprovalComments", handleOpenApproval);
+    }
   }, []);
+
+  useEffect(() => {
+    if (!pendingOpenTarget || loading) return;
+
+    const match = items.find(
+      (it) =>
+        it.id === pendingOpenTarget.entityId &&
+        (!pendingOpenTarget.entityType ||
+          it.type === pendingOpenTarget.entityType ||
+          (pendingOpenTarget.entityType === "PAYMENT" && it.type === "EXPENSE"))
+    );
+
+    if (match) {
+      setSelectedItem(match);
+      setCommentingId(match.id);
+      if (pendingOpenTarget.focusComments !== false) {
+        setFocusCommentsKey((k) => k + 1);
+      }
+      setPendingOpenTarget(null);
+      if (typeof window !== "undefined" && window.location.search.includes("openApprovalId=")) {
+        const url = new URL(window.location.href);
+        url.searchParams.delete("openApprovalId");
+        url.searchParams.delete("openApprovalType");
+        url.searchParams.delete("focusComments");
+        window.history.replaceState({}, "", url.pathname + url.search + url.hash);
+      }
+    } else if (!pendingOpenTarget.refreshed) {
+      setPendingOpenTarget((prev) => (prev ? { ...prev, refreshed: true } : null));
+      void fetchApprovals();
+    } else {
+      setPendingOpenTarget(null);
+    }
+  }, [pendingOpenTarget, loading, items]);
 
   const handleAction = async (item: ApprovalItem, action: "APPROVE" | "REJECT", reason?: string) => {
     try {
@@ -797,6 +890,7 @@ export default function ApprovalsWidget({
           setSelectedItem(null);
         }}
         onAddComment={handleAddComment}
+        focusCommentsKey={focusCommentsKey}
         actionLoading={Boolean(actionLoading)}
       />
     </div>

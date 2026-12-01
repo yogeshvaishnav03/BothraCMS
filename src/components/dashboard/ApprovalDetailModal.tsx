@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import {
@@ -172,6 +172,7 @@ interface ApprovalDetailModalProps {
   onReject?: (item: ApprovalItem, reason?: string) => Promise<void> | void;
   onReRequest?: (item: ApprovalItem, note: string, amount?: number) => Promise<void> | void;
   onAddComment?: (item: ApprovalItem, message: string) => Promise<void> | void;
+  focusCommentsKey?: number;
   actionLoading?: boolean;
 }
 
@@ -184,6 +185,7 @@ export default function ApprovalDetailModal({
   onReject,
   onReRequest,
   onAddComment,
+  focusCommentsKey = 0,
   actionLoading = false,
 }: ApprovalDetailModalProps) {
   const [mounted, setMounted] = useState(false);
@@ -195,10 +197,29 @@ export default function ApprovalDetailModal({
   const [commentText, setCommentText] = useState("");
   const [commentSubmitting, setCommentSubmitting] = useState(false);
   const [commentError, setCommentError] = useState<string | null>(null);
+  const [highlightComments, setHighlightComments] = useState(false);
+  const commentsSectionRef = useRef<HTMLDivElement>(null);
+  const commentInputRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  useEffect(() => {
+    if (!mounted || !isOpen || !focusCommentsKey || !item) return;
+    setHighlightComments(true);
+    const scrollTimer = setTimeout(() => {
+      commentsSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      commentInputRef.current?.focus();
+    }, 100);
+    const clearHighlightTimer = setTimeout(() => {
+      setHighlightComments(false);
+    }, 1800);
+    return () => {
+      clearTimeout(scrollTimer);
+      clearTimeout(clearHighlightTimer);
+    };
+  }, [mounted, isOpen, focusCommentsKey, item]);
 
   useEffect(() => {
     if (isOpen) {
@@ -741,7 +762,12 @@ export default function ApprovalDetailModal({
           </div>
 
           {/* Questions & Comments Thread */}
-          <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-3">
+          <div
+            ref={commentsSectionRef}
+            className={`pt-4 border-t border-slate-100 dark:border-slate-800 space-y-3 transition-all duration-300 ${
+              highlightComments ? "ring-2 ring-blue-500/60 bg-blue-50/50 dark:bg-blue-950/30 rounded-xl p-3 -mx-1" : ""
+            }`}
+          >
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
                 <MessageSquare className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
@@ -821,6 +847,7 @@ export default function ApprovalDetailModal({
               >
                 <div className="flex items-end gap-2">
                   <textarea
+                    ref={commentInputRef}
                     rows={2}
                     value={commentText}
                     onChange={(e) => setCommentText(e.target.value)}

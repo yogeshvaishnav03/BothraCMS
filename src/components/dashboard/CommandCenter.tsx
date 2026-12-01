@@ -431,6 +431,18 @@ export default function CommandCenter({
   const [expandedTeamUsers, setExpandedTeamUsers] = useState<Record<string, boolean>>({});
   const [expandedUpdateId, setExpandedUpdateId] = useState<string | null>(null);
   const [showApprovalsModal, setShowApprovalsModal] = useState(false);
+  const [forceShowApprovals, setForceShowApprovals] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("openApprovalId") || sessionStorage.getItem("buildtrack_open_approval_comment")) {
+      setForceShowApprovals(true);
+    }
+    const handleOpen = () => setForceShowApprovals(true);
+    window.addEventListener("openApprovalComments", handleOpen);
+    return () => window.removeEventListener("openApprovalComments", handleOpen);
+  }, []);
   const [showPaidModal, setShowPaidModal] = useState(false);
   const [showPendingModal, setShowPendingModal] = useState(false);
   const [paidSearch, setPaidSearch] = useState("");
@@ -840,7 +852,7 @@ export default function CommandCenter({
       </div>
 
       {/* ── Pending Approvals & Requests Queue (Dashboard View) ── */}
-      {approvalsCount > 0 && (
+      {(approvalsCount > 0 || forceShowApprovals) && (
         <div id="command-center-approvals" className="animate-in fade-in duration-200">
           <ApprovalsWidget onActionComplete={() => load()} />
         </div>

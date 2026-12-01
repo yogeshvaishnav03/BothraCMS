@@ -295,6 +295,7 @@ export async function createApprovalComment(params: {
 
   const commenterIsSubmitter = params.target.requesterId === params.actorUserId;
   const isAdminActor = params.actorRole === "SUPER_ADMIN" || params.actorRole === "ORG_ADMIN";
+  const targetHref = `/?openApprovalId=${encodeURIComponent(params.entityId)}&openApprovalType=${encodeURIComponent(normalizedType)}&focusComments=1`;
 
   try {
     await notifyPeople({
@@ -311,7 +312,7 @@ export async function createApprovalComment(params: {
       message: commenterIsSubmitter
         ? `${params.actorName} replied: "${params.message}"`
         : `${params.actorName} asked: "${params.message}"`,
-      href: params.target.href,
+      href: targetHref,
       entityType: normalizedType,
       entityId: params.entityId,
       severity: "INFO",

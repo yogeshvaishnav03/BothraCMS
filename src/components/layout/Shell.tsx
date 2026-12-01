@@ -228,6 +228,44 @@ export default function Shell({ children }: ShellProps) {
     await markNotificationRead(notifId, href);
   };
 
+  const handleOpenNotification = async (n: {
+    id: string;
+    type?: string;
+    entityType?: string;
+    entityId?: string;
+    href?: string;
+  }) => {
+    let targetHref = n.href;
+    if (n.type === "APPROVAL_COMMENT" && n.entityId) {
+      targetHref = `/?openApprovalId=${encodeURIComponent(n.entityId)}&openApprovalType=${encodeURIComponent(n.entityType || "")}&focusComments=1`;
+      if (typeof window !== "undefined") {
+        try {
+          sessionStorage.setItem(
+            "buildtrack_open_approval_comment",
+            JSON.stringify({
+              entityId: n.entityId,
+              entityType: n.entityType || "",
+              focusComments: true,
+              ts: Date.now(),
+            })
+          );
+        } catch {
+          // ignore sessionStorage errors
+        }
+        window.dispatchEvent(
+          new CustomEvent("openApprovalComments", {
+            detail: {
+              entityId: n.entityId,
+              entityType: n.entityType || "",
+              focusComments: true,
+            },
+          })
+        );
+      }
+    }
+    await handleMarkAsRead(n.id, targetHref);
+  };
+
   const handleMarkAllAsRead = async () => {
     await markAllNotificationsRead();
   };
@@ -1217,7 +1255,7 @@ export default function Shell({ children }: ShellProps) {
                       {group.items.map((n) => (
                         <div
                           key={n.id}
-                          onClick={() => handleMarkAsRead(n.id, n.href)}
+                          onClick={() => handleOpenNotification(n)}
                           className={`block p-3 rounded-xl transition cursor-pointer group ${
                             n.isRead
                               ? "bg-slate-50/50 opacity-70 hover:opacity-100 hover:bg-slate-50"
@@ -1460,8 +1498,10 @@ export default function Shell({ children }: ShellProps) {
           <div className="mt-3 flex items-center justify-end gap-2 pt-2 border-t border-slate-800">
             <button
               onClick={() => {
-                const href = alertToast.href || "/";
-                handleMarkAsRead(alertToast.id, href);
+                handleOpenNotification({
+                  ...alertToast,
+                  href: alertToast.href || "/",
+                });
                 setAlertToast(null);
               }}
               className="px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-lg text-xs transition flex items-center gap-1 shadow-sm"
