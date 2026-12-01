@@ -24,6 +24,7 @@ import {
   CreditCard,
   ShieldCheck,
   ExternalLink,
+  ChevronLeft,
   ChevronRight,
   Star,
   User,
@@ -64,6 +65,14 @@ export default function ReportsPage() {
   const [selectedMaterialLedger, setSelectedMaterialLedger] = useState<any | null>(null);
   const [materialDetailLoading, setMaterialDetailLoading] = useState(false);
   const [materialDetailError, setMaterialDetailError] = useState<string | null>(null);
+  const [selectedAttendanceEmployee, setSelectedAttendanceEmployee] = useState<{
+    workforceMemberId?: string;
+    name: string;
+    workerType?: string;
+    employeeCode?: string;
+    phone?: string;
+  } | null>(null);
+  const [employeeAttendanceMonth, setEmployeeAttendanceMonth] = useState<string>(() => istDateKey().slice(0, 7));
 
   const closePartyDetails = useCallback(() => {
     setSelectedPartySummary(null);
@@ -78,6 +87,28 @@ export default function ReportsPage() {
     setSelectedMaterialLedger(null);
     setMaterialDetailError(null);
     setMaterialDetailLoading(false);
+  }, []);
+
+  const closeEmployeeAttendance = useCallback(() => {
+    setSelectedAttendanceEmployee(null);
+  }, []);
+
+  const openEmployeeAttendance = useCallback((record: any) => {
+    const member = record?.workforceMember;
+    const name = member?.name || "Employee";
+    const initialMonth =
+      typeof record?.workDate === "string" && /^\d{4}-\d{2}/.test(record.workDate)
+        ? record.workDate.slice(0, 7)
+        : istDateKey().slice(0, 7);
+
+    setEmployeeAttendanceMonth(initialMonth);
+    setSelectedAttendanceEmployee({
+      workforceMemberId: record?.workforceMemberId || member?.id,
+      name,
+      workerType: member?.workerType,
+      employeeCode: member?.employeeCode,
+      phone: member?.phone,
+    });
   }, []);
 
   const openPartyDetails = useCallback((party: any) => {
@@ -138,16 +169,24 @@ export default function ReportsPage() {
   }, []);
 
   useEffect(() => {
-    if (!selectedPartySummary && !selectedMaterialSummary) return;
+    if (!selectedPartySummary && !selectedMaterialSummary && !selectedAttendanceEmployee) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         if (selectedPartySummary) closePartyDetails();
         if (selectedMaterialSummary) closeMaterialDetails();
+        if (selectedAttendanceEmployee) closeEmployeeAttendance();
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [selectedPartySummary, selectedMaterialSummary, closePartyDetails, closeMaterialDetails]);
+  }, [
+    selectedPartySummary,
+    selectedMaterialSummary,
+    selectedAttendanceEmployee,
+    closePartyDetails,
+    closeMaterialDetails,
+    closeEmployeeAttendance,
+  ]);
 
   const fetchReportsData = useCallback((siteIdFilter?: string) => {
     setLoading(true);
@@ -254,7 +293,7 @@ export default function ReportsPage() {
   const attendanceReportColumns: ExcelColumn<any>[] = useMemo(
     () => [
       { key: "workDate", label: "Date", accessor: (a) => formatDate(a.workDate), type: "date" },
-      { key: "worker", label: "Worker / Trade", accessor: (a) => `${a.workforceMember?.name || ""} (${a.workforceMember?.workerType || ""})`, type: "text" },
+      { key: "worker", label: "Employee", accessor: (a) => `${a.workforceMember?.name || ""} (${a.workforceMember?.workerType || ""})`, type: "text" },
       { key: "site", label: "Site", accessor: (a) => a.site?.name || "—", type: "text" },
       { key: "checkInAt", label: "Check-In", accessor: (a) => (a.checkInAt ? formatDate(a.checkInAt) : "—"), type: "date" },
       { key: "checkOutAt", label: "Check-Out", accessor: (a) => (a.checkOutAt ? formatDate(a.checkOutAt) : "—"), type: "date" },
@@ -979,14 +1018,34 @@ export default function ReportsPage() {
                     </tr>
                   ) : (
                     excelAttendanceReport.paginatedData.map((a) => (
-                      <tr key={a.id} className="hover:bg-slate-50/80 transition-colors">
+                      <tr
+                        key={a.id}
+                        onClick={() => openEmployeeAttendance(a)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            openEmployeeAttendance(a);
+                          }
+                        }}
+                        tabIndex={0}
+                        role="button"
+                        title={`Click to view 1-month attendance for ${a.workforceMember?.name || "employee"}`}
+                        className="cursor-pointer hover:bg-amber-50/50 focus:bg-amber-50/60 focus:outline-none transition-colors group"
+                      >
                         <td className="py-3.5 px-4 text-xs font-mono text-slate-600">
                           {formatDate(a.workDate)}
                         </td>
                         <td className="py-3.5 px-4">
-                          <div className="font-bold text-slate-900">{a.workforceMember?.name}</div>
-                          <div className="text-xs text-slate-500 font-mono">
-                            {a.workforceMember?.workerType} ({a.workforceMember?.employeeCode})
+                          <div className="flex items-center justify-between gap-2">
+                            <div>
+                              <div className="font-bold text-slate-900 group-hover:text-amber-700 transition-colors">
+                                {a.workforceMember?.name}
+                              </div>
+                              <div className="text-xs text-slate-500 font-mono">
+                                {a.workforceMember?.workerType} ({a.workforceMember?.employeeCode})
+                              </div>
+                            </div>
+                            <ChevronRight className="w-4 h-4 text-slate-300 group-hover:text-amber-600 group-hover:translate-x-0.5 transition-all shrink-0" />
                           </div>
                         </td>
                         <td className="py-3.5 px-4 text-xs text-slate-700">{a.site?.name}</td>
@@ -1016,10 +1075,25 @@ export default function ReportsPage() {
                 </div>
               ) : (
                 excelAttendanceReport.paginatedData.map((a) => (
-                  <div key={a.id} className="bg-slate-50/60 rounded-xl p-3 border border-slate-200/80 space-y-2">
+                  <div
+                    key={a.id}
+                    onClick={() => openEmployeeAttendance(a)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        openEmployeeAttendance(a);
+                      }
+                    }}
+                    role="button"
+                    tabIndex={0}
+                    className="bg-slate-50/60 hover:bg-amber-50/50 active:bg-amber-50 rounded-xl p-3 border border-slate-200/80 hover:border-amber-300 space-y-2 cursor-pointer transition-colors"
+                  >
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <div className="font-bold text-slate-900 text-sm">{a.workforceMember?.name}</div>
+                        <div className="font-bold text-slate-900 text-sm flex items-center gap-1">
+                          <span>{a.workforceMember?.name}</span>
+                          <ChevronRight className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                        </div>
                         <div className="text-xs text-slate-500 font-mono">
                           {a.workforceMember?.workerType} ({a.workforceMember?.employeeCode})
                         </div>
@@ -1728,6 +1802,323 @@ export default function ReportsPage() {
                     <ExternalLink className="w-3.5 h-3.5" />
                   </Link>
                 </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {selectedAttendanceEmployee && (() => {
+        const [yearStr, monthStr] = employeeAttendanceMonth.split("-");
+        const yearNum = Number(yearStr) || new Date().getFullYear();
+        const monthNum = Number(monthStr) || new Date().getMonth() + 1;
+        const daysInMonth = new Date(yearNum, monthNum, 0).getDate();
+        const firstDayOfWeek = new Date(yearNum, monthNum - 1, 1).getDay();
+        const monthLabel = new Date(yearNum, monthNum - 1, 1).toLocaleDateString("en-IN", {
+          month: "long",
+          year: "numeric",
+        });
+
+        const shiftMonth = (delta: number) => {
+          const d = new Date(yearNum, monthNum - 1 + delta, 1);
+          const nextY = d.getFullYear();
+          const nextM = String(d.getMonth() + 1).padStart(2, "0");
+          setEmployeeAttendanceMonth(`${nextY}-${nextM}`);
+        };
+
+        const empRecordsForMonth = attendance
+          .filter((a) => {
+            const matchesMember = selectedAttendanceEmployee.workforceMemberId
+              ? a.workforceMemberId === selectedAttendanceEmployee.workforceMemberId ||
+                a.workforceMember?.id === selectedAttendanceEmployee.workforceMemberId
+              : a.workforceMember?.name === selectedAttendanceEmployee.name;
+            if (!matchesMember) return false;
+            return typeof a.workDate === "string" && a.workDate.startsWith(employeeAttendanceMonth);
+          })
+          .sort((a, b) => (a.workDate > b.workDate ? -1 : a.workDate < b.workDate ? 1 : 0));
+
+        const recordByDay = new Map<string, any>();
+        for (const rec of empRecordsForMonth) {
+          if (!recordByDay.has(rec.workDate)) {
+            recordByDay.set(rec.workDate, rec);
+          }
+        }
+
+        const countPresent = empRecordsForMonth.filter((r) => r.status === "PRESENT").length;
+        const countOvertime = empRecordsForMonth.filter((r) => r.status === "OVERTIME").length;
+        const countHalfDay = empRecordsForMonth.filter((r) => r.status === "HALF_DAY").length;
+        const countAbsentLeave = empRecordsForMonth.filter(
+          (r) => r.status === "ABSENT" || r.status === "ON_LEAVE"
+        ).length;
+
+        const formatIstTime = (iso?: string | null) => {
+          if (!iso) return "—";
+          try {
+            return new Date(iso).toLocaleTimeString("en-IN", {
+              hour: "2-digit",
+              minute: "2-digit",
+              hour12: true,
+              timeZone: "Asia/Kolkata",
+            });
+          } catch {
+            return "—";
+          }
+        };
+
+        const statusBadgeClass = (status?: string) => {
+          switch (status) {
+            case "PRESENT":
+              return "bg-emerald-100 text-emerald-800 border-emerald-200";
+            case "OVERTIME":
+              return "bg-sky-100 text-sky-800 border-sky-200";
+            case "HALF_DAY":
+              return "bg-amber-100 text-amber-800 border-amber-200";
+            case "ABSENT":
+              return "bg-rose-100 text-rose-800 border-rose-200";
+            case "ON_LEAVE":
+              return "bg-slate-200 text-slate-700 border-slate-300";
+            default:
+              return "bg-slate-100 text-slate-600 border-slate-200";
+          }
+        };
+
+        const shortStatusCode = (status?: string) => {
+          switch (status) {
+            case "PRESENT":
+              return "P";
+            case "OVERTIME":
+              return "OT";
+            case "HALF_DAY":
+              return "HD";
+            case "ABSENT":
+              return "A";
+            case "ON_LEAVE":
+              return "L";
+            default:
+              return "—";
+          }
+        };
+
+        return (
+          <div
+            className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
+            onClick={closeEmployeeAttendance}
+          >
+            <div
+              className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Modal Header */}
+              <div className="px-5 py-4 border-b border-slate-200 bg-slate-50/80 flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="text-lg font-black text-slate-900 truncate">
+                      {selectedAttendanceEmployee.name}
+                    </h2>
+                    {selectedAttendanceEmployee.workerType && (
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-200 text-slate-700">
+                        {selectedAttendanceEmployee.workerType}
+                      </span>
+                    )}
+                    {selectedAttendanceEmployee.employeeCode && (
+                      <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-800">
+                        {selectedAttendanceEmployee.employeeCode}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-slate-500 mt-1">
+                    1-Month Employee Attendance • <strong className="text-slate-700">{monthLabel}</strong>
+                    {selectedAttendanceEmployee.phone ? ` • ${selectedAttendanceEmployee.phone}` : ""}
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  <Link
+                    href="/attendance"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition-colors"
+                  >
+                    <span>Attendance Page</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={closeEmployeeAttendance}
+                    aria-label="Close employee monthly attendance"
+                    className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 transition-colors"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Month Picker Toolbar */}
+              <div className="px-5 py-3 border-b border-slate-200 bg-white flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => shiftMonth(-1)}
+                    className="p-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 transition-colors cursor-pointer"
+                    title="Previous month"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                  <input
+                    type="month"
+                    value={employeeAttendanceMonth}
+                    onChange={(e) => {
+                      if (e.target.value) setEmployeeAttendanceMonth(e.target.value);
+                    }}
+                    className="px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-800 focus:ring-2 focus:ring-amber-500 focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => shiftMonth(1)}
+                    className="p-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 transition-colors cursor-pointer"
+                    title="Next month"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <div className="text-xs font-semibold text-slate-600">
+                  Showing <strong className="text-slate-900">{recordByDay.size}</strong> marked day
+                  {recordByDay.size === 1 ? "" : "s"} in {monthLabel}
+                </div>
+              </div>
+
+              {/* Modal Body */}
+              <div className="p-5 overflow-y-auto space-y-5">
+                {/* Summary Stats */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-3">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-700">Present</div>
+                    <div className="text-lg font-black text-emerald-800 mt-0.5">{countPresent} Days</div>
+                  </div>
+                  <div className="rounded-xl border border-sky-200 bg-sky-50/60 p-3">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-sky-700">Overtime</div>
+                    <div className="text-lg font-black text-sky-800 mt-0.5">{countOvertime} Days</div>
+                  </div>
+                  <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-3">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-amber-800">Half Day</div>
+                    <div className="text-lg font-black text-amber-800 mt-0.5">{countHalfDay} Days</div>
+                  </div>
+                  <div className="rounded-xl border border-rose-200 bg-rose-50/60 p-3">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-rose-700">Absent / Leave</div>
+                    <div className="text-lg font-black text-rose-700 mt-0.5">{countAbsentLeave} Days</div>
+                  </div>
+                </div>
+
+                {/* 1-Month Calendar Grid */}
+                <div className="rounded-xl border border-slate-200 overflow-hidden">
+                  <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2">
+                    <h3 className="text-xs font-black uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+                      <Calendar className="w-3.5 h-3.5 text-slate-500" />
+                      Monthly Attendance Calendar ({monthLabel})
+                    </h3>
+                    <div className="hidden sm:flex items-center gap-2 text-[10px] font-bold">
+                      <span className="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800">P: Present</span>
+                      <span className="px-1.5 py-0.5 rounded bg-sky-100 text-sky-800">OT: Overtime</span>
+                      <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">HD: Half Day</span>
+                      <span className="px-1.5 py-0.5 rounded bg-rose-100 text-rose-800">A: Absent</span>
+                    </div>
+                  </div>
+                  <div className="p-3 bg-white">
+                    <div className="grid grid-cols-7 gap-1.5 text-center text-[10px] font-bold text-slate-400 mb-1.5">
+                      <div>Sun</div>
+                      <div>Mon</div>
+                      <div>Tue</div>
+                      <div>Wed</div>
+                      <div>Thu</div>
+                      <div>Fri</div>
+                      <div>Sat</div>
+                    </div>
+                    <div className="grid grid-cols-7 gap-1.5">
+                      {Array.from({ length: firstDayOfWeek }).map((_, idx) => (
+                        <div key={`empty-${idx}`} className="h-12 rounded-lg bg-slate-50/50" />
+                      ))}
+                      {Array.from({ length: daysInMonth }).map((_, idx) => {
+                        const dayNum = idx + 1;
+                        const dayKey = `${employeeAttendanceMonth}-${String(dayNum).padStart(2, "0")}`;
+                        const rec = recordByDay.get(dayKey);
+                        return (
+                          <div
+                            key={dayKey}
+                            title={
+                              rec
+                                ? `${formatDate(dayKey)} — ${rec.status}${rec.site?.name ? ` (${rec.site.name})` : ""}`
+                                : `${formatDate(dayKey)} — No record`
+                            }
+                            className={`h-12 rounded-lg border p-1 flex flex-col items-center justify-between text-[10px] ${
+                              rec ? statusBadgeClass(rec.status) : "bg-slate-50 text-slate-400 border-slate-100"
+                            }`}
+                          >
+                            <span className="font-mono font-bold leading-none self-start">{dayNum}</span>
+                            <span className="font-black text-[11px] leading-none">
+                              {rec ? shortStatusCode(rec.status) : "—"}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Detailed Daily Log Table */}
+                <div className="rounded-xl border border-slate-200 overflow-hidden">
+                  <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                    <h3 className="text-xs font-black uppercase tracking-wider text-slate-700">
+                      Daily Check-In / Check-Out Log ({empRecordsForMonth.length})
+                    </h3>
+                  </div>
+                  {empRecordsForMonth.length === 0 ? (
+                    <div className="p-4 text-xs text-slate-500">
+                      No attendance entries recorded for {selectedAttendanceEmployee.name} in {monthLabel}.
+                    </div>
+                  ) : (
+                    <div className="divide-y divide-slate-100 max-h-64 overflow-y-auto">
+                      {empRecordsForMonth.map((rec: any) => (
+                        <div key={rec.id} className="px-4 py-2.5 flex items-center justify-between gap-3 text-xs">
+                          <div className="min-w-0">
+                            <div className="font-bold text-slate-900">
+                              {formatDate(rec.workDate)}
+                              {rec.site?.name ? ` • ${rec.site.name}` : ""}
+                            </div>
+                            <div className="text-[11px] text-slate-500 font-mono">
+                              In: {formatIstTime(rec.checkInAt)} • Out: {formatIstTime(rec.checkOutAt)}
+                              {rec.shift ? ` • ${rec.shift}` : ""}
+                            </div>
+                            {rec.notes && (
+                              <div className="text-[11px] text-slate-600 mt-0.5">{rec.notes}</div>
+                            )}
+                          </div>
+                          <span
+                            className={`shrink-0 text-[10px] font-bold px-2 py-0.5 rounded border ${statusBadgeClass(rec.status)}`}
+                          >
+                            {rec.status}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Modal Footer */}
+              <div className="px-5 py-3 border-t border-slate-200 bg-slate-50 flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={closeEmployeeAttendance}
+                  className="px-3.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 transition-colors"
+                >
+                  Close
+                </button>
+                <Link
+                  href="/attendance"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition-colors"
+                >
+                  <span>Open Employee Attendance</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </Link>
               </div>
             </div>
           </div>
