@@ -983,6 +983,48 @@ export default function ReportsPage() {
         const payments = Array.isArray(selectedPartyDetail?.payments) ? selectedPartyDetail.payments : [];
         const purchaseOrders = Array.isArray(selectedPartyDetail?.purchaseOrders) ? selectedPartyDetail.purchaseOrders : [];
 
+        let parsedTax: {
+          gstRate?: number;
+          cgstRate?: number;
+          sgstRate?: number;
+          tdsRate?: number;
+          tdsSection?: string;
+        } | null = null;
+        let plainNotes: string | null = null;
+
+        if (typeof activeParty.notes === "string" && activeParty.notes.trim()) {
+          const trimmedNotes = activeParty.notes.trim();
+          if (trimmedNotes.startsWith("{")) {
+            try {
+              const obj = JSON.parse(trimmedNotes);
+              if (obj && typeof obj === "object") {
+                if (
+                  obj.gstRate !== undefined ||
+                  obj.cgstRate !== undefined ||
+                  obj.sgstRate !== undefined ||
+                  obj.tdsRate !== undefined ||
+                  obj.tdsSection !== undefined
+                ) {
+                  parsedTax = obj;
+                }
+                if (typeof obj.notes === "string" && obj.notes.trim()) {
+                  plainNotes = obj.notes.trim();
+                } else if (typeof obj.text === "string" && obj.text.trim()) {
+                  plainNotes = obj.text.trim();
+                }
+              } else {
+                plainNotes = trimmedNotes;
+              }
+            } catch {
+              plainNotes = trimmedNotes;
+            }
+          } else {
+            plainNotes = trimmedNotes;
+          }
+        }
+
+        const effectiveTdsSection = activeParty.tdsSection || parsedTax?.tdsSection || null;
+
         return (
           <div
             className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
@@ -1126,9 +1168,26 @@ export default function ReportsPage() {
                         <dt className="text-slate-500">PAN Number</dt>
                         <dd className="font-mono text-slate-800 text-right">{activeParty.panNumber || "—"}</dd>
                       </div>
+                      {parsedTax?.gstRate !== undefined && (
+                        <div className="flex justify-between gap-2">
+                          <dt className="text-slate-500">Default GST Rate</dt>
+                          <dd className="font-semibold text-slate-800 text-right">
+                            {parsedTax.gstRate}%
+                            {parsedTax.cgstRate !== undefined && parsedTax.sgstRate !== undefined
+                              ? ` (CGST ${parsedTax.cgstRate}% + SGST ${parsedTax.sgstRate}%)`
+                              : ""}
+                          </dd>
+                        </div>
+                      )}
                       <div className="flex justify-between gap-2">
                         <dt className="text-slate-500">TDS Section</dt>
-                        <dd className="font-semibold text-slate-800 text-right">{activeParty.tdsSection || "Default"}</dd>
+                        <dd className="font-semibold text-slate-800 text-right">
+                          {effectiveTdsSection
+                            ? parsedTax?.tdsRate !== undefined
+                              ? `${effectiveTdsSection} (${parsedTax.tdsRate}%)`
+                              : effectiveTdsSection
+                            : "Default"}
+                        </dd>
                       </div>
                       <div className="flex justify-between gap-2 pt-1 border-t border-slate-100">
                         <dt className="text-slate-500">Account Holder</dt>
@@ -1159,7 +1218,7 @@ export default function ReportsPage() {
                   activeParty.maleHelperWageRate != null ||
                   activeParty.femaleHelperWageRate != null ||
                   activeParty.liquidatedDamagesTerms ||
-                  activeParty.notes) && (
+                  plainNotes) && (
                   <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-4 space-y-2 text-xs">
                     <h3 className="text-xs font-black uppercase tracking-wider text-slate-700">
                       Terms, Rates & Notes
@@ -1186,8 +1245,8 @@ export default function ReportsPage() {
                         {activeParty.liquidatedDamagesPercent != null ? ` (Cap: ${activeParty.liquidatedDamagesPercent}%)` : ""}
                       </div>
                     )}
-                    {activeParty.notes && (
-                      <div className="text-slate-700 whitespace-pre-wrap">{activeParty.notes}</div>
+                    {plainNotes && (
+                      <div className="text-slate-700 whitespace-pre-wrap">{plainNotes}</div>
                     )}
                   </div>
                 )}
