@@ -127,6 +127,8 @@ interface StagedHeadcountEntry {
   isOverridden?: boolean;
   overrideReason?: string;
   notes?: string;
+  photos?: File[];
+  photoPreviews?: Array<{ id: string; url: string; name: string; size: number }>;
 }
 
 interface WorkerRosterItem {
@@ -787,12 +789,18 @@ export default function WorkforcePage() {
   const [pendingDeleteRecord, setPendingDeleteRecord] = useState<{ id: string; siteName: string; date: string } | null>(null);
   const [pendingDeleteWorker, setPendingDeleteWorker] = useState<{ id: string; name: string; employeeCode: string } | null>(null);
 
-  // Editing and Photo Attachment states for Headcount
+  // Editing and Separate Photo Attachment states for Contractor & Direct Workforce
   const [editingRecordId, setEditingRecordId] = useState<string | null>(null);
-  const [headcountPhotos, setHeadcountPhotos] = useState<File[]>([]);
-  const [headcountPhotoPreviews, setHeadcountPhotoPreviews] = useState<
+  const [contractorPhotos, setContractorPhotos] = useState<File[]>([]);
+  const [contractorPhotoPreviews, setContractorPhotoPreviews] = useState<
     Array<{ id: string; url: string; name: string; size: number }>
   >([]);
+  const [contractorPhotoError, setContractorPhotoError] = useState<string | null>(null);
+  const [directPhotos, setDirectPhotos] = useState<File[]>([]);
+  const [directPhotoPreviews, setDirectPhotoPreviews] = useState<
+    Array<{ id: string; url: string; name: string; size: number }>
+  >([]);
+  const [directPhotoError, setDirectPhotoError] = useState<string | null>(null);
   const [existingAttachments, setExistingAttachments] = useState<
     Array<{ id: string; fileId: string; fileName: string; fileSize?: number; mimeType?: string; url: string }>
   >([]);
@@ -800,7 +808,6 @@ export default function WorkforcePage() {
     items: Array<{ url: string; fileName?: string; mimeType?: string }>;
     index: number;
   } | null>(null);
-  const [photoUploadError, setPhotoUploadError] = useState<string | null>(null);
   const [isUploadingPhotos, setIsUploadingPhotos] = useState<boolean>(false);
 
   const openPhotoGallery = useCallback(
@@ -924,11 +931,27 @@ export default function WorkforcePage() {
     }
   }, [activeSiteId]);
 
+  const clearAllHeadcountPhotos = useCallback(() => {
+    setContractorPhotoPreviews((prev) => {
+      prev.forEach((p) => URL.revokeObjectURL(p.url));
+      return [];
+    });
+    setDirectPhotoPreviews((prev) => {
+      prev.forEach((p) => URL.revokeObjectURL(p.url));
+      return [];
+    });
+    setContractorPhotos([]);
+    setDirectPhotos([]);
+    setContractorPhotoError(null);
+    setDirectPhotoError(null);
+    setStagedEntries((prev) => {
+      prev.forEach((entry) => entry.photoPreviews?.forEach((p) => URL.revokeObjectURL(p.url)));
+      return prev;
+    });
+  }, []);
+
   const openUploadModal = (existing?: HeadcountRecord) => {
-    headcountPhotoPreviews.forEach((p) => URL.revokeObjectURL(p.url));
-    setHeadcountPhotos([]);
-    setHeadcountPhotoPreviews([]);
-    setPhotoUploadError(null);
+    clearAllHeadcountPhotos();
 
     if (existing) {
       setEditingRecordId(existing.id);
@@ -1061,22 +1084,30 @@ export default function WorkforcePage() {
     setShowUploadModal(true);
   };
 
-  const handleHeadcountPhotoSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleSectionPhotoSelect = (
+    section: "CONTRACTOR" | "DIRECT",
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
     const picked = e.target.files ? Array.from(e.target.files) : [];
     e.target.value = "";
     if (picked.length === 0) return;
-    setPhotoUploadError(null);
+
+    const setPhotos = section === "CONTRACTOR" ? setContractorPhotos : setDirectPhotos;
+    const setPreviews = section === "CONTRACTOR" ? setContractorPhotoPreviews : setDirectPhotoPreviews;
+    const setErr = section === "CONTRACTOR" ? setContractorPhotoError : setDirectPhotoError;
+
+    setErr(null);
 
     const validFiles: File[] = [];
     for (const file of picked) {
       const isImg = file.type.startsWith("image/") || /\.(jpg|jpeg|png|webp|heic|heif|bmp)$/i.test(file.name);
       const isPdf = file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
       if (!isImg && !isPdf) {
-        setPhotoUploadError(`File '${file.name}' is not supported. Please upload Images (JPG, PNG) or PDF.`);
+        setErr(`File '${file.name}' is not supported. Please upload Images (JPG, PNG) or PDF.`);
         continue;
       }
       if (file.size > 25 * 1024 * 1024) {
-        setPhotoUploadError(`File '${file.name}' exceeds the 25 MB size limit.`);
+        setErr(`File '${file.name}' exceeds the 25 MB size limit.`);
         continue;
       }
       validFiles.push(file);
@@ -1084,19 +1115,21 @@ export default function WorkforcePage() {
 
     if (validFiles.length === 0) return;
 
-    setHeadcountPhotos((prev) => [...prev, ...validFiles]);
+    setPhotos((prev) => [...prev, ...validFiles]);
     const newPreviews = validFiles.map((file) => ({
       id: `${file.name}-${file.lastModified}-${Math.random()}`,
       url: URL.createObjectURL(file),
       name: file.name,
       size: file.size,
     }));
-    setHeadcountPhotoPreviews((prev) => [...prev, ...newPreviews]);
+    setPreviews((prev) => [...prev, ...newPreviews]);
   };
 
-  const handleRemoveHeadcountPhoto = (index: number) => {
-    setHeadcountPhotos((prev) => prev.filter((_, i) => i !== index));
-    setHeadcountPhotoPreviews((prev) => {
+  const handleRemoveSectionPhoto = (section: "CONTRACTOR" | "DIRECT", index: number) => {
+    const setPhotos = section === "CONTRACTOR" ? setContractorPhotos : setDirectPhotos;
+    const setPreviews = section === "CONTRACTOR" ? setContractorPhotoPreviews : setDirectPhotoPreviews;
+    setPhotos((prev) => prev.filter((_, i) => i !== index));
+    setPreviews((prev) => {
       if (prev[index]?.url) URL.revokeObjectURL(prev[index].url);
       return prev.filter((_, i) => i !== index);
     });
@@ -1118,6 +1151,205 @@ export default function WorkforcePage() {
     } catch (err) {
       console.error("Failed to delete attachment:", err);
     }
+  };
+
+  const renderSectionPhotoUploader = (section: "CONTRACTOR" | "DIRECT") => {
+    const isContractor = section === "CONTRACTOR";
+    const photos = isContractor ? contractorPhotos : directPhotos;
+    const previews = isContractor ? contractorPhotoPreviews : directPhotoPreviews;
+    const uploadError = isContractor ? contractorPhotoError : directPhotoError;
+    const editingSource = editingRecordId
+      ? records.find((r) => r.id === editingRecordId)?.source === "DIRECT"
+        ? "DIRECT"
+        : "CONTRACTOR"
+      : null;
+    const sectionExistingAttachments = editingSource === section ? existingAttachments : [];
+    const totalFilesCount = sectionExistingAttachments.length + photos.length;
+
+    return (
+      <div
+        className={`p-3 rounded-xl border space-y-2.5 ${
+          isContractor
+            ? "bg-sky-50/40 border-sky-200/80"
+            : "bg-amber-50/40 border-amber-200/80"
+        }`}
+      >
+        <div className="flex items-center justify-between gap-2">
+          <label className="text-[11px] font-bold text-slate-800 flex items-center gap-1.5">
+            <Camera className={`w-3.5 h-3.5 ${isContractor ? "text-sky-600" : "text-amber-600"}`} />
+            <span>
+              {isContractor
+                ? "Contractor Photos / Muster Roll (Optional)"
+                : "Direct Workforce Photos / Slip (Optional)"}
+            </span>
+          </label>
+          {totalFilesCount > 0 && (
+            <span
+              className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                isContractor ? "bg-sky-100 text-sky-800" : "bg-amber-100 text-amber-800"
+              }`}
+            >
+              {totalFilesCount} file{totalFilesCount === 1 ? "" : "s"}
+            </span>
+          )}
+        </div>
+
+        {uploadError && (
+          <div className="p-2 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-semibold flex items-center gap-2">
+            <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-rose-600" />
+            <span>{uploadError}</span>
+          </div>
+        )}
+
+        <div className="grid grid-cols-2 gap-2">
+          <label
+            className={`relative flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl border-2 border-dashed cursor-pointer transition text-center group ${
+              isContractor
+                ? "border-sky-300 bg-white/80 hover:bg-sky-50 text-sky-900"
+                : "border-amber-300 bg-white/80 hover:bg-amber-50 text-amber-900"
+            }`}
+          >
+            <Camera
+              className={`w-3.5 h-3.5 group-hover:scale-110 transition shrink-0 ${
+                isContractor ? "text-sky-600" : "text-amber-600"
+              }`}
+            />
+            <span className="text-[11px] font-bold">Click Photo / Camera</span>
+            <input
+              type="file"
+              accept="image/*"
+              capture="environment"
+              onChange={(e) => handleSectionPhotoSelect(section, e)}
+              className="sr-only"
+            />
+          </label>
+
+          <label className="relative flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl border-2 border-dashed border-slate-300 bg-white/80 hover:bg-slate-50 cursor-pointer transition text-center group">
+            <UploadCloud className="w-3.5 h-3.5 text-slate-600 group-hover:scale-110 transition shrink-0" />
+            <span className="text-[11px] font-bold text-slate-700">Choose Photos / PDF</span>
+            <input
+              type="file"
+              accept="image/*,application/pdf"
+              multiple
+              onChange={(e) => handleSectionPhotoSelect(section, e)}
+              className="sr-only"
+            />
+          </label>
+        </div>
+
+        {sectionExistingAttachments.length > 0 && (
+          <div className="space-y-1.5 pt-1">
+            <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+              Attached Documents ({sectionExistingAttachments.length}):
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              {sectionExistingAttachments.map((att, attIdx) => {
+                const isPdf = att.fileName.toLowerCase().endsWith(".pdf") || att.mimeType?.includes("pdf");
+                return (
+                  <div
+                    key={att.id}
+                    className="relative group rounded-xl overflow-hidden border border-slate-200 aspect-video bg-slate-900 shadow-2xs"
+                  >
+                    {isPdf ? (
+                      <div
+                        onClick={() => openPhotoGallery(sectionExistingAttachments, attIdx)}
+                        className="w-full h-full flex flex-col items-center justify-center bg-slate-800 text-white p-2 text-center cursor-pointer"
+                      >
+                        <FileText className="w-6 h-6 text-amber-400 mb-1" />
+                        <span className="text-[10px] truncate max-w-full font-medium">{att.fileName}</span>
+                      </div>
+                    ) : (
+                      <img
+                        src={att.url}
+                        alt={att.fileName}
+                        onClick={() => openPhotoGallery(sectionExistingAttachments, attIdx)}
+                        className="w-full h-full object-cover cursor-pointer hover:scale-105 transition"
+                      />
+                    )}
+                    <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2 pointer-events-none">
+                      <button
+                        type="button"
+                        onClick={() => openPhotoGallery(sectionExistingAttachments, attIdx)}
+                        className="p-1.5 rounded-full bg-white/90 text-slate-900 hover:bg-white pointer-events-auto transition cursor-pointer"
+                        title="View full size"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteExistingAttachment(att.id)}
+                        className="p-1.5 rounded-full bg-rose-600 text-white hover:bg-rose-700 pointer-events-auto transition cursor-pointer"
+                        title="Delete file"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {previews.length > 0 && (
+          <div className="space-y-1.5 pt-1">
+            <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+              Photos Ready to Upload ({previews.length}):
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              {previews.map((preview, index) => {
+                const isPdf = preview.name.toLowerCase().endsWith(".pdf");
+                const previewItems = previews.map((p) => ({ url: p.url, fileName: p.name }));
+                return (
+                  <div
+                    key={preview.id}
+                    className="relative group rounded-xl overflow-hidden border border-slate-200 aspect-video bg-slate-900 shadow-2xs"
+                  >
+                    {isPdf ? (
+                      <div
+                        onClick={() => openPhotoGallery(previewItems, index)}
+                        className="w-full h-full flex flex-col items-center justify-center bg-slate-800 text-white p-2 text-center cursor-pointer"
+                      >
+                        <FileText className="w-6 h-6 text-amber-400 mb-1" />
+                        <span className="text-[10px] truncate max-w-full font-medium">{preview.name}</span>
+                      </div>
+                    ) : (
+                      <img
+                        src={preview.url}
+                        alt={preview.name}
+                        onClick={() => openPhotoGallery(previewItems, index)}
+                        className="w-full h-full object-cover cursor-pointer hover:scale-105 transition"
+                      />
+                    )}
+                    <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2 pointer-events-none">
+                      <button
+                        type="button"
+                        onClick={() => openPhotoGallery(previewItems, index)}
+                        className="p-1.5 rounded-full bg-white/90 text-slate-900 hover:bg-white pointer-events-auto transition cursor-pointer"
+                        title="View full size"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveSectionPhoto(section, index)}
+                        className="p-1.5 rounded-full bg-rose-600 text-white hover:bg-rose-700 pointer-events-auto transition cursor-pointer"
+                        title="Remove file"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                    <div className="absolute bottom-1 left-1 bg-black/60 text-[9px] text-white px-1.5 py-0.5 rounded backdrop-blur-xs font-mono">
+                      {(preview.size / 1024).toFixed(0)} KB
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </div>
+    );
   };
 
   const handleAddEntryToList = () => {
@@ -1171,6 +1403,8 @@ export default function WorkforcePage() {
           ? "Extra workers rate override"
           : undefined,
         notes: notes.trim() || "-",
+        photos: contractorPhotos,
+        photoPreviews: contractorPhotoPreviews,
       });
       setContractorSkilledCount(0);
       setContractorMaleCount(0);
@@ -1182,6 +1416,9 @@ export default function WorkforcePage() {
       setContractorSkilledRate(baseContractorRates.skilled);
       setContractorMaleRate(baseContractorRates.male);
       setContractorFemaleRate(baseContractorRates.female);
+      setContractorPhotos([]);
+      setContractorPhotoPreviews([]);
+      setContractorPhotoError(null);
     }
 
     // Stage Direct Entry
@@ -1212,6 +1449,8 @@ export default function WorkforcePage() {
           ? `${directHours}h shift (${(directHours / 8).toFixed(2)}x)`
           : undefined,
         notes: directNotes.trim() || "-",
+        photos: directPhotos,
+        photoPreviews: directPhotoPreviews,
       });
       setDirectSkilledCount(0);
       setDirectMaleCount(0);
@@ -1222,13 +1461,20 @@ export default function WorkforcePage() {
       setDirectNotes("");
       setDirectTrade("");
       setIsDirectCustomTrade(false);
+      setDirectPhotos([]);
+      setDirectPhotoPreviews([]);
+      setDirectPhotoError(null);
     }
 
     setStagedEntries(newStaged);
   };
 
   const handleDeleteStagedEntry = (id: string) => {
-    setStagedEntries((prev) => prev.filter((e) => e.id !== id));
+    setStagedEntries((prev) => {
+      const target = prev.find((e) => e.id === id);
+      target?.photoPreviews?.forEach((p) => URL.revokeObjectURL(p.url));
+      return prev.filter((e) => e.id !== id);
+    });
     if (editingStagedId === id) setEditingStagedId(null);
   };
 
@@ -1249,6 +1495,9 @@ export default function WorkforcePage() {
       setHasContractorRates(true);
       setIsExtraWorkersRate(Boolean(entry.isOverridden && !entry.isPair && (!entry.hours || entry.hours === 8)));
       setNotes(entry.notes === "-" ? "" : entry.notes || "");
+      setContractorPhotos(entry.photos || []);
+      setContractorPhotoPreviews(entry.photoPreviews || []);
+      setContractorPhotoError(null);
     } else {
       setDirectSkilledCount(entry.skilledCount);
       setDirectMaleCount(entry.maleCount);
@@ -1262,6 +1511,9 @@ export default function WorkforcePage() {
       setDirectNotes(entry.notes === "-" ? "" : stripTradeTag(entry.notes || ""));
       setDirectTrade(entry.trade || "");
       setIsDirectCustomTrade(Boolean(entry.trade && !directTradeOptions.includes(entry.trade)));
+      setDirectPhotos(entry.photos || []);
+      setDirectPhotoPreviews(entry.photoPreviews || []);
+      setDirectPhotoError(null);
     }
   };
 
@@ -1310,6 +1562,7 @@ export default function WorkforcePage() {
             ? `${directHours}h shift (${(directHours / 8).toFixed(2)}x)`
             : undefined,
           notes: directNotes.trim() || "-",
+          photos: directPhotos,
         });
       } else {
         if (contractorTotalWorkers === 0) {
@@ -1349,6 +1602,7 @@ export default function WorkforcePage() {
             ? "Extra workers rate override"
             : undefined,
           notes: notes.trim() || "-",
+          photos: contractorPhotos,
         });
       }
     } else {
@@ -1384,6 +1638,8 @@ export default function WorkforcePage() {
                 ? "Extra workers rate override"
                 : undefined,
               notes: notes.trim() || "-",
+              photos: contractorPhotos,
+              photoPreviews: contractorPhotoPreviews,
             };
           } else {
             return {
@@ -1410,6 +1666,8 @@ export default function WorkforcePage() {
                 ? `${directHours}h shift (${(directHours / 8).toFixed(2)}x)`
                 : undefined,
               notes: directNotes.trim() || "-",
+              photos: directPhotos,
+              photoPreviews: directPhotoPreviews,
             };
           }
         });
@@ -1451,6 +1709,7 @@ export default function WorkforcePage() {
               ? "Extra workers rate override"
               : undefined,
             notes: notes.trim() || "-",
+            photos: contractorPhotos,
           });
         }
         if (directTotalWorkers > 0) {
@@ -1480,6 +1739,7 @@ export default function WorkforcePage() {
               ? `${directHours}h shift (${(directHours / 8).toFixed(2)}x)`
               : undefined,
             notes: directNotes.trim() || "-",
+            photos: directPhotos,
           });
         }
       }
@@ -1560,26 +1820,34 @@ export default function WorkforcePage() {
       if (!res.ok || !data.success) {
         setErrorMessage(data.error?.message || "Failed to save headcount entries");
       } else {
-        let savedRecordId = editingRecordId;
-        if (!savedRecordId && data?.data) {
-          if (Array.isArray(data.data?.entries) && data.data.entries[0]?.id) {
-            savedRecordId = data.data.entries[0].id;
-          } else if (data.data?.id) {
-            savedRecordId = data.data.id;
-          }
-        }
+        const returnedEntries: any[] = Array.isArray(data?.data?.entries)
+          ? data.data.entries
+          : data?.data?.id
+          ? [data.data]
+          : [];
 
-        // Upload any selected photos linked to this record
-        if (headcountPhotos.length > 0 && savedRecordId) {
+        // Upload section-specific photos for each submitted headcount record
+        const uploadJobs: Array<{ recordId: string; files: File[] }> = [];
+        entriesToSubmit.forEach((entry, idx) => {
+          const entryFiles = entry.photos || [];
+          const targetId = editingRecordId || returnedEntries[idx]?.id || returnedEntries[0]?.id;
+          if (targetId && entryFiles.length > 0) {
+            uploadJobs.push({ recordId: targetId, files: entryFiles });
+          }
+        });
+
+        if (uploadJobs.length > 0) {
           setIsUploadingPhotos(true);
           try {
-            for (const photo of headcountPhotos) {
-              await uploadClientMedia(photo, {
-                entityType: "WORKFORCE",
-                entityId: savedRecordId,
-                projectId: modalProjectId || undefined,
-                category: "SITE_PHOTO",
-              });
+            for (const job of uploadJobs) {
+              for (const photo of job.files) {
+                await uploadClientMedia(photo, {
+                  entityType: "WORKFORCE",
+                  entityId: job.recordId,
+                  projectId: modalProjectId || undefined,
+                  category: "SITE_PHOTO",
+                });
+              }
             }
           } catch (uploadErr) {
             console.warn("Failed to upload headcount photos:", uploadErr);
@@ -1604,10 +1872,8 @@ export default function WorkforcePage() {
 
         setShowUploadModal(false);
         setEditingRecordId(null);
+        clearAllHeadcountPhotos();
         setStagedEntries([]);
-        headcountPhotoPreviews.forEach((p) => URL.revokeObjectURL(p.url));
-        setHeadcountPhotos([]);
-        setHeadcountPhotoPreviews([]);
         setExistingAttachments([]);
         await loadData();
       }
@@ -2961,10 +3227,7 @@ export default function WorkforcePage() {
                     setShowUploadModal(false);
                     setEditingRecordId(null);
                     setExistingAttachments([]);
-                    headcountPhotoPreviews.forEach((p) => URL.revokeObjectURL(p.url));
-                    setHeadcountPhotos([]);
-                    setHeadcountPhotoPreviews([]);
-                    setPhotoUploadError(null);
+                    clearAllHeadcountPhotos();
                   }}
                   className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg cursor-pointer"
                 >
@@ -3597,6 +3860,9 @@ export default function WorkforcePage() {
                         )}
                       </div>
                     )}
+
+                    {/* Separate Image Upload for Contractor Workforce */}
+                    {renderSectionPhotoUploader("CONTRACTOR")}
                   </div>
                 </div>
 
@@ -3889,6 +4155,9 @@ export default function WorkforcePage() {
                       />
                     </div>
                   </div>
+
+                  {/* Separate Image Upload for Direct / Extra Workforce */}
+                  {renderSectionPhotoUploader("DIRECT")}
                 </div>
 
                 {/* 6. Card 4: Daily Site Labour Expense Summary */}
@@ -4046,7 +4315,19 @@ export default function WorkforcePage() {
                                     </div>
                                   )}
                                 </td>
-                                <td className="py-2.5 px-3 text-slate-500 max-w-[120px] truncate">{e.notes || "-"}</td>
+                                <td className="py-2.5 px-3 text-slate-500 max-w-[140px]">
+                                  <div className="flex items-center gap-1.5">
+                                    <span className="truncate">{e.notes || "-"}</span>
+                                    {e.photos && e.photos.length > 0 && (
+                                      <span
+                                        className="shrink-0 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-sky-100 text-sky-800 text-[9px] font-bold"
+                                        title={`${e.photos.length} attached file(s)`}
+                                      >
+                                        📷 {e.photos.length}
+                                      </span>
+                                    )}
+                                  </div>
+                                </td>
                                 <td className="py-2.5 px-2 text-center whitespace-nowrap">
                                   <div className="flex items-center justify-center gap-1">
                                     <button
@@ -4131,10 +4412,7 @@ export default function WorkforcePage() {
                       setShowUploadModal(false);
                       setEditingRecordId(null);
                       setExistingAttachments([]);
-                      headcountPhotoPreviews.forEach((p) => URL.revokeObjectURL(p.url));
-                      setHeadcountPhotos([]);
-                      setHeadcountPhotoPreviews([]);
-                      setPhotoUploadError(null);
+                      clearAllHeadcountPhotos();
                     }}
                     className="flex-1 sm:flex-initial px-4 py-2 border border-slate-300 text-slate-700 hover:bg-slate-200/70 rounded-xl text-xs font-bold transition cursor-pointer text-center"
                   >
