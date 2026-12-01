@@ -3146,7 +3146,7 @@ export default function DashboardPage() {
             ))}
           </div>
         ) : kpiDensity === "compact" ? (
-          <div className={`grid grid-cols-2 sm:grid-cols-4 ${canViewFinance || canViewStock ? "lg:grid-cols-7" : "lg:grid-cols-4"} gap-2.5`}>
+          <div className={`grid grid-cols-2 sm:grid-cols-3 ${canViewFinance || canViewStock ? "lg:grid-cols-6" : "lg:grid-cols-3"} gap-2.5`}>
             {/* Active Projects */}
             <div
               onClick={() => setActiveSectionTab("PROJECTS")}
@@ -3202,30 +3202,6 @@ export default function DashboardPage() {
                 </div>
               </div>
             )}
-
-            {/* Overdue Tasks */}
-            <div
-              onClick={() => {
-                setActiveKpiModal("tasksOverdue");
-                setActiveSectionTab("TASKS");
-                setTaskFilterOverdueOnly(true);
-                setTaskViewFilter("ALL");
-                setCollapsedSections((prev) => ({ ...prev, tasks: false }));
-              }}
-              className="bg-white rounded-xl p-3 border border-slate-200 hover:border-rose-400 shadow-2xs hover:shadow-xs transition-all cursor-pointer group"
-              title="Click to view Overdue Tasks"
-            >
-              <div className="flex items-center justify-between text-slate-500 mb-1">
-                <span className="text-[10px] font-bold uppercase tracking-wider truncate">Overdue</span>
-                <AlertTriangle className={`w-3.5 h-3.5 shrink-0 ${(kpi?.tasksOverdueCount || 0) > 0 ? "text-rose-600" : "text-slate-400"}`} />
-              </div>
-              <div className={`font-display text-lg sm:text-xl font-extrabold tabular-nums tracking-tight leading-tight truncate ${(kpi?.tasksOverdueCount || 0) > 0 ? "text-rose-600" : "text-slate-900"}`} title={String(kpi?.tasksOverdueCount ?? 0)}>
-                {formatCompactNumber(kpi?.tasksOverdueCount ?? 0)}
-              </div>
-              <div className="text-[10px] text-rose-600 font-bold truncate mt-0.5">
-                Past deadline
-              </div>
-            </div>
 
             {/* Tasks Due Today */}
             <div
@@ -3406,53 +3382,6 @@ export default function DashboardPage() {
                 </div>
               </div>
             )}
-
-            {/* Overdue Tasks */}
-            <div
-              onClick={() => {
-                setActiveKpiModal("tasksOverdue");
-                setActiveSectionTab("TASKS");
-                setTaskFilterOverdueOnly(true);
-                setTaskViewFilter("ALL");
-                setCollapsedSections((prev) => ({ ...prev, tasks: false }));
-              }}
-              className="bg-white rounded-xl p-4 border border-slate-200 shadow-sm hover:border-rose-400 hover:shadow-md transition-all cursor-pointer group select-none active:scale-[0.99]"
-              title="Click to view Overdue Tasks in page"
-            >
-              <div className="flex items-center justify-between text-slate-500 mb-2">
-                <span className="text-xs font-semibold uppercase tracking-wider">Overdue Tasks</span>
-                <div
-                  className={`p-2 rounded-lg transition-colors ${
-                    (kpi?.tasksOverdueCount || 0) > 0
-                      ? "bg-rose-50 text-rose-600 group-hover:bg-rose-600 group-hover:text-white"
-                      : "bg-slate-50 text-slate-500 group-hover:bg-slate-200"
-                  }`}
-                >
-                  <AlertTriangle className="w-4 h-4" />
-                </div>
-              </div>
-              <div
-                className={`font-display text-xl sm:text-2xl font-extrabold tabular-nums tracking-tight leading-tight truncate ${
-                  (kpi?.tasksOverdueCount || 0) > 0 ? "text-rose-600" : "text-slate-900"
-                }`}
-                title={String(kpi?.tasksOverdueCount ?? 0)}
-              >
-                {formatCompactNumber(kpi?.tasksOverdueCount ?? 0)}
-              </div>
-              <div className="text-[11px] text-slate-500 mt-1 flex items-center justify-between">
-                <span>Needs supervisor action</span>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setActiveKpiModal("tasksOverdue");
-                  }}
-                  className="text-rose-600 font-semibold opacity-100 lg:opacity-0 lg:group-hover:opacity-100 transition-opacity flex items-center gap-0.5 cursor-pointer"
-                >
-                  Details <ExternalLink className="w-3 h-3" />
-                </button>
-              </div>
-            </div>
 
             {/* Tasks Due Today */}
             <div
