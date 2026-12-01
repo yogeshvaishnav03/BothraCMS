@@ -1832,12 +1832,15 @@ export default function WorkforcePage() {
         label: "Contractor / Vendor",
         accessor: (r) => r.contractorName || r.contractor?.name || "Direct Site",
         type: "text",
+        width: "190px",
+        headerClassName: "max-w-[200px] px-3",
       },
       {
         key: "date",
         label: "Date & Shift",
         accessor: (r) => r.date,
         type: "date",
+        headerClassName: "px-3",
       },
       {
         key: "grandTotal",
@@ -1845,6 +1848,7 @@ export default function WorkforcePage() {
         accessor: (r) => `${Number(r.grandTotal) || 0} Workers (Artisans: ${r.artisanCount ?? r.artisanTotal ?? 0}, Laborers: ${r.laborerTotal} [M: ${r.laborerMale}, F: ${r.laborerFemale}])`,
         type: "text",
         align: "left",
+        headerClassName: "px-3",
       },
       {
         key: "rates",
@@ -1855,6 +1859,7 @@ export default function WorkforcePage() {
           }`,
         type: "text",
         align: "center",
+        headerClassName: "px-3",
       },
       {
         key: "totalExpense",
@@ -1862,12 +1867,14 @@ export default function WorkforcePage() {
         accessor: (r) => (Number(r.totalExpense) || 0) / 100,
         type: "currency",
         align: "right",
+        headerClassName: "px-3",
       },
       {
         key: "loggedBy",
         label: "Logged By",
         accessor: (r) => r.creator?.name || "Supervisor",
         type: "text",
+        headerClassName: "px-3",
       },
     ],
     []
@@ -2268,62 +2275,67 @@ export default function WorkforcePage() {
                               theme="darkHeader"
                             />
                           ))}
-                          {canWrite && <th className="py-3 px-4 text-right">Actions</th>}
+                          {canWrite && <th className="py-3 px-3 text-right">Actions</th>}
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100 font-medium">
                         {excelHeadcount.paginatedData.map((r) => (
                         <tr key={r.id} className="hover:bg-slate-50/80 transition-colors">
                           {/* Contractor / Vendor */}
-                          <td className="py-3.5 px-4 text-slate-700">
-                            <div className="flex items-center gap-1.5 flex-wrap">
-                              {r.contractorName ? (
-                                <span className="font-semibold text-slate-800">{r.contractorName}</span>
-                              ) : (
-                                <span className="text-slate-400 italic">Direct / Self</span>
-                              )}
-                              {r.isOverridden && (
-                                <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-100 text-amber-800 border border-amber-300">
-                                  Extra Workers
-                                </span>
-                              )}
-                              {r.attachments && r.attachments.length > 0 && (
-                                <button
-                                  type="button"
-                                  onClick={() => setActivePhotoLightbox(r.attachments![0].url)}
-                                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-900 hover:bg-amber-200 border border-amber-300 transition cursor-pointer"
-                                  title={`View ${r.attachments.length} attached muster roll photo(s)`}
-                                >
-                                  <Camera className="w-3 h-3 text-amber-700" />
-                                  <span>{r.attachments.length} {r.attachments.length === 1 ? "Photo" : "Photos"}</span>
-                                </button>
-                              )}
-                            </div>
-                            {(!selectedSiteId || selectedSiteId === "ALL") && r.siteName && (
-                              <div className="mt-0.5">
-                                <span className="inline-block px-1.5 py-0.2 rounded text-[9px] font-bold bg-amber-50 text-amber-900 border border-amber-200">
-                                  {r.siteName}
-                                </span>
-                              </div>
-                            )}
-                            {r.notes && (
-                              <div className="text-[10px] text-slate-500 break-words whitespace-normal mt-0.5">
-                                {r.notes.includes("[Project:") ? (
-                                  <>
-                                    <span className="inline-block px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold mr-1">
-                                      {r.notes.match(/\[Project:\s*(.*?)\]/)?.[1] || "Project"}
-                                    </span>
-                                    <span>{r.notes.replace(/\[Project:\s*.*?\]\s*/, "")}</span>
-                                  </>
+                          <td className="py-3 px-3 text-slate-700 w-[195px] max-w-[205px] align-top">
+                            <div className="w-[180px] max-w-[180px] space-y-0.5">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                {r.contractorName ? (
+                                  <span className="font-semibold text-slate-800 break-words" title={r.contractorName}>{r.contractorName}</span>
                                 ) : (
-                                  r.notes
+                                  <span className="text-slate-400 italic">Direct / Self</span>
+                                )}
+                                {r.isOverridden && (
+                                  <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-100 text-amber-800 border border-amber-300">
+                                    Extra Workers
+                                  </span>
+                                )}
+                                {r.attachments && r.attachments.length > 0 && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setActivePhotoLightbox(r.attachments![0].url)}
+                                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-900 hover:bg-amber-200 border border-amber-300 transition cursor-pointer shrink-0"
+                                    title={`View ${r.attachments.length} attached muster roll photo(s)`}
+                                  >
+                                    <Camera className="w-3 h-3 text-amber-700" />
+                                    <span>{r.attachments.length} {r.attachments.length === 1 ? "Photo" : "Photos"}</span>
+                                  </button>
                                 )}
                               </div>
-                            )}
+                              {(!selectedSiteId || selectedSiteId === "ALL") && r.siteName && (
+                                <div>
+                                  <span className="inline-block px-1.5 py-0.2 rounded text-[9px] font-bold bg-amber-50 text-amber-900 border border-amber-200 break-words" title={r.siteName}>
+                                    {r.siteName}
+                                  </span>
+                                </div>
+                              )}
+                              {r.notes && (
+                                <div
+                                  className="text-[10px] text-slate-500 break-words whitespace-normal line-clamp-2"
+                                  title={r.notes}
+                                >
+                                  {r.notes.includes("[Project:") ? (
+                                    <>
+                                      <span className="inline-block px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold mr-1">
+                                        {r.notes.match(/\[Project:\s*(.*?)\]/)?.[1] || "Project"}
+                                      </span>
+                                      <span>{r.notes.replace(/\[Project:\s*.*?\]\s*/, "")}</span>
+                                    </>
+                                  ) : (
+                                    r.notes
+                                  )}
+                                </div>
+                              )}
+                            </div>
                           </td>
 
                           {/* Date & Shift */}
-                          <td className="py-3.5 px-4 whitespace-nowrap">
+                          <td className="py-3 px-3 whitespace-nowrap">
                             <div className="font-bold text-slate-900">{formatDate(r.date)}</div>
                             <div className="text-[10px] font-mono text-slate-500 mt-0.5 flex items-center gap-1 flex-wrap">
                               <span className="px-1.5 py-0.2 rounded bg-slate-100 font-bold text-slate-700">
@@ -2343,7 +2355,7 @@ export default function WorkforcePage() {
                           </td>
 
                           {/* Total Workforce with Breakdown */}
-                          <td className="py-3.5 px-4 whitespace-nowrap">
+                          <td className="py-3 px-3 whitespace-nowrap">
                             <span className="inline-block px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 font-black font-mono text-xs border border-emerald-200">
                               {r.grandTotal} {r.grandTotal === 1 ? "Worker" : "Workers"}
                             </span>
@@ -2362,7 +2374,7 @@ export default function WorkforcePage() {
                           </td>
 
                           {/* Applied Rates */}
-                          <td className="py-3.5 px-4 whitespace-nowrap text-center">
+                          <td className="py-3 px-3 whitespace-nowrap text-center">
                             <div className="font-mono text-slate-800 font-bold text-xs inline-flex items-center gap-1 bg-slate-50 px-2 py-1 rounded border border-slate-200">
                               <span title="Skilled Worker Rate">₹{Math.round((r.skilledRate || 0) / 100)}</span>
                               <span className="text-slate-300 font-normal">/</span>
@@ -2389,7 +2401,7 @@ export default function WorkforcePage() {
                           </td>
 
                           {/* Labour Expense */}
-                          <td className="py-3.5 px-4 whitespace-nowrap text-right">
+                          <td className="py-3 px-3 whitespace-nowrap text-right">
                             <div className="font-bold font-mono text-emerald-700">
                               {r.totalExpense ? `₹${Math.round(r.totalExpense / 100).toLocaleString("en-IN")}` : "—"}
                             </div>
@@ -2407,7 +2419,7 @@ export default function WorkforcePage() {
                           </td>
 
                           {/* Supervisor */}
-                          <td className="py-3.5 px-4 whitespace-nowrap text-slate-600">
+                          <td className="py-3 px-3 whitespace-nowrap text-slate-600">
                             <div className="font-semibold text-slate-800">{r.supervisorName}</div>
                             <div className="text-[10px] text-slate-400 font-mono">
                               {new Date(r.updatedAt || r.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
@@ -2416,7 +2428,7 @@ export default function WorkforcePage() {
 
                           {/* Actions */}
                           {canWrite && (
-                            <td className="py-3.5 px-4 whitespace-nowrap text-right">
+                            <td className="py-3 px-3 whitespace-nowrap text-right">
                               <div className="flex items-center justify-end gap-1.5">
                                 <button
                                   onClick={() => openUploadModal(r)}
