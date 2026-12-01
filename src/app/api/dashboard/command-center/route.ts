@@ -94,6 +94,7 @@ export async function GET(req: NextRequest) {
         dueTasks: [],
         dueTasksCount: 0,
         overdueTasksCount: 0,
+        myTasksCount: 0,
       });
     }
   } catch (error) {

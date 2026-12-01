@@ -123,6 +123,63 @@ describe("Admin Command Center API", () => {
     expect(data.activity[0].action).toBe("PAYMENT_POSTED");
   });
 
+  it("separates My Tasks (assigned to current user) from Overdue Tasks in dueTasks", async () => {
+    const otherUser = await prisma.user.create({
+      data: {
+        organizationId: orgId,
+        name: "Site Engineer",
+        email: `eng-cc-${Date.now()}@test.local`,
+        passwordHash: "x",
+        role: "SITE_SUPERVISOR",
+      },
+    });
+    const site = await prisma.site.create({
+      data: { organizationId: orgId, name: "CC Site", code: `CCS-${Date.now()}`, address: "Jodhpur" },
+    });
+    const project = await prisma.project.create({
+      data: { organizationId: orgId, siteId: site.id, name: "CC Project", code: `CCP-${Date.now()}`, status: "ACTIVE" },
+    });
+
+    await prisma.task.create({
+      data: {
+        organizationId: orgId,
+        projectId: project.id,
+        title: "Admin Own Task",
+        priority: "HIGH",
+        status: "TODO",
+        assigneeUserId: userId,
+        createdBy: otherUser.id,
+        dueAt: new Date(Date.now() + 86_400_000),
+      },
+    });
+
+    await prisma.task.create({
+      data: {
+        organizationId: orgId,
+        projectId: project.id,
+        title: "Delegated Overdue Task",
+        priority: "CRITICAL",
+        status: "TODO",
+        assigneeUserId: otherUser.id,
+        createdBy: userId,
+        dueAt: new Date(Date.now() - 86_400_000),
+      },
+    });
+
+    mockUser("SUPER_ADMIN");
+    const res = await get();
+    const json = await res.json();
+    expect(res.status).toBe(200);
+    expect(json.data.myTasksCount).toBe(1);
+    expect(json.data.overdueTasksCount).toBe(1);
+    const mine = json.data.dueTasks.find((t: any) => t.title === "Admin Own Task");
+    const delegatedOverdue = json.data.dueTasks.find((t: any) => t.title === "Delegated Overdue Task");
+    expect(mine?.isAssignedToMe).toBe(true);
+    expect(mine?.isOverdue).toBe(false);
+    expect(delegatedOverdue?.isAssignedToMe).toBe(false);
+    expect(delegatedOverdue?.isOverdue).toBe(true);
+  });
+
   it("is refused for non-admin roles", async () => {
     for (const role of ["PROJECT_MANAGER", "SITE_SUPERVISOR", "ACCOUNTANT"]) {
       mockUser(role);

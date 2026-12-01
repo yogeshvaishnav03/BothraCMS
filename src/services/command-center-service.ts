@@ -729,9 +729,12 @@ export class CommandCenterService {
           dueAt: t.dueAt ? (typeof t.dueAt === "string" ? t.dueAt : t.dueAt.toISOString()) : null,
           isOverdue,
           projectName: t.project?.name || "General Project",
+          assigneeUserId: t.assignee?.id || null,
           assigneeName: t.assignee?.name || "Unassigned",
           assigneeRole: t.assignee?.role || null,
+          createdById: t.creator?.id || null,
           creatorName: t.creator?.name || null,
+          isAssignedToMe: Boolean(userId && t.assignee?.id === userId),
           createdAt: t.createdAt ? (typeof t.createdAt === "string" ? t.createdAt : t.createdAt.toISOString()) : new Date().toISOString(),
         };
       })
@@ -746,6 +749,7 @@ export class CommandCenterService {
 
     const dueTasksCount = formattedDueTasks.length;
     const overdueTasksCount = formattedDueTasks.filter((t: any) => t.isOverdue).length;
+    const myTasksCount = formattedDueTasks.filter((t: any) => t.isAssignedToMe).length;
 
     return {
       date,
@@ -876,6 +880,7 @@ export class CommandCenterService {
       dueTasks: formattedDueTasks,
       dueTasksCount,
       overdueTasksCount,
+      myTasksCount,
     };
   }
 }

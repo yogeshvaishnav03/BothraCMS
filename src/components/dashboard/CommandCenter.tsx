@@ -210,13 +210,17 @@ interface Overview {
     dueAt: string | null;
     isOverdue: boolean;
     projectName: string;
+    assigneeUserId?: string | null;
     assigneeName: string;
     assigneeRole: string | null;
+    createdById?: string | null;
     creatorName: string | null;
+    isAssignedToMe?: boolean;
     createdAt: string;
   }[];
   dueTasksCount?: number;
   overdueTasksCount?: number;
+  myTasksCount?: number;
 }
 
 const FEED_STATUS_TONE: Record<string, string> = {
@@ -384,12 +388,14 @@ function MiniStat({ label, value, Icon, tone, href }: { label: string; value: st
 }
 
 export default function CommandCenter({
+  userId,
   userName,
   siteId,
   siteName,
   selectedDate,
   onDateChange,
 }: {
+  userId?: string;
   userName?: string;
   siteId?: string;
   siteName?: string;
@@ -450,7 +456,7 @@ export default function CommandCenter({
   const [approvingId, setApprovingId] = useState<string | null>(null);
   const [rejectingId, setRejectingId] = useState<string | null>(null);
   const [completingTaskId, setCompletingTaskId] = useState<string | null>(null);
-  const [taskDueFilter, setTaskDueFilter] = useState<"ALL" | "OVERDUE">("OVERDUE");
+  const [taskDueFilter, setTaskDueFilter] = useState<"MY_TASKS" | "OVERDUE">("OVERDUE");
   const [selectedTimelineTask, setSelectedTimelineTask] = useState<{
     id: string;
     title: string;
@@ -549,13 +555,23 @@ export default function CommandCenter({
     }
   }, [showPaidModal, showPendingModal, showApprovalsModal, selectedTimelineTask]);
 
-  const filteredDueTasks = useMemo(() => {
+  const myTasks = useMemo(() => {
     const list = data?.dueTasks || [];
-    if (taskDueFilter === "OVERDUE") {
-      return list.filter((t) => t.isOverdue);
-    }
-    return list;
-  }, [data?.dueTasks, taskDueFilter]);
+    return list.filter((t) =>
+      typeof t.isAssignedToMe === "boolean"
+        ? t.isAssignedToMe
+        : Boolean(userId && t.assigneeUserId === userId)
+    );
+  }, [data?.dueTasks, userId]);
+
+  const overdueTasks = useMemo(() => {
+    const list = data?.dueTasks || [];
+    return list.filter((t) => t.isOverdue);
+  }, [data?.dueTasks]);
+
+  const filteredDueTasks = useMemo(() => {
+    return taskDueFilter === "MY_TASKS" ? myTasks : overdueTasks;
+  }, [taskDueFilter, myTasks, overdueTasks]);
 
   const handleCompleteTask = async (taskId: string) => {
     if (completingTaskId === taskId) return;
@@ -574,11 +590,17 @@ export default function CommandCenter({
         if (!prev) return prev;
         const updatedList = (prev.dueTasks || []).filter((t) => t.id !== taskId);
         const updatedOverdue = updatedList.filter((t) => t.isOverdue).length;
+        const updatedMyTasks = updatedList.filter((t) =>
+          typeof t.isAssignedToMe === "boolean"
+            ? t.isAssignedToMe
+            : Boolean(userId && t.assigneeUserId === userId)
+        ).length;
         return {
           ...prev,
           dueTasks: updatedList,
           dueTasksCount: updatedList.length,
           overdueTasksCount: updatedOverdue,
+          myTasksCount: updatedMyTasks,
         };
       });
       load(true);
@@ -867,16 +889,34 @@ export default function CommandCenter({
             </span>
             <div>
               <h2 className="text-base font-bold text-slate-900 flex items-center gap-2 flex-wrap">
-                <span>{hi ? "अतिदेय कार्य" : "Overdue Tasks Awaiting Completion"}</span>
-                {data && (data.overdueTasksCount || 0) > 0 && (
+                <span>
+                  {taskDueFilter === "MY_TASKS"
+                    ? hi
+                      ? "मेरे कार्य"
+                      : "My Assigned Tasks"
+                    : hi
+                    ? "अतिदेय कार्य"
+                    : "Overdue Tasks Awaiting Completion"}
+                </span>
+                {taskDueFilter === "OVERDUE" && data && (data.overdueTasksCount || 0) > 0 && (
                   <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 flex items-center gap-1 animate-pulse">
                     <AlertTriangle className="w-3 h-3" />
                     {data.overdueTasksCount} {hi ? "अतिदेय" : "overdue"}
                   </span>
                 )}
+                {taskDueFilter === "MY_TASKS" && data && (
+                  <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 flex items-center gap-1">
+                    <User className="w-3 h-3" />
+                    {myTasks.length} {hi ? "कार्य" : myTasks.length === 1 ? "task" : "tasks"}
+                  </span>
+                )}
               </h2>
               <p className="text-xs text-slate-500">
-                {hi
+                {taskDueFilter === "MY_TASKS"
+                  ? hi
+                    ? "आपको सौंपे गए खुले कार्य — पूर्ण होने तक यहाँ दिखते रहेंगे।"
+                    : "Open tasks assigned to you — stays on the dashboard until marked completed."
+                  : hi
                   ? "ये अतिदेय कार्य पूरे होने तक डैशबोर्ड पर दिखते रहेंगे।"
                   : "Tasks past due date — remains on the dashboard until marked completed."}
               </p>
@@ -884,8 +924,31 @@ export default function CommandCenter({
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">
-            {data && (data.overdueTasksCount || 0) > 0 && (
+            {data && (
               <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-lg text-xs">
+                <button
+                  type="button"
+                  onClick={() => setTaskDueFilter("MY_TASKS")}
+                  className={cn(
+                    "px-2.5 py-1 rounded-md font-semibold transition flex items-center gap-1 cursor-pointer",
+                    taskDueFilter === "MY_TASKS"
+                      ? "bg-slate-900 text-amber-300 shadow-2xs"
+                      : "text-slate-600 hover:text-slate-900"
+                  )}
+                >
+                  <User className="w-3 h-3" />
+                  <span>{hi ? "मेरे कार्य" : "My Tasks"}</span>
+                  <span
+                    className={cn(
+                      "text-[10px] px-1.5 py-0.2 rounded-full font-bold",
+                      taskDueFilter === "MY_TASKS"
+                        ? "bg-amber-400 text-slate-950"
+                        : "bg-slate-200 text-slate-700"
+                    )}
+                  >
+                    {myTasks.length}
+                  </span>
+                </button>
                 <button
                   type="button"
                   onClick={() => setTaskDueFilter("OVERDUE")}
@@ -897,22 +960,17 @@ export default function CommandCenter({
                   )}
                 >
                   <AlertTriangle className="w-3 h-3" />
-                  <span>{hi ? "अतिदेय" : "Overdue"}</span>
-                  <span className={cn("text-[10px] px-1.5 py-0.2 rounded-full font-bold", taskDueFilter === "OVERDUE" ? "bg-rose-700 text-white" : "bg-rose-100 text-rose-800")}>
-                    {data.overdueTasksCount}
+                  <span>{hi ? "अतिदेय कार्य" : "Overdue Tasks"}</span>
+                  <span
+                    className={cn(
+                      "text-[10px] px-1.5 py-0.2 rounded-full font-bold",
+                      taskDueFilter === "OVERDUE"
+                        ? "bg-rose-700 text-white"
+                        : "bg-rose-100 text-rose-800"
+                    )}
+                  >
+                    {overdueTasks.length}
                   </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setTaskDueFilter("ALL")}
-                  className={cn(
-                    "px-2.5 py-1 rounded-md font-semibold transition cursor-pointer",
-                    taskDueFilter === "ALL"
-                      ? "bg-white text-slate-900 shadow-2xs"
-                      : "text-slate-600 hover:text-slate-900"
-                  )}
-                >
-                  {hi ? "सभी देय" : "All Due"} ({data.dueTasksCount || 0})
                 </button>
               </div>
             )}
@@ -936,9 +994,9 @@ export default function CommandCenter({
               {hi ? "शानदार! सभी कार्य पूरे हो चुके हैं" : "All Caught Up!"}
             </div>
             <p className="mt-0.5 text-slate-500">
-              {taskDueFilter === "OVERDUE"
-                ? (hi ? "वर्तमान में कोई अतिदेय कार्य नहीं है। सब कुछ समय पर है!" : "No overdue tasks found. Everything is on schedule!")
-                : (hi ? "वर्तमान में कोई लंबित या देय कार्य नहीं है।" : "No outstanding tasks pending completion.")}
+              {taskDueFilter === "MY_TASKS"
+                ? (hi ? "वर्तमान में आपको कोई खुला कार्य नहीं सौंपा गया है।" : "No pending tasks currently assigned to you.")
+                : (hi ? "वर्तमान में कोई अतिदेय कार्य नहीं है। सब कुछ समय पर है!" : "No overdue tasks found. Everything is on schedule!")}
             </p>
           </div>
         ) : (

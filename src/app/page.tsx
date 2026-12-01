@@ -2546,6 +2546,7 @@ export default function DashboardPage() {
         {/* Admin Command Center: the whole company's Day Book at a glance */}
         {isAdminUser && dashboardMode === "EXECUTIVE" && (
           <CommandCenter
+            userId={currentUser?.id}
             userName={currentUser?.name}
             siteId={activeSiteId || undefined}
             siteName={sites.find((s) => s.id === activeSiteId)?.name}
