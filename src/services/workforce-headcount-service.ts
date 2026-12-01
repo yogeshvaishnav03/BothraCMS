@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import { prisma } from "@/lib/db";
 import { Role } from "@/lib/permissions";
+import { extractTradeTag, stripTradeTag } from "@/lib/formatters";
 
 export interface WorkforceHeadcountRecord {
   id: string;
@@ -92,6 +93,8 @@ export interface SaveHeadcountInput {
   isOverridden?: boolean;
   overrideReason?: string;
   notes?: string;
+  trade?: string | null;
+  contractorTrade?: string | null;
   isLegacyUpsert?: boolean;
   // Backward compatibility input fields
   artisanMale?: number;
@@ -275,6 +278,9 @@ export class WorkforceHeadcountService {
         };
 
         const resolveContractorTrade = (r: any): string | undefined => {
+          const explicitTrade = extractTradeTag(r.notes);
+          if (explicitTrade) return explicitTrade;
+
           const byId = r.contractorId ? partyById.get(r.contractorId) : undefined;
           if (byId?.category?.trim()) return byId.category.trim();
 
@@ -540,8 +546,24 @@ export class WorkforceHeadcountService {
           }
         }
 
+        const explicitTradeInput = (input.trade || input.contractorTrade || "").trim();
+        const buildSavedNotes = (baseNotes: string | null | undefined): string | null => {
+          const cleaned = stripTradeTag(baseNotes || "");
+          if (explicitTradeInput && explicitTradeInput !== "Direct Labour") {
+            const tag = `[Trade: ${explicitTradeInput}]`;
+            return cleaned ? `${tag} ${cleaned}` : tag;
+          }
+          return cleaned || null;
+        };
+
         let saved: any;
         if (existing) {
+          const nextNotes =
+            input.notes !== undefined
+              ? buildSavedNotes(input.notes)
+              : input.trade !== undefined || input.contractorTrade !== undefined
+              ? buildSavedNotes(existing.notes)
+              : existing.notes;
           saved = await tx.workforceHeadcount.update({
             where: { id: existing.id },
             data: {
@@ -570,7 +592,7 @@ export class WorkforceHeadcountService {
               rateUnit,
               isOverridden,
               overrideReason: isOverridden ? overrideReason : null,
-              notes: input.notes !== undefined ? input.notes?.trim() : existing.notes,
+              notes: nextNotes,
               supervisorId: user.userId,
               supervisorName: user.name || "Supervisor",
             },
@@ -607,7 +629,7 @@ export class WorkforceHeadcountService {
               rateUnit,
               isOverridden,
               overrideReason,
-              notes: input.notes?.trim() || null,
+              notes: buildSavedNotes(input.notes),
               supervisorId: user.userId,
               supervisorName: user.name || "Supervisor",
               createdById: user.userId,

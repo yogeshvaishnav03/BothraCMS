@@ -4,7 +4,7 @@ import { Alert } from "@/components/ui/Alert";
 import React, { useEffect, useState, useMemo, useRef, useCallback } from "react";
 import Shell from "@/components/layout/Shell";
 import { ContactActions } from "@/components/ui/ContactActions";
-import { formatDate, formatDateTime, formatCompactNumber } from "@/lib/formatters";
+import { formatDate, formatDateTime, formatCompactNumber, extractTradeTag, stripTradeTag } from "@/lib/formatters";
 import { istDateKey } from "@/lib/ist-date";
 import { isValidYmd, useActiveDateSync } from "@/hooks/useActiveDate";
 import {
@@ -109,6 +109,7 @@ interface StagedHeadcountEntry {
   source: "CONTRACTOR" | "DIRECT";
   contractorId?: string;
   contractorName?: string;
+  trade?: string;
   hours?: number;
   isPair?: boolean;
   manualAmount?: number;
@@ -231,6 +232,44 @@ export default function WorkforcePage() {
   const [directMaleRate, setDirectMaleRate] = useState<number>(650);
   const [directFemaleRate, setDirectFemaleRate] = useState<number>(550);
   const [directNotes, setDirectNotes] = useState<string>("");
+  const [directTrade, setDirectTrade] = useState<string>("");
+  const [isDirectCustomTrade, setIsDirectCustomTrade] = useState<boolean>(false);
+
+  const directTradeOptions = useMemo(() => {
+    const baseTrades = [
+      "Mason",
+      "Carpenter",
+      "Electrician",
+      "Plumber",
+      "Painter",
+      "Tiles / Flooring",
+      "Shuttering",
+      "RCC Work",
+      "Welder / Fabrication",
+      "POP / False Ceiling",
+      "Waterproofing",
+      "Glass & Aluminium",
+      "Helper / Laborer",
+      "Foreman",
+    ];
+    const seen = new Set<string>(baseTrades.map((t) => t.toLowerCase()));
+    const result = [...baseTrades];
+    for (const p of parties) {
+      const cat = p.category?.trim();
+      if (cat && !seen.has(cat.toLowerCase())) {
+        seen.add(cat.toLowerCase());
+        result.push(cat);
+      }
+    }
+    for (const r of records) {
+      const tagged = extractTradeTag(r.notes);
+      if (tagged && !seen.has(tagged.toLowerCase())) {
+        seen.add(tagged.toLowerCase());
+        result.push(tagged);
+      }
+    }
+    return result;
+  }, [parties, records]);
 
   // Direct Shift Hours & Pair (Jodi / Manual Lump-Sum) state
   const [directHours, setDirectHours] = useState<number>(8);
@@ -919,13 +958,20 @@ export default function WorkforcePage() {
       );
 
       if (existing.source === "DIRECT") {
+        const existingTrade =
+          extractTradeTag(existing.notes) ||
+          (existing.contractorTrade && existing.contractorTrade !== "Direct Labour"
+            ? existing.contractorTrade
+            : "");
         setDirectSkilledCount(existing.artisanCount || 0);
         setDirectMaleCount(existing.laborerMale || 0);
         setDirectFemaleCount(existing.laborerFemale || 0);
         setDirectSkilledRate(sRate);
         setDirectMaleRate(mRate);
         setDirectFemaleRate(fRate);
-        setDirectNotes(existing.notes || "");
+        setDirectNotes(stripTradeTag(existing.notes));
+        setDirectTrade(existingTrade);
+        setIsDirectCustomTrade(Boolean(existingTrade && !directTradeOptions.includes(existingTrade)));
         setDirectHours(recHours);
         setDirectIsPair(isPairRecord);
         setDirectManualAmount(isPairRecord && existing.totalExpense ? String(Math.round(existing.totalExpense / 100)) : "");
@@ -1001,6 +1047,8 @@ export default function WorkforcePage() {
       setDirectIsPair(false);
       setDirectManualAmount("");
       setDirectNotes("");
+      setDirectTrade("");
+      setIsDirectCustomTrade(false);
 
       setNotes("");
       setIsCustomContractor(false);
@@ -1142,6 +1190,7 @@ export default function WorkforcePage() {
         id: `staged-d-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         source: "DIRECT",
         contractorName: "-",
+        trade: directTrade.trim() || undefined,
         hours: directHours,
         isPair: directIsPair,
         manualAmount: directHasManualAmount ? directManualVal : undefined,
@@ -1171,6 +1220,8 @@ export default function WorkforcePage() {
       setDirectIsPair(false);
       setDirectManualAmount("");
       setDirectNotes("");
+      setDirectTrade("");
+      setIsDirectCustomTrade(false);
     }
 
     setStagedEntries(newStaged);
@@ -1208,7 +1259,9 @@ export default function WorkforcePage() {
       setDirectHours(entry.hours ?? 8);
       setDirectIsPair(Boolean(entry.isPair));
       setDirectManualAmount(entry.manualAmount !== undefined ? String(entry.manualAmount) : (entry.isPair ? String(entry.totalExpense) : ""));
-      setDirectNotes(entry.notes === "-" ? "" : entry.notes || "");
+      setDirectNotes(entry.notes === "-" ? "" : stripTradeTag(entry.notes || ""));
+      setDirectTrade(entry.trade || "");
+      setIsDirectCustomTrade(Boolean(entry.trade && !directTradeOptions.includes(entry.trade)));
     }
   };
 
@@ -1235,6 +1288,7 @@ export default function WorkforcePage() {
           id: editingRecordId,
           source: "DIRECT",
           contractorName: "-",
+          trade: directTrade.trim() || undefined,
           hours: directHours,
           isPair: directIsPair,
           manualAmount: directHasManualAmount ? directManualVal : undefined,
@@ -1334,6 +1388,7 @@ export default function WorkforcePage() {
           } else {
             return {
               ...entry,
+              trade: directTrade.trim() || undefined,
               hours: directHours,
               isPair: directIsPair,
               manualAmount: directHasManualAmount ? directManualVal : undefined,
@@ -1403,6 +1458,7 @@ export default function WorkforcePage() {
             id: `staged-d-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
             source: "DIRECT",
             contractorName: "-",
+            trade: directTrade.trim() || undefined,
             hours: directHours,
             isPair: directIsPair,
             manualAmount: directHasManualAmount ? directManualVal : undefined,
@@ -1469,6 +1525,7 @@ export default function WorkforcePage() {
             source: entry.source,
             contractorId: entry.contractorId || undefined,
             contractorName: entry.source === "CONTRACTOR" ? (entry.contractorName || undefined) : undefined,
+            trade: entry.source === "DIRECT" ? (entry.trade || undefined) : undefined,
             hours: entry.hours || 8,
             isPair: Boolean(entry.isPair),
             manualAmount: entry.manualAmount,
@@ -1847,6 +1904,8 @@ export default function WorkforcePage() {
 
   const getHeadcountTrade = useCallback(
     (r: HeadcountRecord): string => {
+      const explicitTrade = extractTradeTag(r.notes);
+      if (explicitTrade) return explicitTrade;
       if (r.contractorTrade?.trim()) return r.contractorTrade.trim();
 
       const cname = r.contractorName?.trim().toLowerCase();
@@ -2370,20 +2429,20 @@ export default function WorkforcePage() {
                                   </span>
                                 </div>
                               )}
-                              {r.notes && (
+                              {stripTradeTag(r.notes) && (
                                 <div
                                   className="text-[10px] text-slate-500 break-words whitespace-normal line-clamp-2"
-                                  title={r.notes}
+                                  title={stripTradeTag(r.notes)}
                                 >
-                                  {r.notes.includes("[Project:") ? (
+                                  {stripTradeTag(r.notes).includes("[Project:") ? (
                                     <>
                                       <span className="inline-block px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold mr-1">
-                                        {r.notes.match(/\[Project:\s*(.*?)\]/)?.[1] || "Project"}
+                                        {stripTradeTag(r.notes).match(/\[Project:\s*(.*?)\]/)?.[1] || "Project"}
                                       </span>
-                                      <span>{r.notes.replace(/\[Project:\s*.*?\]\s*/, "")}</span>
+                                      <span>{stripTradeTag(r.notes).replace(/\[Project:\s*.*?\]\s*/, "")}</span>
                                     </>
                                   ) : (
-                                    r.notes
+                                    stripTradeTag(r.notes)
                                   )}
                                 </div>
                               )}
@@ -3752,15 +3811,83 @@ export default function WorkforcePage() {
                     )}
                   </div>
 
-                  {/* Direct workforce optional notes */}
-                  <div className="pt-1">
-                    <input
-                      type="text"
-                      placeholder="Optional notes / reason for direct team (e.g. Extra Team, Overtime shuttering)"
-                      value={directNotes}
-                      onChange={(e) => setDirectNotes(e.target.value)}
-                      className="w-full bg-white/90 border border-amber-200 rounded-lg px-3 py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:ring-2 focus:ring-amber-500 focus:outline-none"
-                    />
+                  {/* Direct workforce Trade & optional notes */}
+                  <div className="pt-1 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="text-[10px] uppercase font-bold text-slate-500 block mb-1">
+                        Trade / Work Type (Optional)
+                      </label>
+                      {isDirectCustomTrade ? (
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            type="text"
+                            placeholder="Enter custom trade (e.g. Marble Polish, Crane)"
+                            value={directTrade}
+                            onChange={(e) => setDirectTrade(e.target.value)}
+                            className="flex-1 min-w-0 bg-white border border-amber-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 placeholder-slate-400 focus:ring-2 focus:ring-amber-500 focus:outline-none"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setIsDirectCustomTrade(false);
+                              setDirectTrade("");
+                            }}
+                            className="px-2 py-1.5 text-[11px] font-semibold text-amber-800 bg-amber-100 hover:bg-amber-200 rounded-lg transition cursor-pointer shrink-0"
+                            title="Pick from trade list"
+                          >
+                            List
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="flex items-center gap-1.5">
+                          <select
+                            value={directTrade}
+                            onChange={(e) => {
+                              if (e.target.value === "__CUSTOM_TRADE__") {
+                                setIsDirectCustomTrade(true);
+                                setDirectTrade("");
+                              } else {
+                                setDirectTrade(e.target.value);
+                              }
+                            }}
+                            className="flex-1 min-w-0 bg-white border border-amber-200 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-800 focus:ring-2 focus:ring-amber-500 focus:outline-none"
+                          >
+                            <option value="">Direct Labour (Default)</option>
+                            {directTradeOptions.map((tr) => (
+                              <option key={tr} value={tr}>
+                                {tr}
+                              </option>
+                            ))}
+                            <option value="__CUSTOM_TRADE__">+ Add Custom Trade...</option>
+                          </select>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setIsDirectCustomTrade(true);
+                              setDirectTrade("");
+                            }}
+                            className="px-2 py-1.5 rounded-lg border border-amber-300 bg-amber-100/70 hover:bg-amber-100 text-amber-900 text-[11px] font-bold inline-flex items-center gap-1 transition cursor-pointer shrink-0"
+                            title="Enter custom trade"
+                          >
+                            <Plus className="w-3 h-3" />
+                            <span>Add</span>
+                          </button>
+                        </div>
+                      )}
+                    </div>
+
+                    <div>
+                      <label className="text-[10px] uppercase font-bold text-slate-500 block mb-1">
+                        Notes / Reason (Optional)
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="Optional notes / reason for direct team (e.g. Extra Team, Overtime shuttering)"
+                        value={directNotes}
+                        onChange={(e) => setDirectNotes(e.target.value)}
+                        className="w-full bg-white/90 border border-amber-200 rounded-lg px-3 py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:ring-2 focus:ring-amber-500 focus:outline-none"
+                      />
+                    </div>
                   </div>
                 </div>
 

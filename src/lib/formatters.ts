@@ -170,3 +170,16 @@ export function stripPaidToTag(text: string | null | undefined): string {
   return text.replace(/\[Paid to:\s*[^\]]*\]\s*/gi, "").trim();
 }
 
+/** Extract "[Trade: ...]" metadata from workforce headcount notes. */
+export function extractTradeTag(text: string | null | undefined): string | null {
+  if (!text) return null;
+  const match = text.match(/\[Trade:\s*([^\]]+)\]/i);
+  return match ? match[1].trim() || null : null;
+}
+
+/** Remove "[Trade: ...]" metadata tag from displayed workforce headcount notes. */
+export function stripTradeTag(text: string | null | undefined): string {
+  if (!text) return "";
+  return text.replace(/\[Trade:\s*[^\]]*\]\s*/gi, "").trim();
+}
+

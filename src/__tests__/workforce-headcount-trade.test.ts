@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { prisma } from "@/lib/db";
 import { WorkforceHeadcountService } from "@/services/workforce-headcount-service";
+import { extractTradeTag, stripTradeTag } from "@/lib/formatters";
 
 describe("Workforce Deployment Log Contractor Trade Resolution", () => {
   const testOrgId = `test-org-hc-trade-${Date.now()}`;
@@ -128,5 +129,61 @@ describe("Workforce Deployment Log Contractor Trade Resolution", () => {
     expect(byContractor.get("Pradeep ji")?.contractorTrade).toBe("Carpenter & Shuttering");
     expect(byContractor.get("Fakir Works")?.contractorTrade).toBe("Electrician");
     expect(byContractor.get("DIRECT")?.contractorTrade).toBe("Direct Labour");
+  });
+
+  it("saves and resolves user-selected or custom Trade on Direct / Extra Workforce records", async () => {
+    const targetDate = "2026-12-02";
+    const user = { userId: testUserId, name: "Site Supervisor", role: "SITE_SUPERVISOR" as const };
+
+    const saved = await WorkforceHeadcountService.saveBulkRecords(
+      testOrgId,
+      [
+        {
+          siteId: testSiteId,
+          date: targetDate,
+          shift: "GENERAL",
+          source: "DIRECT",
+          trade: "Marble Polish",
+          artisanCount: 2,
+          laborerMale: 1,
+          laborerFemale: 0,
+          notes: "Lobby flooring work",
+        },
+      ],
+      user
+    );
+
+    expect(saved).toHaveLength(1);
+    const savedId = saved[0].id;
+
+    const listed = await WorkforceHeadcountService.listRecords(testOrgId, { siteId: testSiteId, date: targetDate });
+    expect(listed).toHaveLength(1);
+    expect(listed[0].contractorTrade).toBe("Marble Polish");
+    expect(extractTradeTag(listed[0].notes)).toBe("Marble Polish");
+    expect(stripTradeTag(listed[0].notes)).toBe("Lobby flooring work");
+
+    // Updating trade replaces existing tag cleanly
+    await WorkforceHeadcountService.saveBulkRecords(
+      testOrgId,
+      [
+        {
+          id: savedId,
+          siteId: testSiteId,
+          date: targetDate,
+          shift: "GENERAL",
+          source: "DIRECT",
+          trade: "Painter",
+          artisanCount: 2,
+          laborerMale: 1,
+          laborerFemale: 0,
+          notes: "Lobby wall coat",
+        },
+      ],
+      user
+    );
+
+    const updated = await WorkforceHeadcountService.listRecords(testOrgId, { siteId: testSiteId, date: targetDate });
+    expect(updated[0].contractorTrade).toBe("Painter");
+    expect(stripTradeTag(updated[0].notes)).toBe("Lobby wall coat");
   });
 });
