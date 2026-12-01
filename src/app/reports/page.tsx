@@ -59,12 +59,25 @@ export default function ReportsPage() {
   const [selectedPartyDetail, setSelectedPartyDetail] = useState<any | null>(null);
   const [partyDetailLoading, setPartyDetailLoading] = useState(false);
   const [partyDetailError, setPartyDetailError] = useState<string | null>(null);
+  const [selectedMaterialSummary, setSelectedMaterialSummary] = useState<any | null>(null);
+  const [selectedMaterialDetail, setSelectedMaterialDetail] = useState<any | null>(null);
+  const [selectedMaterialLedger, setSelectedMaterialLedger] = useState<any | null>(null);
+  const [materialDetailLoading, setMaterialDetailLoading] = useState(false);
+  const [materialDetailError, setMaterialDetailError] = useState<string | null>(null);
 
   const closePartyDetails = useCallback(() => {
     setSelectedPartySummary(null);
     setSelectedPartyDetail(null);
     setPartyDetailError(null);
     setPartyDetailLoading(false);
+  }, []);
+
+  const closeMaterialDetails = useCallback(() => {
+    setSelectedMaterialSummary(null);
+    setSelectedMaterialDetail(null);
+    setSelectedMaterialLedger(null);
+    setMaterialDetailError(null);
+    setMaterialDetailLoading(false);
   }, []);
 
   const openPartyDetails = useCallback((party: any) => {
@@ -89,14 +102,52 @@ export default function ReportsPage() {
       });
   }, []);
 
+  const openMaterialDetails = useCallback((material: any) => {
+    if (!material?.id) return;
+    setSelectedMaterialSummary(material);
+    setSelectedMaterialDetail(null);
+    setSelectedMaterialLedger(null);
+    setMaterialDetailError(null);
+    setMaterialDetailLoading(true);
+
+    const encodedId = encodeURIComponent(material.id);
+    Promise.all([
+      fetch(`/api/materials/${encodedId}`).then(async (r) => {
+        const res = await r.json().catch(() => ({}));
+        if (!r.ok || !res.success) {
+          throw new Error(res.error || `Failed to load material details (HTTP ${r.status})`);
+        }
+        return res.data;
+      }),
+      fetch(`/api/materials/${encodedId}/ledger`).then(async (r) => {
+        const res = await r.json().catch(() => ({}));
+        if (!r.ok || !res.success) return null;
+        return res.data;
+      }),
+    ])
+      .then(([matData, ledgerData]) => {
+        setSelectedMaterialDetail(matData);
+        setSelectedMaterialLedger(ledgerData);
+      })
+      .catch((err) => {
+        setMaterialDetailError(err.message || "Could not load full material details.");
+      })
+      .finally(() => {
+        setMaterialDetailLoading(false);
+      });
+  }, []);
+
   useEffect(() => {
-    if (!selectedPartySummary) return;
+    if (!selectedPartySummary && !selectedMaterialSummary) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") closePartyDetails();
+      if (e.key === "Escape") {
+        if (selectedPartySummary) closePartyDetails();
+        if (selectedMaterialSummary) closeMaterialDetails();
+      }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [selectedPartySummary, closePartyDetails]);
+  }, [selectedPartySummary, selectedMaterialSummary, closePartyDetails, closeMaterialDetails]);
 
   const fetchReportsData = useCallback((siteIdFilter?: string) => {
     setLoading(true);
@@ -583,11 +634,29 @@ export default function ReportsPage() {
                       </tr>
                     ) : (
                       excelStock.paginatedData.map((m) => (
-                        <tr key={m.id} className="hover:bg-slate-50/80 transition-colors">
+                        <tr
+                          key={m.id}
+                          onClick={() => openMaterialDetails(m)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              openMaterialDetails(m);
+                            }
+                          }}
+                          tabIndex={0}
+                          role="button"
+                          title={`Click to view full details for ${m.name}`}
+                          className="cursor-pointer hover:bg-amber-50/50 focus:bg-amber-50/60 focus:outline-none transition-colors group"
+                        >
                           <td className="py-3.5 px-4 font-mono text-xs font-bold text-slate-900">
                             {m.sku}
                           </td>
-                          <td className="py-3.5 px-4 font-bold text-slate-800">{m.name}</td>
+                          <td className="py-3.5 px-4 font-bold text-slate-800">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="group-hover:text-amber-700 transition-colors">{m.name}</span>
+                              <ChevronRight className="w-4 h-4 text-slate-300 group-hover:text-amber-600 group-hover:translate-x-0.5 transition-all shrink-0" />
+                            </div>
+                          </td>
                           <td className="py-3.5 px-4 text-slate-600">{m.category?.name || "General"}</td>
                           <td className="py-3.5 px-4 text-right font-black tabular-nums text-slate-900">
                             {formatQuantity(m.totalStock, m.unitCode)}
@@ -621,11 +690,26 @@ export default function ReportsPage() {
                   </div>
                 ) : (
                   excelStock.paginatedData.map((m) => (
-                    <div key={m.id} className="bg-slate-50/60 rounded-xl p-3 border border-slate-200/80 space-y-2">
+                    <div
+                      key={m.id}
+                      onClick={() => openMaterialDetails(m)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          openMaterialDetails(m);
+                        }
+                      }}
+                      role="button"
+                      tabIndex={0}
+                      className="bg-slate-50/60 hover:bg-amber-50/50 active:bg-amber-50 rounded-xl p-3 border border-slate-200/80 hover:border-amber-300 space-y-2 cursor-pointer transition-colors"
+                    >
                       <div className="flex items-start justify-between gap-2">
                         <div>
                           <div className="font-mono text-xs font-bold text-slate-500">{m.sku}</div>
-                          <div className="font-bold text-slate-900 text-sm">{m.name}</div>
+                          <div className="font-bold text-slate-900 text-sm flex items-center gap-1">
+                            <span>{m.name}</span>
+                            <ChevronRight className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                          </div>
                           <div className="text-xs text-slate-500">{m.category?.name || "General"}</div>
                         </div>
                         {m.isLowStock ? (
@@ -1389,6 +1473,258 @@ export default function ReportsPage() {
                     className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition-colors"
                   >
                     <span>View Full Statement Page</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </Link>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {selectedMaterialSummary && (() => {
+        const activeMat = selectedMaterialDetail || selectedMaterialSummary;
+        const balances = Array.isArray(selectedMaterialDetail?.stockBalances)
+          ? selectedMaterialDetail.stockBalances
+          : [];
+        const ledgerEntries = Array.isArray(selectedMaterialLedger?.entries)
+          ? selectedMaterialLedger.entries
+          : [];
+        const totalStock =
+          selectedMaterialSummary?.totalStock ??
+          balances.reduce((sum: number, b: any) => sum + (Number(b.qtyOnHand) || 0), 0);
+        const minStock = Number(activeMat.minStockQty) || 0;
+        const reorderQty = Number(activeMat.reorderQty) || 0;
+        const isLow =
+          selectedMaterialSummary?.isLowStock ?? (minStock > 0 && totalStock <= minStock);
+
+        return (
+          <div
+            className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
+            onClick={closeMaterialDetails}
+          >
+            <div
+              className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Modal Header */}
+              <div className="px-5 py-4 border-b border-slate-200 bg-slate-50/80 flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="text-lg font-black text-slate-900 truncate">{activeMat.name}</h2>
+                    <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-slate-200 text-slate-800">
+                      {activeMat.sku}
+                    </span>
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200">
+                      {activeMat.category?.name || "General"}
+                    </span>
+                    {isLow ? (
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-800">
+                        LOW STOCK
+                      </span>
+                    ) : (
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">
+                        OK
+                      </span>
+                    )}
+                    {activeMat.active === false && (
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-rose-100 text-rose-700">
+                        INACTIVE
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-slate-500 mt-1">
+                    Unit: <strong className="text-slate-700">{activeMat.unitCode}</strong>
+                    {activeMat.updatedAt ? ` • Updated ${formatDate(activeMat.updatedAt)}` : ""}
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  <Link
+                    href="/materials"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition-colors"
+                  >
+                    <span>Materials Page</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={closeMaterialDetails}
+                    aria-label="Close material details"
+                    className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 transition-colors"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Modal Body */}
+              <div className="p-5 overflow-y-auto space-y-5">
+                {materialDetailError && (
+                  <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800">
+                    {materialDetailError} Showing inventory summary from report.
+                  </div>
+                )}
+
+                {/* Summary Cards */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Stock On Hand</div>
+                    <div className="text-base font-black text-slate-900 mt-1 tabular-nums">
+                      {formatQuantity(totalStock, activeMat.unitCode)}
+                    </div>
+                  </div>
+                  <div className="rounded-xl border border-amber-200 bg-amber-50/50 p-3.5">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-amber-800">Low-Stock Alert</div>
+                    <div className="text-base font-black text-amber-700 mt-1 tabular-nums">
+                      {formatQuantity(minStock, activeMat.unitCode)}
+                    </div>
+                    {reorderQty > 0 && (
+                      <div className="text-[10px] text-slate-500 mt-0.5">
+                        Reorder: {formatQuantity(reorderQty, activeMat.unitCode)}
+                      </div>
+                    )}
+                  </div>
+                  <div className="rounded-xl border border-slate-200 bg-white p-3.5">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Unit Rate</div>
+                    <div className="text-base font-black text-slate-900 mt-1 tabular-nums">
+                      {Number(activeMat.unitPrice) > 0
+                        ? `₹${Number(activeMat.unitPrice).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                        : "—"}
+                    </div>
+                    {Number(activeMat.unitPrice) > 0 && (
+                      <div className="text-[10px] text-slate-500 mt-0.5">per {activeMat.unitCode}</div>
+                    )}
+                  </div>
+                  <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3.5">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-700">Total In / Out</div>
+                    <div className="text-xs font-bold mt-1 space-y-0.5 tabular-nums">
+                      <div className="text-emerald-700">
+                        +{formatQuantity(selectedMaterialLedger?.totalReceived ?? 0, activeMat.unitCode)} In
+                      </div>
+                      <div className="text-rose-600">
+                        -{formatQuantity(selectedMaterialLedger?.totalIssued ?? 0, activeMat.unitCode)} Out
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {materialDetailLoading ? (
+                  <div className="rounded-xl border border-slate-200 p-6 text-center text-xs text-slate-500">
+                    Loading store stock balances and movement ledger...
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {/* Store / Site Stock Balances */}
+                    <div className="rounded-xl border border-slate-200 overflow-hidden">
+                      <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                        <h3 className="text-xs font-black uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+                          <Boxes className="w-3.5 h-3.5 text-slate-500" />
+                          Store & Site Stock Breakdown ({balances.length})
+                        </h3>
+                      </div>
+                      {balances.length === 0 ? (
+                        <div className="p-4 text-xs text-slate-500">No store stock balances recorded yet.</div>
+                      ) : (
+                        <div className="divide-y divide-slate-100 max-h-48 overflow-y-auto">
+                          {balances.map((b: any) => (
+                            <div key={b.id} className="px-4 py-2.5 flex items-center justify-between gap-3 text-xs">
+                              <div className="min-w-0">
+                                <div className="font-bold text-slate-900">{b.store?.name || "Store"}</div>
+                                <div className="text-[11px] text-slate-500">
+                                  {b.store?.site?.name || "All Sites"}
+                                  {b.updatedAt ? ` • Updated ${formatDate(b.updatedAt)}` : ""}
+                                </div>
+                              </div>
+                              <div className="font-black text-slate-900 tabular-nums shrink-0">
+                                {formatQuantity(Number(b.qtyOnHand) || 0, activeMat.unitCode)}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Recent Stock Ledger Movements */}
+                    <div className="rounded-xl border border-slate-200 overflow-hidden">
+                      <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                        <h3 className="text-xs font-black uppercase tracking-wider text-slate-700">
+                          Stock Movement History ({ledgerEntries.length})
+                        </h3>
+                      </div>
+                      {ledgerEntries.length === 0 ? (
+                        <div className="p-4 text-xs text-slate-500">No stock movements logged for this material yet.</div>
+                      ) : (
+                        <div className="divide-y divide-slate-100 max-h-64 overflow-y-auto">
+                          {ledgerEntries.map((entry: any) => {
+                            const delta = Number(entry.quantityDelta) || 0;
+                            const isIn = delta >= 0;
+                            return (
+                              <div key={entry.id} className="px-4 py-2.5 flex items-start justify-between gap-3 text-xs">
+                                <div className="min-w-0 space-y-0.5">
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    <span
+                                      className={`text-[10px] font-bold px-2 py-0.5 rounded ${
+                                        isIn ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-700"
+                                      }`}
+                                    >
+                                      {entry.type}
+                                    </span>
+                                    <span className="font-semibold text-slate-800">{entry.storeName}</span>
+                                    {entry.vendorName && (
+                                      <span className="text-[11px] text-slate-500">• Vendor: {entry.vendorName}</span>
+                                    )}
+                                    {entry.projectName && (
+                                      <span className="text-[11px] text-slate-500">• Project: {entry.projectName}</span>
+                                    )}
+                                  </div>
+                                  <div className="text-[11px] text-slate-500">
+                                    {entry.date ? formatDate(entry.date) : "—"}
+                                    {entry.createdByName ? ` • By ${entry.createdByName}` : ""}
+                                    {entry.referenceDoc ? ` • Ref: ${entry.referenceDoc}` : ""}
+                                    {entry.unitRate ? ` • Rate: ${formatCurrency(entry.unitRate)}` : ""}
+                                  </div>
+                                  {entry.notes && (
+                                    <div className="text-[11px] text-slate-600">{entry.notes}</div>
+                                  )}
+                                </div>
+                                <div className="text-right shrink-0 tabular-nums">
+                                  <div className={`font-black ${isIn ? "text-emerald-700" : "text-rose-600"}`}>
+                                    {isIn ? "+" : ""}
+                                    {formatQuantity(delta, entry.unitCode || activeMat.unitCode)}
+                                  </div>
+                                  <div className="text-[10px] text-slate-500">
+                                    Bal: {formatQuantity(entry.runningBalance ?? 0, entry.unitCode || activeMat.unitCode)}
+                                  </div>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Modal Footer */}
+              <div className="px-5 py-3 border-t border-slate-200 bg-slate-50 flex items-center justify-between gap-3">
+                <span className="text-[11px] text-slate-500 hidden sm:inline">
+                  Edit rates, alert levels, or adjust store stock on the Materials Inventory page.
+                </span>
+                <div className="flex items-center gap-2 ml-auto">
+                  <button
+                    type="button"
+                    onClick={closeMaterialDetails}
+                    className="px-3.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 transition-colors"
+                  >
+                    Close
+                  </button>
+                  <Link
+                    href="/materials"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition-colors"
+                  >
+                    <span>Open Materials Inventory</span>
                     <ExternalLink className="w-3.5 h-3.5" />
                   </Link>
                 </div>
