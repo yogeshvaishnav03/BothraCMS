@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { NextRequest } from "next/server";
 import { POST as createPayment } from "@/app/api/finance/payments/route";
+import { extractPaidTo, stripPaidToTag } from "@/lib/formatters";
 import { prisma } from "@/lib/db";
 import { createSessionToken } from "@/lib/auth";
 
@@ -181,5 +182,13 @@ describe("Record Payment: Dual Mandatory Photo Uploads (Payment + Material)", ()
     expect(linked).toHaveLength(2);
     expect(linked.map((a) => a.fileId)).toEqual(expect.arrayContaining([paymentFileId, materialFileId]));
     expect(linked.map((a) => a.category)).toEqual(expect.arrayContaining(["RECEIPT", "PHOTO"]));
+  });
+
+  it("extracts and strips [Paid to: ...] receiver name metadata cleanly", () => {
+    const raw = "[Paid to: Ramesh Driver] Delivered at site gate";
+    expect(extractPaidTo(raw)).toBe("Ramesh Driver");
+    expect(stripPaidToTag(raw)).toBe("Delivered at site gate");
+    expect(extractPaidTo("Regular note without paid-to tag")).toBeNull();
+    expect(stripPaidToTag("[Paid to: Amit UPI]")).toBe("");
   });
 });

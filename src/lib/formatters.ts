@@ -157,3 +157,16 @@ export function extractAssignedUserIds(text: string | null | undefined): string[
   return match[1].split(",").map((s) => s.trim()).filter(Boolean);
 }
 
+/** Extract "[Paid to: ...]" receiver name metadata from payment notes. */
+export function extractPaidTo(text: string | null | undefined): string | null {
+  if (!text) return null;
+  const match = text.match(/\[Paid to:\s*([^\]]+)\]/i);
+  return match ? match[1].trim() || null : null;
+}
+
+/** Remove "[Paid to: ...]" metadata tag from displayed payment notes. */
+export function stripPaidToTag(text: string | null | undefined): string {
+  if (!text) return "";
+  return text.replace(/\[Paid to:\s*[^\]]*\]\s*/gi, "").trim();
+}
+

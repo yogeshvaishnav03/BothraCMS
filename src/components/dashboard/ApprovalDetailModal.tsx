@@ -37,7 +37,7 @@ import {
   MessageSquare,
   Loader2,
 } from "lucide-react";
-import { formatCurrency, formatDateTime, formatDate, stripAssignedTag } from "@/lib/formatters";
+import { formatCurrency, formatDateTime, formatDate, stripAssignedTag, extractPaidTo } from "@/lib/formatters";
 
 export interface ApprovalItemDetails {
   referenceNumber?: string;
@@ -492,6 +492,11 @@ export default function ApprovalDetailModal({
                     <span className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5">
                       <Phone className="w-3 h-3" />
                       <span>{d.partyPhone || d.vendorPhone}</span>
+                    </span>
+                  )}
+                  {extractPaidTo(d?.notes) && (
+                    <span className="text-[11px] font-semibold text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800/60 px-2 py-0.5 rounded inline-block mt-1">
+                      Paid to: {extractPaidTo(d?.notes)}
                     </span>
                   )}
                 </div>

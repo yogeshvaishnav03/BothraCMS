@@ -7,7 +7,7 @@ import SearchableSelect from "@/components/ui/SearchableSelect";
 import React, { useCallback, useEffect, useState, useMemo, useRef } from "react";
 import Link from "next/link";
 import Shell from "@/components/layout/Shell";
-import { formatCurrency, formatCompactINR, formatDate, formatDateTime, formatShortBillNumber, formatShortName } from "@/lib/formatters";
+import { formatCurrency, formatCompactINR, formatDate, formatDateTime, formatShortBillNumber, formatShortName, extractPaidTo, stripPaidToTag } from "@/lib/formatters";
 import { istDateKey } from "@/lib/ist-date";
 import { useActiveDateSync } from "@/hooks/useActiveDate";
 import {
@@ -194,6 +194,7 @@ export default function FinancePage() {
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState("BANK_TRANSFER");
   const [referenceNumber, setReferenceNumber] = useState("");
+  const [paidToName, setPaidToName] = useState("");
   const [selectedBillId, setSelectedBillId] = useState("");
   const [notes, setNotes] = useState("");
   // TDS on a payment to a contractor (194C), professional (194J) or landlord (194I)
@@ -677,7 +678,7 @@ export default function FinancePage() {
     }
 
     let finalPartyId: string | undefined = undefined;
-    let finalRecipientName = recipientName.trim();
+    let finalRecipientName = recipientName.trim() || paidToName.trim();
 
     if ((recipientType === "VENDOR" || recipientType === "CONTRACTOR") && selectedPartyId) {
       finalPartyId = selectedPartyId;
@@ -710,7 +711,9 @@ export default function FinancePage() {
     const isExecutive = currentUser?.role === "SUPER_ADMIN" || currentUser?.role === "ORG_ADMIN";
 
     try {
+      const cleanPaidTo = paidToName.trim();
       let finalNotes = [
+        cleanPaidTo ? `[Paid to: ${cleanPaidTo}]` : "",
         notes?.trim(),
         paymentFile ? `[Attached Payment Proof: ${paymentFile.name} | ${paymentFile.url}]` : "",
         paymentMaterialFile ? `[Attached Material Photo: ${paymentMaterialFile.name} | ${paymentMaterialFile.url}]` : "",
@@ -777,6 +780,7 @@ export default function FinancePage() {
         setShowPaymentModal(false);
         setAmount("");
         setReferenceNumber("");
+        setPaidToName("");
         setSelectedBillId("");
         setSelectedPartyId("");
         setRecipientName("");
@@ -3098,6 +3102,11 @@ export default function FinancePage() {
                                 {rType === "OUT_OF_POCKET" ? "CASH EXPENSE" : rType}
                               </span>
                             </div>
+                            {extractPaidTo(p.notes) && (
+                              <div className="text-[11px] font-semibold text-amber-800 mt-0.5">
+                                Paid to: {extractPaidTo(p.notes)}
+                              </div>
+                            )}
                             {p.creator?.name && (
                               <div className="text-[10px] text-slate-400">By: {p.creator.name}</div>
                             )}
@@ -3436,6 +3445,11 @@ export default function FinancePage() {
                                 <div className="text-[10px] text-slate-400 font-mono mt-0.5">
                                   By: {p.creator?.name || p.approvedBy || "Admin"}
                                 </div>
+                                {extractPaidTo(p.notes) && (
+                                  <div className="text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-200/80 rounded px-1.5 py-0.5 mt-1 inline-block">
+                                    Paid to: {extractPaidTo(p.notes)}
+                                  </div>
+                                )}
                                 <div
                                   className="text-xs text-slate-500 font-mono mt-1"
                                   title={`${formatDate(p.paymentDate)} · Ref: ${p.referenceNumber}`}
@@ -3480,13 +3494,13 @@ export default function FinancePage() {
                             </div>
 
                             {/* Payment Purpose / Notes */}
-                            {(p.approvalQuery || p.notes) && (
+                            {(p.approvalQuery || stripPaidToTag(p.notes)) && (
                               <div className="mt-2 text-xs text-slate-700 bg-slate-50/70 p-2 rounded-lg border border-slate-100 break-words">
                                 <span className="text-slate-400 text-[10px] uppercase font-bold block mb-0.5">
                                   Purpose:
                                 </span>
                                 <span className="text-[11px] leading-relaxed">
-                                  {p.approvalQuery || p.notes}
+                                  {p.approvalQuery || stripPaidToTag(p.notes)}
                                 </span>
                                 {isRejected && p.rejectionReason && (
                                   <div className="text-[10px] text-rose-600 font-semibold mt-1">
@@ -4653,6 +4667,20 @@ export default function FinancePage() {
                     value={referenceNumber}
                     onChange={(e) => setReferenceNumber(e.target.value)}
                     className="w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-sm font-mono"
+                  />
+                </div>
+
+                {/* 7b. Name of Person / Receiver Paid To (Optional) */}
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
+                    Paid To / Name of Whom You Paid (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Person, driver, shopkeeper, or UPI account holder name"
+                    value={paidToName}
+                    onChange={(e) => setPaidToName(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-sm font-medium"
                   />
                 </div>
 
@@ -7247,10 +7275,15 @@ export default function FinancePage() {
                       </>
                     )}
                   </div>
-                  {(commentPaymentTarget.approvalQuery || commentPaymentTarget.notes) && (
+                  {extractPaidTo(commentPaymentTarget.notes) && (
+                    <div className="mt-1 text-[11px] font-semibold text-amber-800">
+                      Paid to: {extractPaidTo(commentPaymentTarget.notes)}
+                    </div>
+                  )}
+                  {(commentPaymentTarget.approvalQuery || stripPaidToTag(commentPaymentTarget.notes)) && (
                     <div className="mt-2 text-xs text-slate-700 bg-white border border-slate-200 rounded-lg px-2.5 py-1.5">
                       <span className="text-[10px] font-bold text-slate-400 uppercase mr-1">Purpose:</span>
-                      {commentPaymentTarget.approvalQuery || commentPaymentTarget.notes}
+                      {commentPaymentTarget.approvalQuery || stripPaidToTag(commentPaymentTarget.notes)}
                     </div>
                   )}
                 </div>
