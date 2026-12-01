@@ -38,6 +38,7 @@ import {
   Calendar,
 } from "lucide-react";
 import { istDateKey } from "@/lib/ist-date";
+import { useActiveDateSync } from "@/hooks/useActiveDate";
 import { EXPENSE_CATEGORY_GROUPS, CATEGORY_LABELS } from "@/lib/expense-categories";
 
 interface ExpenseItem {
@@ -95,6 +96,12 @@ export default function ExpensesPage() {
   const [expenseFromDate, setExpenseFromDate] = useState(() => istDateKey());
   const [expenseToDate, setExpenseToDate] = useState(() => istDateKey());
   const [datePreset, setDatePreset] = useState<"ALL" | "TODAY" | "THIS_MONTH" | "LAST_30" | "CUSTOM">("TODAY");
+
+  useActiveDateSync((nextDate) => {
+    setExpenseFromDate(nextDate);
+    setExpenseToDate(nextDate);
+    setDatePreset(nextDate === istDateKey() ? "TODAY" : "CUSTOM");
+  });
   const [feedback, setFeedback] = useState<{ tone: "success" | "error"; message: string } | null>(null);
 
   // Modal: Log New Expense

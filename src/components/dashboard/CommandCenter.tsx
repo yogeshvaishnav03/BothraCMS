@@ -47,6 +47,7 @@ import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { formatCompactINR, formatCompactNumber, formatCurrency, formatDate, formatDateTime } from "@/lib/formatters";
 import { useLanguage } from "@/lib/i18n";
+import { broadcastActiveDate, getStoredActiveDate } from "@/hooks/useActiveDate";
 
 type Kind = "PAYMENT" | "MONEY_IN" | "BILL" | "RECEIPT" | "ISSUE" | "ATTENDANCE" | "HEADCOUNT" | "SITE_REPORT";
 
@@ -405,10 +406,20 @@ export default function CommandCenter({
     }
   }, [selectedDate, internalDate]);
 
+  useEffect(() => {
+    if (!selectedDate) {
+      const stored = getStoredActiveDate();
+      if (stored !== internalDate) setInternalDate(stored);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const date = selectedDate || internalDate;
 
   const updateDate = (newDate: string) => {
+    if (!newDate) return;
     setInternalDate(newDate);
+    broadcastActiveDate(newDate);
     onDateChange?.(newDate);
   };
 

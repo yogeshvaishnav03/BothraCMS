@@ -7,6 +7,8 @@ import { Alert } from "@/components/ui/Alert";
 import { FileUpload } from "@/components/ui/FileUpload";
 import SearchableSelect from "@/components/ui/SearchableSelect";
 import { useActiveSite } from "@/hooks/useActiveSite";
+import { resolveInitialMenuDate, useActiveDateSync } from "@/hooks/useActiveDate";
+import { istDateKey } from "@/lib/ist-date";
 import { useAppSession } from "@/components/providers/AppSessionProvider";
 import { formatQuantity } from "@/lib/formatters";
 import {
@@ -120,13 +122,25 @@ export default function MaterialStoragePage() {
   const [parties, setParties] = useState<PartyOption[]>([]);
   const [users, setUsers] = useState<UserOption[]>([]);
 
-  // Filters (Default to Today)
-  const todayStr = useMemo(() => new Date().toISOString().split("T")[0], []);
-  const [fromDate, setFromDate] = useState<string>(todayStr);
-  const [toDate, setToDate] = useState<string>(todayStr);
+  // Filters (Default to Today or active Dashboard date)
+  const todayStr = useMemo(() => istDateKey(), []);
+  const [fromDate, setFromDate] = useState<string>(() => resolveInitialMenuDate(["date", "from"]));
+  const [toDate, setToDate] = useState<string>(() => resolveInitialMenuDate(["to", "date", "from"]));
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedStatus, setSelectedStatus] = useState<string>("ALL");
-  const [datePreset, setDatePreset] = useState<"today" | "last7" | "month" | "all" | "custom">("today");
+  const [datePreset, setDatePreset] = useState<"today" | "last7" | "month" | "all" | "custom">(() => {
+    const init = resolveInitialMenuDate(["date", "from"]);
+    return init === istDateKey() ? "today" : "custom";
+  });
+
+  useActiveDateSync(
+    (nextDate) => {
+      setFromDate(nextDate);
+      setToDate(nextDate);
+      setDatePreset(nextDate === todayStr ? "today" : "custom");
+    },
+    { syncOnMount: false }
+  );
 
   // Modal State
   const [showIssueModal, setShowIssueModal] = useState(false);

@@ -19,6 +19,7 @@ import {
   X,
 } from "lucide-react";
 import { istDateKey } from "@/lib/ist-date";
+import { useActiveDateSync } from "@/hooks/useActiveDate";
 
 export default function ReportsPage() {
   const { activeSiteId } = useActiveSite();
@@ -37,6 +38,11 @@ export default function ReportsPage() {
   const [attendance, setAttendance] = useState<any[]>([]);
   const [startDate, setStartDate] = useState(() => istDateKey());
   const [endDate, setEndDate] = useState(() => istDateKey());
+
+  useActiveDateSync((nextDate) => {
+    setStartDate(nextDate);
+    setEndDate(nextDate);
+  });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 

@@ -6,6 +6,7 @@ import Shell from "@/components/layout/Shell";
 import { ContactActions } from "@/components/ui/ContactActions";
 import { formatDate, formatDateTime, formatCompactNumber } from "@/lib/formatters";
 import { istDateKey } from "@/lib/ist-date";
+import { isValidYmd, useActiveDateSync } from "@/hooks/useActiveDate";
 import {
   Users,
   Clock,
@@ -149,6 +150,24 @@ export default function WorkforcePage() {
   const [selectedSiteId, setSelectedSiteId] = useState<string>("");
   const [selectedProjectId, setSelectedProjectId] = useState<string>("");
   const [selectedDate, setSelectedDate] = useState<string>(() => istDateKey());
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const urlDate = new URLSearchParams(window.location.search).get("date");
+      if (isValidYmd(urlDate)) {
+        setSelectedDate(urlDate);
+        setModalDate(urlDate);
+      }
+    }
+  }, []);
+
+  useActiveDateSync(
+    (nextDate) => {
+      setSelectedDate(nextDate);
+      setModalDate(nextDate);
+    },
+    { urlParamNames: ["date"] }
+  );
 
   const [activeTab, setActiveTab] = useState<"headcount" | "roster">("headcount");
   const [records, setRecords] = useState<HeadcountRecord[]>([]);

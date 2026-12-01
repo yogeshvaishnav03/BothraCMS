@@ -9,6 +9,7 @@ import { Field, StatTile, inputCls } from "@/components/ui/Modal";
 import { api, rupees } from "@/lib/client-api";
 import { formatCompactINR } from "@/lib/formatters";
 import { cn } from "@/lib/cn";
+import { useActiveDateSync } from "@/hooks/useActiveDate";
 import { Download, FileSpreadsheet, FileCode2, Landmark, Building2, X, Filter } from "lucide-react";
 
 const ist = () => new Date(Date.now() + 19_800_000);
@@ -43,6 +44,11 @@ function ExportsContent() {
   const ranges = useMemo(presets, []);
   const [from, setFrom] = useState(ranges[0].from);
   const [to, setTo] = useState(ranges[0].to);
+
+  useActiveDateSync((nextDate) => {
+    setFrom(nextDate);
+    setTo(nextDate);
+  });
   const [selectedPartyId, setSelectedPartyId] = useState<string>(initialPartyId);
   const [parties, setParties] = useState<any[]>([]);
   const [parts, setParts] = useState<Record<Part, boolean>>({ bills: true, payments: true, receipts: true });

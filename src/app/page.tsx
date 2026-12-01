@@ -11,6 +11,12 @@ import { formatCurrency, formatDate, formatCompactINR, formatCompactNumber } fro
 import { compressImageFile } from "@/lib/image-compression";
 import { istDateKey, shiftDate } from "@/lib/ist-date";
 import {
+  ACTIVE_DATE_STORAGE_KEY,
+  broadcastActiveDate,
+  getStoredActiveDate,
+  isValidYmd,
+} from "@/hooks/useActiveDate";
+import {
   TASK_PRIORITY_OPTIONS,
   formatPriorityLabel,
   getAutoReminderMessage,
@@ -762,6 +768,7 @@ export default function DashboardPage() {
     if (!newDate) return;
     dashboardDateRef.current = newDate;
     setDashboardDate(newDate);
+    broadcastActiveDate(newDate);
     loadDashboard(activeSiteId, newDate);
   };
 
@@ -884,8 +891,11 @@ export default function DashboardPage() {
 
   useEffect(() => {
     const savedSite = typeof window !== "undefined" ? localStorage.getItem("buildtrack_active_site") || "" : "";
+    const savedDate = getStoredActiveDate();
     setActiveSiteId(savedSite);
-    loadDashboard(savedSite, dashboardDateRef.current);
+    dashboardDateRef.current = savedDate;
+    setDashboardDate(savedDate);
+    loadDashboard(savedSite, savedDate);
 
     const onSiteChanged = (e: any) => {
       const newSiteId = e.detail?.siteId ?? "";
@@ -893,18 +903,38 @@ export default function DashboardPage() {
       loadDashboard(newSiteId, dashboardDateRef.current);
     };
 
+    const onActiveDateChanged = (e: Event) => {
+      const nextDate = (e as CustomEvent<{ date?: string }>).detail?.date || getStoredActiveDate();
+      const currentSite = typeof window !== "undefined" ? localStorage.getItem("buildtrack_active_site") || "" : "";
+      if (isValidYmd(nextDate) && nextDate !== dashboardDateRef.current) {
+        dashboardDateRef.current = nextDate;
+        setDashboardDate(nextDate);
+        loadDashboard(currentSite, nextDate);
+      }
+    };
+
     const onStorage = (e: StorageEvent) => {
       if (e.key === "buildtrack_active_site") {
         const newSiteId = e.newValue || "";
         setActiveSiteId(newSiteId);
         loadDashboard(newSiteId, dashboardDateRef.current);
+      } else if (e.key === ACTIVE_DATE_STORAGE_KEY) {
+        const nextDate = getStoredActiveDate();
+        const currentSite = typeof window !== "undefined" ? localStorage.getItem("buildtrack_active_site") || "" : "";
+        if (nextDate !== dashboardDateRef.current) {
+          dashboardDateRef.current = nextDate;
+          setDashboardDate(nextDate);
+          loadDashboard(currentSite, nextDate);
+        }
       }
     };
 
     window.addEventListener("siteChanged", onSiteChanged);
+    window.addEventListener("activeDateChanged", onActiveDateChanged);
     window.addEventListener("storage", onStorage);
     return () => {
       window.removeEventListener("siteChanged", onSiteChanged);
+      window.removeEventListener("activeDateChanged", onActiveDateChanged);
       window.removeEventListener("storage", onStorage);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps

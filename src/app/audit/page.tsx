@@ -39,6 +39,7 @@ import {
   FileCheck,
 } from "lucide-react";
 import { istDateKey } from "@/lib/ist-date";
+import { useActiveDateSync } from "@/hooks/useActiveDate";
 
 function parseJsonSafe(jsonStr: string | null | undefined): Record<string, any> | null {
   if (!jsonStr) return null;
@@ -465,6 +466,12 @@ export default function AuditPage() {
   const [fromDate, setFromDate] = useState(() => istDateKey());
   const [toDate, setToDate] = useState(() => istDateKey());
   const [datePreset, setDatePreset] = useState<"ALL" | "TODAY" | "THIS_MONTH" | "CUSTOM">("TODAY");
+
+  useActiveDateSync((nextDate) => {
+    setFromDate(nextDate);
+    setToDate(nextDate);
+    setDatePreset(nextDate === istDateKey() ? "TODAY" : "CUSTOM");
+  });
   const [selectedEvent, setSelectedEvent] = useState<any | null>(null);
   const [activeTab, setActiveTab] = useState<"attributes" | "diff" | "json">("attributes");
   const [copied, setCopied] = useState(false);

@@ -9,6 +9,7 @@ import { createPortal } from "react-dom";
 import Shell from "@/components/layout/Shell";
 import { formatCurrency, formatDate, formatCompactINR, formatCompactNumber, formatShortBillNumber, formatShortName } from "@/lib/formatters";
 import { istDateKey } from "@/lib/ist-date";
+import { resolveInitialMenuDate, useActiveDateSync } from "@/hooks/useActiveDate";
 import { downloadCsv } from "@/lib/csv-download";
 import { compressImageFile } from "@/lib/image-compression";
 import { compressVideoFile } from "@/lib/video-compression";
@@ -588,22 +589,23 @@ export default function DayBookPage() {
   );
 
   const todayStr = useMemo(() => istDateKey(), []);
-  const [selectedDate, setSelectedDate] = useState(() => {
-    if (typeof window !== "undefined") {
-      const p = new URLSearchParams(window.location.search).get("date") || new URLSearchParams(window.location.search).get("from");
-      if (p && /^\d{4}-\d{2}-\d{2}$/.test(p)) return p;
-    }
-    return todayStr;
-  });
-  const [toDate, setToDate] = useState(() => {
-    if (typeof window !== "undefined") {
-      const p = new URLSearchParams(window.location.search).get("to") || new URLSearchParams(window.location.search).get("date");
-      if (p && /^\d{4}-\d{2}-\d{2}$/.test(p)) return p;
-    }
-    return todayStr;
-  });
+  const [selectedDate, setSelectedDate] = useState(() => resolveInitialMenuDate(["date", "from"]));
+  const [toDate, setToDate] = useState(() => resolveInitialMenuDate(["to", "date", "from"]));
   const [dateFilterMode, setDateFilterMode] = useState<"SINGLE" | "RANGE">("SINGLE");
-  const [activePreset, setActivePreset] = useState<"today" | "yesterday" | "last7" | "thisMonth" | "custom">("today");
+  const [activePreset, setActivePreset] = useState<"today" | "yesterday" | "last7" | "thisMonth" | "custom">(() => {
+    const init = resolveInitialMenuDate(["date", "from"]);
+    return init === istDateKey() ? "today" : "custom";
+  });
+
+  useActiveDateSync(
+    (nextDate) => {
+      setSelectedDate(nextDate);
+      setToDate(nextDate);
+      setDateFilterMode("SINGLE");
+      setActivePreset(nextDate === todayStr ? "today" : "custom");
+    },
+    { syncOnMount: false }
+  );
   const { activeSiteId, setActiveSiteId } = useActiveSite();
   const { refreshUser, refreshSites } = useAppSession();
   const [sites, setSites] = useState<any[]>([]);

@@ -6,6 +6,7 @@ import Link from "next/link";
 import Shell from "@/components/layout/Shell";
 import { formatDateTime, formatDate, formatCompactNumber } from "@/lib/formatters";
 import { istDateKey } from "@/lib/ist-date";
+import { useActiveDateSync } from "@/hooks/useActiveDate";
 import { downloadCsv } from "@/lib/csv-download";
 import {
   Clock,
@@ -273,6 +274,21 @@ export default function AttendancePage() {
   // Filter controls
   const [selectedMonthTab, setSelectedMonthTab] = useState<string>("TODAY");
   const [selectedCustomDate, setSelectedCustomDate] = useState<string>("");
+
+  useActiveDateSync(
+    (nextDate) => {
+      const today = istDateKey();
+      if (nextDate === today) {
+        setSelectedMonthTab("TODAY");
+        setSelectedCustomDate("");
+      } else {
+        setSelectedMonthTab("CUSTOM_DATE");
+        setSelectedCustomDate(nextDate);
+      }
+      setAlterDate(nextDate);
+    },
+    { urlParamNames: ["date"] }
+  );
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
   const [roleFilter, setRoleFilter] = useState<string>("ALL");
   const [siteFilter, setSiteFilter] = useState<string>("ALL");

@@ -9,6 +9,7 @@ import Link from "next/link";
 import Shell from "@/components/layout/Shell";
 import { formatCurrency, formatCompactINR, formatDate, formatShortBillNumber, formatShortName } from "@/lib/formatters";
 import { istDateKey } from "@/lib/ist-date";
+import { useActiveDateSync } from "@/hooks/useActiveDate";
 import {
   DollarSign,
   Plus,
@@ -337,6 +338,27 @@ export default function FinancePage() {
   const [billFromDate, setBillFromDate] = useState(() => istDateKey());
   const [billToDate, setBillToDate] = useState(() => istDateKey());
   const [billDatePreset, setBillDatePreset] = useState<"ALL" | "TODAY" | "THIS_MONTH" | "LAST_30" | "CUSTOM">("TODAY");
+
+  useActiveDateSync(
+    (nextDate) => {
+      const preset = nextDate === todayDateStr ? "TODAY" : "CUSTOM";
+      setPaymentFromDate(nextDate);
+      setPaymentToDate(nextDate);
+      setDatePreset(preset);
+      setBillFromDate(nextDate);
+      setBillToDate(nextDate);
+      setBillDatePreset(preset);
+    },
+    {
+      urlParamNames: ["date", "from"],
+      skipMountSyncIf: () => {
+        if (typeof window === "undefined") return false;
+        const params = new URLSearchParams(window.location.search);
+        const status = (params.get("status") || params.get("filter") || params.get("view"))?.toLowerCase();
+        return Boolean(status && ["pending", "unpaid", "due", "all", "paid", "posted", "approved"].includes(status));
+      },
+    }
+  );
 
   // Feedback states
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
