@@ -60,9 +60,14 @@ export function FileUpload({
     <div>
       {value ? (
         <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50/60 px-3 py-2 text-sm">
-          <Paperclip className="h-4 w-4 text-emerald-600" />
+          {value.url && !value.name.toLowerCase().endsWith(".pdf") && !/\.(mp4|mov|webm|3gp|avi)$/i.test(value.name) ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={value.url} alt={value.name} className="h-9 w-9 rounded-lg object-cover border border-emerald-200 shrink-0" />
+          ) : (
+            <Paperclip className="h-4 w-4 text-emerald-600 shrink-0" />
+          )}
           <span className="min-w-0 flex-1 truncate font-medium text-slate-800">{value.name}</span>
-          <button type="button" onClick={() => onChange(null)} className="rounded p-1 text-slate-400 hover:bg-white" aria-label="Remove file">
+          <button type="button" onClick={() => onChange(null)} className="rounded p-1 text-slate-400 hover:bg-white cursor-pointer" aria-label="Remove file">
             <X className="h-4 w-4" />
           </button>
         </div>

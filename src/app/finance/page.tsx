@@ -191,6 +191,7 @@ export default function FinancePage() {
   const [tdsReason, setTdsReason] = useState("");
   const [tdsPreview, setTdsPreview] = useState<any>(null);
   const [paymentFile, setPaymentFile] = useState<{ url: string; name: string; fileId?: string } | null>(null);
+  const [paymentMaterialFile, setPaymentMaterialFile] = useState<{ url: string; name: string; fileId?: string } | null>(null);
   const [settlingEntry, setSettlingEntry] = useState<{
     id: string;
     type: "PAYMENT" | "BILL";
@@ -454,6 +455,8 @@ export default function FinancePage() {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setShowPaymentModal(false);
+        setPaymentFile(null);
+        setPaymentMaterialFile(null);
         setShowExpenseModal(false);
         setSettlingEntry(null);
         setShowBillModal(false);
@@ -542,6 +545,18 @@ export default function FinancePage() {
       return;
     }
 
+    if (!paymentFile?.url) {
+      setErrorMessage("Payment image is mandatory. Please upload the payment proof photo.");
+      setSubmitting(false);
+      return;
+    }
+
+    if (!paymentMaterialFile?.url) {
+      setErrorMessage("Material image is mandatory. Please upload the material photo.");
+      setSubmitting(false);
+      return;
+    }
+
     const amtNum = parseFloat(amount);
     const isUnderThreshold = amtNum < 20000;
     const isExecutive = currentUser?.role === "SUPER_ADMIN" || currentUser?.role === "ORG_ADMIN";
@@ -550,6 +565,7 @@ export default function FinancePage() {
       let finalNotes = [
         notes?.trim(),
         paymentFile ? `[Attached Payment Proof: ${paymentFile.name} | ${paymentFile.url}]` : "",
+        paymentMaterialFile ? `[Attached Material Photo: ${paymentMaterialFile.name} | ${paymentMaterialFile.url}]` : "",
       ]
         .filter(Boolean)
         .join(" ");
@@ -571,6 +587,9 @@ export default function FinancePage() {
         projectId: targetProjId,
         notes: finalNotes || undefined,
         attachmentFileId: paymentFile?.fileId || undefined,
+        materialAttachmentFileId: paymentMaterialFile?.fileId || undefined,
+        attachmentFileIds: [paymentFile?.fileId, paymentMaterialFile?.fileId].filter(Boolean),
+        requireAttachments: true,
         autoApprove: isUnderThreshold ? true : (isExecutive ? autoApprove : false),
       };
 
@@ -622,6 +641,7 @@ export default function FinancePage() {
         setTdsPreview(null);
         setSettlingEntry(null);
         setPaymentFile(null);
+        setPaymentMaterialFile(null);
         loadData();
       }
     } catch {
@@ -963,6 +983,7 @@ export default function FinancePage() {
     });
 
     setPaymentFile(null);
+    setPaymentMaterialFile(null);
     setShowPaymentModal(true);
   }, []);
 
@@ -2404,6 +2425,9 @@ export default function FinancePage() {
                   if (!paymentSiteId && (activeSiteId || sites.length > 0)) {
                     setPaymentSiteId(activeSiteId || sites[0]?.id || "");
                   }
+                  setErrorMessage(null);
+                  setPaymentFile(null);
+                  setPaymentMaterialFile(null);
                   setShowPaymentModal(true);
                 }}
                 className="inline-flex items-center justify-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs whitespace-nowrap shrink-0 shadow-sm transition-all cursor-pointer"
@@ -4085,6 +4109,7 @@ export default function FinancePage() {
                     setShowPaymentModal(false);
                     setSettlingEntry(null);
                     setPaymentFile(null);
+                    setPaymentMaterialFile(null);
                   }}
                   className="p-1 text-slate-400 hover:text-slate-600 shrink-0 cursor-pointer"
                 >
@@ -4093,6 +4118,12 @@ export default function FinancePage() {
               </div>
 
               <form onSubmit={handlePaymentSubmit} className="space-y-4">
+                {errorMessage && (
+                  <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold flex items-center gap-2">
+                    <AlertTriangle className="w-4 h-4 shrink-0" />
+                    <span>{errorMessage}</span>
+                  </div>
+                )}
                 {/* Linked Settlement Banner if opened from bill */}
                 {settlingEntry && (
                   <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs space-y-1.5">
@@ -4498,19 +4529,48 @@ export default function FinancePage() {
                   </div>
                 )}
 
-                {/* 9. Payment Proof / Receipt Photo */}
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
-                    Payment Proof / Receipt Photo / Video / PDF (Optional)
-                  </label>
-                  <FileUpload
-                    value={paymentFile}
-                    onChange={setPaymentFile}
-                    entityType="PAYMENT"
-                    projectId={paymentProjectId || selectedProjectId || undefined}
-                    category="RECEIPT"
-                    label="Upload Payment Receipt, Shop Bill, Cheque, or Transfer Screenshot"
-                  />
+                {/* 9. Mandatory 2 Photos: 1) Payment Proof & 2) Material Photo */}
+                <div className="p-3.5 bg-amber-50/50 rounded-xl border border-amber-300 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                    <span className="text-xs font-black text-amber-950 uppercase tracking-wide flex items-center gap-1.5">
+                      <Camera className="w-4 h-4 text-amber-700" />
+                      <span>Upload 2 Photos</span>
+                      <span className="text-rose-600 font-black">* BOTH MANDATORY</span>
+                    </span>
+                    <span className="text-[11px] font-bold text-slate-600">
+                      {Number(Boolean(paymentFile)) + Number(Boolean(paymentMaterialFile))}/2 uploaded
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3">
+                    <div>
+                      <label className="block text-xs font-bold text-slate-800 uppercase mb-1">
+                        1. Payment Photo (Receipt / UPI / Bank Transfer) <span className="text-rose-600">*</span>
+                      </label>
+                      <FileUpload
+                        value={paymentFile}
+                        onChange={setPaymentFile}
+                        entityType="PAYMENT"
+                        projectId={paymentProjectId || selectedProjectId || undefined}
+                        category="RECEIPT"
+                        label="Upload Payment Receipt / Transfer Screenshot *"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold text-slate-800 uppercase mb-1">
+                        2. Material Photo (Goods / Delivery / Site Photo) <span className="text-rose-600">*</span>
+                      </label>
+                      <FileUpload
+                        value={paymentMaterialFile}
+                        onChange={setPaymentMaterialFile}
+                        entityType="PAYMENT"
+                        projectId={paymentProjectId || selectedProjectId || undefined}
+                        category="PHOTO"
+                        label="Upload Material / Site Delivery Photo *"
+                      />
+                    </div>
+                  </div>
                 </div>
 
                 {/* 10. Admin Direct Approval Checkbox (Only for >= ₹20,000) */}
@@ -4540,6 +4600,7 @@ export default function FinancePage() {
                       setShowPaymentModal(false);
                       setSettlingEntry(null);
                       setPaymentFile(null);
+                      setPaymentMaterialFile(null);
                     }}
                     className="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
                   >
@@ -4547,8 +4608,9 @@ export default function FinancePage() {
                   </button>
                   <button
                     type="submit"
-                    disabled={submitting}
-                    className="px-4 sm:px-5 py-2 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg shadow-sm disabled:opacity-50 flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                    disabled={submitting || !paymentFile || !paymentMaterialFile}
+                    title={!paymentFile || !paymentMaterialFile ? "Both Payment Photo and Material Photo are mandatory" : undefined}
+                    className="px-4 sm:px-5 py-2 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 disabled:text-slate-500 text-white rounded-lg shadow-sm disabled:cursor-not-allowed flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                     <span>

@@ -26,6 +26,9 @@ const createPaymentSchema = z.object({
   costHead: z.string().optional().nullable(),
   notes: z.string().optional(),
   attachmentFileId: z.string().optional(),
+  materialAttachmentFileId: z.string().optional(),
+  attachmentFileIds: z.array(z.string()).optional(),
+  requireAttachments: z.boolean().optional(),
   autoApprove: z.boolean().optional(),
   tds: z
     .object({
@@ -111,6 +114,26 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const data = createPaymentSchema.parse(body);
 
+    const fileIdsToLink = Array.from(
+      new Set(
+        [
+          ...(data.attachmentFileIds || []),
+          data.attachmentFileId,
+          data.materialAttachmentFileId,
+        ].filter(Boolean) as string[]
+      )
+    );
+
+    if (data.requireAttachments) {
+      if (!data.attachmentFileId || !data.materialAttachmentFileId) {
+        return jsonError(
+          "Both Payment Photo and Material Photo are mandatory.",
+          "MISSING_REQUIRED_ATTACHMENTS",
+          400
+        );
+      }
+    }
+
     if (data.projectId) {
       await requireProjectAccess(user, data.projectId, isStaffSubmission ? "projects:read" : "finance:write");
     }
@@ -141,11 +164,11 @@ export async function POST(req: NextRequest) {
       tds: data.tds,
     });
 
-    if (data.attachmentFileId && result.payment?.id) {
+    if (fileIdsToLink.length > 0 && result.payment?.id) {
       try {
         await prisma.attachment.updateMany({
           where: {
-            fileId: data.attachmentFileId,
+            fileId: { in: fileIdsToLink },
             organizationId: user.organizationId,
           },
           data: {
@@ -156,7 +179,7 @@ export async function POST(req: NextRequest) {
           },
         });
       } catch (err) {
-        console.warn("[payments] Could not link attachment to payment:", err);
+        console.warn("[payments] Could not link attachments to payment:", err);
       }
     }
 
