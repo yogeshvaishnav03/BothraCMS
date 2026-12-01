@@ -14,6 +14,7 @@ export interface WorkforceHeadcountRecord {
   source: "CONTRACTOR" | "DIRECT";
   contractorId?: string;
   contractorName?: string;
+  contractorTrade?: string;
   artisanCount: number; // Direct headcount (Skilled Workers)
   skilledCount?: number;
   craftsmanCount: number; // Direct headcount
@@ -145,6 +146,7 @@ function normalizeDbRecord(r: any): WorkforceHeadcountRecord {
     source,
     contractorId: r.contractorId ?? undefined,
     contractorName: r.contractorName ?? undefined,
+    contractorTrade: r.contractorTrade ?? undefined,
     artisanCount,
     artisanTotal: artisanCount,
     skilledCount: artisanCount,
@@ -206,24 +208,38 @@ export class WorkforceHeadcountService {
       if (dbRecords.length > 0) {
         const recordIds = dbRecords.map((r) => r.id);
         const attachmentsMap = new Map<string, any[]>();
+        const partyById = new Map<string, { id: string; name: string; category: string | null }>();
+        const partyByName = new Map<string, { id: string; name: string; category: string | null }>();
+        const workersList: Array<{ id: string; name: string; workerType: string; contractorId: string | null }> = [];
+
         try {
-          const attachments = await prisma.attachment.findMany({
-            where: {
-              organizationId,
-              entityType: { in: ["WORKFORCE", "HEADCOUNT", "SITE_WORKFORCE"] },
-              entityId: { in: recordIds },
-              isArchived: false,
-            },
-            select: {
-              id: true,
-              fileId: true,
-              fileName: true,
-              fileSize: true,
-              mimeType: true,
-              entityId: true,
-            },
-            orderBy: { createdAt: "desc" },
-          });
+          const [attachments, parties, workers] = await Promise.all([
+            prisma.attachment.findMany({
+              where: {
+                organizationId,
+                entityType: { in: ["WORKFORCE", "HEADCOUNT", "SITE_WORKFORCE"] },
+                entityId: { in: recordIds },
+                isArchived: false,
+              },
+              select: {
+                id: true,
+                fileId: true,
+                fileName: true,
+                fileSize: true,
+                mimeType: true,
+                entityId: true,
+              },
+              orderBy: { createdAt: "desc" },
+            }),
+            prisma.party.findMany({
+              where: { organizationId, isArchived: false },
+              select: { id: true, name: true, category: true },
+            }).catch(() => []),
+            prisma.workforceMember.findMany({
+              where: { organizationId, isArchived: false },
+              select: { id: true, name: true, workerType: true, contractorId: true },
+            }).catch(() => []),
+          ]);
 
           for (const att of attachments) {
             const list = attachmentsMap.get(att.entityId) || [];
@@ -237,14 +253,62 @@ export class WorkforceHeadcountService {
             });
             attachmentsMap.set(att.entityId, list);
           }
+
+          for (const p of parties) {
+            partyById.set(p.id, p);
+            if (p.name) {
+              partyByName.set(p.name.trim().toLowerCase(), p);
+            }
+          }
+          workersList.push(...workers);
         } catch (attErr) {
-          console.warn("Notice: Headcount attachment lookup skipped:", attErr);
+          console.warn("Notice: Headcount enrichment lookup skipped:", attErr);
         }
+
+        const formatWorkerType = (wt?: string | null) => {
+          if (!wt) return undefined;
+          return wt
+            .toLowerCase()
+            .split("_")
+            .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+            .join(" ");
+        };
+
+        const resolveContractorTrade = (r: any): string | undefined => {
+          const byId = r.contractorId ? partyById.get(r.contractorId) : undefined;
+          if (byId?.category?.trim()) return byId.category.trim();
+
+          const cname = r.contractorName?.trim().toLowerCase();
+          const byName = cname ? partyByName.get(cname) : undefined;
+          if (byName?.category?.trim()) return byName.category.trim();
+
+          // Fallback to linked WorkforceMember workerType or contractor party category
+          const matchedWorker = workersList.find(
+            (w) =>
+              (r.contractorId && w.id === r.contractorId) ||
+              (cname && w.name?.trim().toLowerCase() === cname) ||
+              (r.contractorId && w.contractorId === r.contractorId)
+          );
+          if (matchedWorker) {
+            if (matchedWorker.contractorId) {
+              const linkedParty = partyById.get(matchedWorker.contractorId);
+              if (linkedParty?.category?.trim()) return linkedParty.category.trim();
+            }
+            const formatted = formatWorkerType(matchedWorker.workerType);
+            if (formatted) return formatted;
+          }
+
+          if (r.source === "DIRECT" || !r.contractorName?.trim()) {
+            return "Direct Labour";
+          }
+          return undefined;
+        };
 
         return dbRecords.map((r) => {
           const norm = normalizeDbRecord(r);
           return {
             ...norm,
+            contractorTrade: resolveContractorTrade(r),
             attachments: attachmentsMap.get(r.id) || [],
           };
         });

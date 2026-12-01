@@ -65,6 +65,7 @@ interface HeadcountRecord {
   source?: "CONTRACTOR" | "DIRECT";
   contractorId?: string;
   contractorName?: string;
+  contractorTrade?: string;
   artisanCount: number;
   craftsmanCount: number;
   laborerMale: number;
@@ -1801,6 +1802,46 @@ export default function WorkforcePage() {
   const laborerMalePercent = siteTotalLaborer > 0 ? Math.round((siteLaborerMale / siteTotalLaborer) * 100) : 0;
   const laborerFemalePercent = siteTotalLaborer > 0 ? Math.round((siteLaborerFemale / siteTotalLaborer) * 100) : 0;
 
+  const getHeadcountTrade = useCallback(
+    (r: HeadcountRecord): string => {
+      if (r.contractorTrade?.trim()) return r.contractorTrade.trim();
+
+      const cname = r.contractorName?.trim().toLowerCase();
+      const matchedParty = parties.find(
+        (p) =>
+          (r.contractorId && p.id === r.contractorId) ||
+          (cname && p.name?.trim().toLowerCase() === cname)
+      );
+      if (matchedParty?.category?.trim()) return matchedParty.category.trim();
+
+      const matchedWorker = workers.find(
+        (w) =>
+          (r.contractorId && w.id === r.contractorId) ||
+          (cname && w.name?.trim().toLowerCase() === cname) ||
+          (r.contractorId && w.contractorId === r.contractorId)
+      );
+      if (matchedWorker) {
+        if (matchedWorker.contractorId) {
+          const linkedParty = parties.find((p) => p.id === matchedWorker.contractorId);
+          if (linkedParty?.category?.trim()) return linkedParty.category.trim();
+        }
+        if (matchedWorker.workerType) {
+          return matchedWorker.workerType
+            .toLowerCase()
+            .split("_")
+            .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+            .join(" ");
+        }
+      }
+
+      if (r.source === "DIRECT" || !r.contractorName?.trim()) {
+        return "Direct Labour";
+      }
+      return "";
+    },
+    [parties, workers]
+  );
+
   const headcountColumns: ExcelColumn<any>[] = useMemo(
     () => [
       {
@@ -1808,15 +1849,23 @@ export default function WorkforcePage() {
         label: "Contractor / Vendor",
         accessor: (r) => r.contractorName || r.contractor?.name || "Direct Site",
         type: "text",
-        width: "190px",
-        headerClassName: "max-w-[200px] px-3",
+        width: "175px",
+        headerClassName: "max-w-[185px] px-2.5",
+      },
+      {
+        key: "trade",
+        label: "Trade",
+        accessor: (r) => getHeadcountTrade(r) || "—",
+        type: "text",
+        width: "120px",
+        headerClassName: "max-w-[130px] px-2.5",
       },
       {
         key: "date",
         label: "Date & Shift",
         accessor: (r) => r.date,
         type: "date",
-        headerClassName: "px-3",
+        headerClassName: "px-2.5",
       },
       {
         key: "grandTotal",
@@ -1824,7 +1873,7 @@ export default function WorkforcePage() {
         accessor: (r) => `${Number(r.grandTotal) || 0} Workers (Artisans: ${r.artisanCount ?? r.artisanTotal ?? 0}, Laborers: ${r.laborerTotal} [M: ${r.laborerMale}, F: ${r.laborerFemale}])`,
         type: "text",
         align: "left",
-        headerClassName: "px-3",
+        headerClassName: "px-2.5",
       },
       {
         key: "rates",
@@ -1835,7 +1884,7 @@ export default function WorkforcePage() {
           }`,
         type: "text",
         align: "center",
-        headerClassName: "px-3",
+        headerClassName: "px-2.5",
       },
       {
         key: "totalExpense",
@@ -1843,17 +1892,17 @@ export default function WorkforcePage() {
         accessor: (r) => (Number(r.totalExpense) || 0) / 100,
         type: "currency",
         align: "right",
-        headerClassName: "px-3",
+        headerClassName: "px-2.5",
       },
       {
         key: "loggedBy",
         label: "Logged By",
         accessor: (r) => r.creator?.name || "Supervisor",
         type: "text",
-        headerClassName: "px-3",
+        headerClassName: "px-2.5",
       },
     ],
-    []
+    [getHeadcountTrade]
   );
 
   const excelHeadcount = useExcelTable({
@@ -2239,15 +2288,15 @@ export default function WorkforcePage() {
                               theme="darkHeader"
                             />
                           ))}
-                          {canWrite && <th className="py-3 px-3 text-right">Actions</th>}
+                          {canWrite && <th className="py-3 px-2.5 text-right">Actions</th>}
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100 font-medium">
                         {excelHeadcount.paginatedData.map((r) => (
                         <tr key={r.id} className="hover:bg-slate-50/80 transition-colors">
                           {/* Contractor / Vendor */}
-                          <td className="py-3 px-3 text-slate-700 w-[195px] max-w-[205px] align-top">
-                            <div className="w-[180px] max-w-[180px] space-y-0.5">
+                          <td className="py-3 px-2.5 text-slate-700 w-[175px] max-w-[185px] align-top">
+                            <div className="w-[165px] max-w-[165px] space-y-0.5">
                               <div className="flex items-center gap-1.5 flex-wrap">
                                 {r.contractorName ? (
                                   <span className="font-semibold text-slate-800 break-words" title={r.contractorName}>{r.contractorName}</span>
@@ -2298,8 +2347,33 @@ export default function WorkforcePage() {
                             </div>
                           </td>
 
+                          {/* Trade of Contractor */}
+                          <td className="py-3 px-2.5 align-top w-[120px] max-w-[130px]">
+                            <div className="w-[105px] max-w-[105px]">
+                              {(() => {
+                                const trade = getHeadcountTrade(r);
+                                if (!trade) {
+                                  return <span className="text-slate-400 text-[11px]">—</span>;
+                                }
+                                const isDirect = trade === "Direct Labour";
+                                return (
+                                  <span
+                                    className={`inline-block px-2 py-0.5 rounded-md text-[10px] font-bold border break-words ${
+                                      isDirect
+                                        ? "bg-slate-100 text-slate-700 border-slate-200"
+                                        : "bg-indigo-50 text-indigo-800 border-indigo-200"
+                                    }`}
+                                    title={trade}
+                                  >
+                                    {trade}
+                                  </span>
+                                );
+                              })()}
+                            </div>
+                          </td>
+
                           {/* Date & Shift */}
-                          <td className="py-3 px-3 whitespace-nowrap">
+                          <td className="py-3 px-2.5 whitespace-nowrap">
                             <div className="font-bold text-slate-900">{formatDate(r.date)}</div>
                             <div className="text-[10px] font-mono text-slate-500 mt-0.5 flex items-center gap-1 flex-wrap">
                               <span className="px-1.5 py-0.2 rounded bg-slate-100 font-bold text-slate-700">
@@ -2319,7 +2393,7 @@ export default function WorkforcePage() {
                           </td>
 
                           {/* Total Workforce with Breakdown */}
-                          <td className="py-3 px-3 whitespace-nowrap">
+                          <td className="py-3 px-2.5 whitespace-nowrap">
                             <span className="inline-block px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 font-black font-mono text-xs border border-emerald-200">
                               {r.grandTotal} {r.grandTotal === 1 ? "Worker" : "Workers"}
                             </span>
@@ -2338,7 +2412,7 @@ export default function WorkforcePage() {
                           </td>
 
                           {/* Applied Rates */}
-                          <td className="py-3 px-3 whitespace-nowrap text-center">
+                          <td className="py-3 px-2.5 whitespace-nowrap text-center">
                             <div className="font-mono text-slate-800 font-bold text-xs inline-flex items-center gap-1 bg-slate-50 px-2 py-1 rounded border border-slate-200">
                               <span title="Skilled Worker Rate">₹{Math.round((r.skilledRate || 0) / 100)}</span>
                               <span className="text-slate-300 font-normal">/</span>
@@ -2365,7 +2439,7 @@ export default function WorkforcePage() {
                           </td>
 
                           {/* Labour Expense */}
-                          <td className="py-3 px-3 whitespace-nowrap text-right">
+                          <td className="py-3 px-2.5 whitespace-nowrap text-right">
                             <div className="font-bold font-mono text-emerald-700">
                               {r.totalExpense ? `₹${Math.round(r.totalExpense / 100).toLocaleString("en-IN")}` : "—"}
                             </div>
@@ -2383,7 +2457,7 @@ export default function WorkforcePage() {
                           </td>
 
                           {/* Supervisor */}
-                          <td className="py-3 px-3 whitespace-nowrap text-slate-600">
+                          <td className="py-3 px-2.5 whitespace-nowrap text-slate-600">
                             <div className="font-semibold text-slate-800">{r.supervisorName}</div>
                             <div className="text-[10px] text-slate-400 font-mono">
                               {new Date(r.updatedAt || r.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
@@ -2392,7 +2466,7 @@ export default function WorkforcePage() {
 
                           {/* Actions */}
                           {canWrite && (
-                            <td className="py-3 px-3 whitespace-nowrap text-right">
+                            <td className="py-3 px-2.5 whitespace-nowrap text-right">
                               <div className="flex items-center justify-end gap-1.5">
                                 <button
                                   onClick={() => openUploadModal(r)}
@@ -2432,6 +2506,22 @@ export default function WorkforcePage() {
                           <div className="min-w-0">
                             <div className="font-bold text-slate-900 text-sm truncate flex items-center gap-1.5 flex-wrap">
                               <span>{r.contractorName || "Direct Site / Self"}</span>
+                              {(() => {
+                                const trade = getHeadcountTrade(r);
+                                if (!trade) return null;
+                                const isDirect = trade === "Direct Labour";
+                                return (
+                                  <span
+                                    className={`inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-bold border ${
+                                      isDirect
+                                        ? "bg-slate-100 text-slate-700 border-slate-200"
+                                        : "bg-indigo-50 text-indigo-800 border-indigo-200"
+                                    }`}
+                                  >
+                                    {trade}
+                                  </span>
+                                );
+                              })()}
                               {r.isOverridden && (
                                 <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-100 text-amber-800 border border-amber-300">
                                   Extra Workers
