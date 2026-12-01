@@ -26,6 +26,8 @@ import {
   UserPlus,
   Briefcase,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   UserCheck,
   Check,
   Calculator,
@@ -736,9 +738,21 @@ export default function WorkforcePage() {
   const [existingAttachments, setExistingAttachments] = useState<
     Array<{ id: string; fileId: string; fileName: string; fileSize?: number; mimeType?: string; url: string }>
   >([]);
-  const [activePhotoLightbox, setActivePhotoLightbox] = useState<string | null>(null);
+  const [activePhotoLightbox, setActivePhotoLightbox] = useState<{
+    items: Array<{ url: string; fileName?: string; mimeType?: string }>;
+    index: number;
+  } | null>(null);
   const [photoUploadError, setPhotoUploadError] = useState<string | null>(null);
   const [isUploadingPhotos, setIsUploadingPhotos] = useState<boolean>(false);
+
+  const openPhotoGallery = useCallback(
+    (items: Array<{ url: string; fileName?: string; mimeType?: string }>, startIndex = 0) => {
+      if (!items || items.length === 0) return;
+      const safeIndex = Math.min(Math.max(0, startIndex), items.length - 1);
+      setActivePhotoLightbox({ items, index: safeIndex });
+    },
+    []
+  );
 
   useEffect(() => {
     if (!(showUploadModal || showRegisterWorkerModal || pendingDeleteRecord || pendingDeleteWorker || showReportsModal || activePhotoLightbox)) return;
@@ -756,6 +770,16 @@ export default function WorkforcePage() {
         setPendingDeleteRecord(null);
         setPendingDeleteWorker(null);
         setShowReportsModal(false);
+      } else if (activePhotoLightbox && activePhotoLightbox.items.length > 1) {
+        if (e.key === "ArrowLeft") {
+          setActivePhotoLightbox((curr) =>
+            curr ? { ...curr, index: (curr.index - 1 + curr.items.length) % curr.items.length } : null
+          );
+        } else if (e.key === "ArrowRight") {
+          setActivePhotoLightbox((curr) =>
+            curr ? { ...curr, index: (curr.index + 1) % curr.items.length } : null
+          );
+        }
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -2311,7 +2335,7 @@ export default function WorkforcePage() {
                                 {r.attachments && r.attachments.length > 0 && (
                                   <button
                                     type="button"
-                                    onClick={() => setActivePhotoLightbox(r.attachments![0].url)}
+                                    onClick={() => openPhotoGallery(r.attachments!, 0)}
                                     className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-900 hover:bg-amber-200 border border-amber-300 transition cursor-pointer shrink-0"
                                     title={`View ${r.attachments.length} attached muster roll photo(s)`}
                                   >
@@ -2530,7 +2554,7 @@ export default function WorkforcePage() {
                               {r.attachments && r.attachments.length > 0 && (
                                 <button
                                   type="button"
-                                  onClick={() => setActivePhotoLightbox(r.attachments![0].url)}
+                                  onClick={() => openPhotoGallery(r.attachments!, 0)}
                                   className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-900 hover:bg-amber-200 border border-amber-300 transition cursor-pointer"
                                   title={`View ${r.attachments.length} attached muster roll photo(s)`}
                                 >
@@ -3987,7 +4011,7 @@ export default function WorkforcePage() {
                         Attached Documents ({existingAttachments.length}):
                       </div>
                       <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                        {existingAttachments.map((att) => {
+                        {existingAttachments.map((att, attIdx) => {
                           const isPdf = att.fileName.toLowerCase().endsWith(".pdf") || att.mimeType?.includes("pdf");
                           return (
                             <div
@@ -3996,7 +4020,7 @@ export default function WorkforcePage() {
                             >
                               {isPdf ? (
                                 <div
-                                  onClick={() => setActivePhotoLightbox(att.url)}
+                                  onClick={() => openPhotoGallery(existingAttachments, attIdx)}
                                   className="w-full h-full flex flex-col items-center justify-center bg-slate-800 text-white p-2 text-center cursor-pointer"
                                 >
                                   <FileText className="w-6 h-6 text-amber-400 mb-1" />
@@ -4006,14 +4030,14 @@ export default function WorkforcePage() {
                                 <img
                                   src={att.url}
                                   alt={att.fileName}
-                                  onClick={() => setActivePhotoLightbox(att.url)}
+                                  onClick={() => openPhotoGallery(existingAttachments, attIdx)}
                                   className="w-full h-full object-cover cursor-pointer hover:scale-105 transition"
                                 />
                               )}
                               <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2 pointer-events-none">
                                 <button
                                   type="button"
-                                  onClick={() => setActivePhotoLightbox(att.url)}
+                                  onClick={() => openPhotoGallery(existingAttachments, attIdx)}
                                   className="p-1.5 rounded-full bg-white/90 text-slate-900 hover:bg-white pointer-events-auto transition cursor-pointer"
                                   title="View full size"
                                 >
@@ -4044,6 +4068,7 @@ export default function WorkforcePage() {
                       <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                         {headcountPhotoPreviews.map((preview, index) => {
                           const isPdf = preview.name.toLowerCase().endsWith(".pdf");
+                          const previewItems = headcountPhotoPreviews.map((p) => ({ url: p.url, fileName: p.name }));
                           return (
                             <div
                               key={preview.id}
@@ -4051,7 +4076,7 @@ export default function WorkforcePage() {
                             >
                               {isPdf ? (
                                 <div
-                                  onClick={() => setActivePhotoLightbox(preview.url)}
+                                  onClick={() => openPhotoGallery(previewItems, index)}
                                   className="w-full h-full flex flex-col items-center justify-center bg-slate-800 text-white p-2 text-center cursor-pointer"
                                 >
                                   <FileText className="w-6 h-6 text-amber-400 mb-1" />
@@ -4061,14 +4086,14 @@ export default function WorkforcePage() {
                                 <img
                                   src={preview.url}
                                   alt={preview.name}
-                                  onClick={() => setActivePhotoLightbox(preview.url)}
+                                  onClick={() => openPhotoGallery(previewItems, index)}
                                   className="w-full h-full object-cover cursor-pointer hover:scale-105 transition"
                                 />
                               )}
                               <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2 pointer-events-none">
                                 <button
                                   type="button"
-                                  onClick={() => setActivePhotoLightbox(preview.url)}
+                                  onClick={() => openPhotoGallery(previewItems, index)}
                                   className="p-1.5 rounded-full bg-white/90 text-slate-900 hover:bg-white pointer-events-auto transition cursor-pointer"
                                   title="View full size"
                                 >
@@ -4873,53 +4898,152 @@ export default function WorkforcePage() {
           </div>
         )}
 
-        {/* Lightbox for Fullscreen Site Photo / Document Preview */}
-        {activePhotoLightbox && typeof document !== "undefined" && createPortal(
-          <div
-            className="fixed inset-0 z-[100] bg-slate-950/90 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-150"
-            onClick={() => setActivePhotoLightbox(null)}
-          >
+        {/* Lightbox for Fullscreen Site Photo / Document Gallery Preview */}
+        {activePhotoLightbox && typeof document !== "undefined" && (() => {
+          const items = activePhotoLightbox.items;
+          const idx = activePhotoLightbox.index;
+          const activeItem = items[idx] || items[0];
+          const isPdf =
+            activeItem?.mimeType?.toLowerCase().includes("pdf") ||
+            activeItem?.fileName?.toLowerCase().endsWith(".pdf") ||
+            activeItem?.url?.toLowerCase().includes(".pdf");
+
+          return createPortal(
             <div
-              className="relative max-w-4xl max-h-[90dvh] bg-slate-900 rounded-2xl overflow-hidden shadow-2xl border border-slate-800 flex flex-col items-center"
-              onClick={(e) => e.stopPropagation()}
+              className="fixed inset-0 z-[100] bg-slate-950/90 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-150"
+              onClick={() => setActivePhotoLightbox(null)}
             >
-              <div className="absolute top-3 right-3 z-10 flex items-center gap-2">
-                <a
-                  href={activePhotoLightbox}
-                  target="_blank"
-                  rel="noreferrer"
-                  download
-                  className="p-2 rounded-full bg-black/60 hover:bg-black/90 text-white transition cursor-pointer"
-                  title="Download / Open Full File"
-                >
-                  <Download className="w-4 h-4" />
-                </a>
-                <button
-                  type="button"
-                  onClick={() => setActivePhotoLightbox(null)}
-                  className="p-2 rounded-full bg-black/60 hover:bg-black/90 text-white transition cursor-pointer"
-                  title="Close"
-                >
-                  <X className="w-4 h-4" />
-                </button>
+              <div
+                className="relative w-full max-w-4xl max-h-[92dvh] bg-slate-900 rounded-2xl overflow-hidden shadow-2xl border border-slate-800 flex flex-col"
+                onClick={(e) => e.stopPropagation()}
+              >
+                {/* Top Toolbar: Counter, Filename, Download & Close */}
+                <div className="flex items-center justify-between gap-2 px-4 py-2.5 bg-slate-950/80 border-b border-slate-800 shrink-0">
+                  <div className="flex items-center gap-2 min-w-0">
+                    {items.length > 1 && (
+                      <span className="px-2 py-0.5 rounded-full bg-amber-500 text-slate-950 font-mono text-[11px] font-black shrink-0">
+                        {idx + 1} / {items.length}
+                      </span>
+                    )}
+                    <span className="text-xs font-medium text-slate-300 truncate">
+                      {activeItem?.fileName || `Photo ${idx + 1}`}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <a
+                      href={activeItem?.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      download={activeItem?.fileName || true}
+                      className="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-white transition cursor-pointer"
+                      title="Download / Open Full File"
+                    >
+                      <Download className="w-4 h-4" />
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => setActivePhotoLightbox(null)}
+                      className="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-white transition cursor-pointer"
+                      title="Close"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Main Viewer Area with Prev/Next Controls */}
+                <div className="relative flex-1 min-h-[260px] flex items-center justify-center bg-slate-950 overflow-hidden p-2">
+                  {items.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setActivePhotoLightbox({
+                          items,
+                          index: (idx - 1 + items.length) % items.length,
+                        })
+                      }
+                      className="absolute left-3 z-10 p-2.5 rounded-full bg-black/70 hover:bg-amber-500 text-white hover:text-slate-950 border border-white/15 shadow-lg transition cursor-pointer"
+                      title="Previous photo (Left arrow)"
+                      aria-label="Previous photo"
+                    >
+                      <ChevronLeft className="w-5 h-5" />
+                    </button>
+                  )}
+
+                  {isPdf ? (
+                    <iframe
+                      src={activeItem.url}
+                      className="w-full h-[70dvh] rounded-lg bg-white"
+                      title={activeItem.fileName || "Document Preview"}
+                    />
+                  ) : (
+                    <img
+                      src={activeItem.url}
+                      alt={activeItem.fileName || `Headcount Photo ${idx + 1}`}
+                      className="max-h-[70dvh] w-auto max-w-full object-contain mx-auto rounded-lg"
+                    />
+                  )}
+
+                  {items.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setActivePhotoLightbox({
+                          items,
+                          index: (idx + 1) % items.length,
+                        })
+                      }
+                      className="absolute right-3 z-10 p-2.5 rounded-full bg-black/70 hover:bg-amber-500 text-white hover:text-slate-950 border border-white/15 shadow-lg transition cursor-pointer"
+                      title="Next photo (Right arrow)"
+                      aria-label="Next photo"
+                    >
+                      <ChevronRight className="w-5 h-5" />
+                    </button>
+                  )}
+                </div>
+
+                {/* Clickable Thumbnail Strip when 2+ photos exist */}
+                {items.length > 1 && (
+                  <div className="flex items-center justify-center gap-2 px-4 py-2.5 bg-slate-900 border-t border-slate-800 overflow-x-auto shrink-0">
+                    {items.map((it, i) => {
+                      const thumbIsPdf =
+                        it.mimeType?.toLowerCase().includes("pdf") ||
+                        it.fileName?.toLowerCase().endsWith(".pdf") ||
+                        it.url.toLowerCase().includes(".pdf");
+                      const isActive = i === idx;
+                      return (
+                        <button
+                          key={`${it.url}-${i}`}
+                          type="button"
+                          onClick={() => setActivePhotoLightbox({ items, index: i })}
+                          className={`relative w-14 h-11 rounded-lg overflow-hidden border-2 shrink-0 transition cursor-pointer ${
+                            isActive
+                              ? "border-amber-400 ring-2 ring-amber-400/40 scale-105"
+                              : "border-slate-700 opacity-60 hover:opacity-100"
+                          }`}
+                          title={it.fileName || `Photo ${i + 1}`}
+                        >
+                          {thumbIsPdf ? (
+                            <div className="w-full h-full flex items-center justify-center bg-slate-800 text-amber-400">
+                              <FileText className="w-4 h-4" />
+                            </div>
+                          ) : (
+                            <img
+                              src={it.url}
+                              alt={it.fileName || `Thumbnail ${i + 1}`}
+                              className="w-full h-full object-cover"
+                            />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
-              {activePhotoLightbox.toLowerCase().includes(".pdf") ? (
-                <iframe
-                  src={activePhotoLightbox}
-                  className="w-[85vw] max-w-4xl h-[75dvh] rounded-b-xl bg-white"
-                  title="Document Preview"
-                />
-              ) : (
-                <img
-                  src={activePhotoLightbox}
-                  alt="Headcount Photo Preview"
-                  className="max-h-[85dvh] w-auto object-contain mx-auto"
-                />
-              )}
-            </div>
-          </div>,
-          document.body
-        )}
+            </div>,
+            document.body
+          );
+        })()}
       </div>
     </Shell>
   );
