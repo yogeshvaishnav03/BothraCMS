@@ -3495,13 +3495,13 @@ export default function DashboardPage() {
           </div>
         ))}
 
-        {/* ALL-IN-ONE VIEW: Balanced 2-Column Command Center */}
+        {/* ALL-IN-ONE VIEW: Balanced Command Center */}
         {activeSectionTab === "ALL" && (
           <div className="space-y-5">
-            {/* Feature 14: Unified Approval Queue */}
-            <ApprovalsWidget />
+            {/* Feature 14: Unified Approval Queue (hidden here when Admin CommandCenter above already renders it) */}
+            {!(isAdminUser && dashboardMode === "EXECUTIVE") && <ApprovalsWidget />}
 
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
+            <div className={isAdminUser && dashboardMode === "EXECUTIVE" ? "grid grid-cols-1 gap-5 items-start" : "grid grid-cols-1 lg:grid-cols-2 gap-5 items-start"}>
             {/* Left Column: Active Site & Projects */}
             <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm space-y-4 min-w-0 overflow-hidden">
               <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
@@ -3654,7 +3654,7 @@ export default function DashboardPage() {
                   </div>
                 );
               })() : (
-                <div className="space-y-3 max-h-[500px] overflow-y-auto overflow-x-hidden pr-1">
+                <div className={isAdminUser && dashboardMode === "EXECUTIVE" ? "grid grid-cols-1 md:grid-cols-2 gap-3 max-h-[500px] overflow-y-auto overflow-x-hidden pr-1" : "space-y-3 max-h-[500px] overflow-y-auto overflow-x-hidden pr-1"}>
                   {displayedSites.map((site) => {
                     const siteProjs = projects.filter((p) => p.siteId === site.id);
                     const siteWorkers = workers.filter((w) => w.defaultSiteId === site.id);
@@ -3735,7 +3735,8 @@ export default function DashboardPage() {
               )}
             </div>
 
-            {/* Right Column: Pending Incomplete Tasks */}
+            {/* Right Column: Pending Incomplete Tasks (hidden when Admin CommandCenter above already displays pending/overdue tasks) */}
+            {!(isAdminUser && dashboardMode === "EXECUTIVE") && (
             <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
                 <div className="flex items-center gap-2">
@@ -3931,6 +3932,7 @@ export default function DashboardPage() {
                 </div>
               )}
             </div>
+            )}
           </div>
 
           {/* Requested Materials in All-In-One View */}
