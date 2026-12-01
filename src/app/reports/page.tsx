@@ -343,7 +343,7 @@ export default function ReportsPage() {
           >
             <HardHat className="w-4 h-4 shrink-0" />
             <span className="sm:hidden">Attendance ({filteredAttendance.length})</span>
-            <span className="hidden sm:inline">Daily Workers Attendance ({filteredAttendance.length})</span>
+            <span className="hidden sm:inline">Daily Employee Attendance ({filteredAttendance.length})</span>
           </button>
         </div>
 
@@ -755,7 +755,7 @@ export default function ReportsPage() {
               </div>
               <div className="bg-white border border-slate-200 rounded-xl p-3 shadow-2xs">
                 <span className="text-[11px] font-bold text-slate-500 uppercase">Present / Overtime</span>
-                <div className="text-lg font-black text-emerald-700 mt-0.5">{presentAttendanceCount} Workers</div>
+                <div className="text-lg font-black text-emerald-700 mt-0.5">{presentAttendanceCount} Employees</div>
               </div>
               <div className="bg-white border border-slate-200 rounded-xl p-3 shadow-2xs">
                 <span className="text-[11px] font-bold text-slate-500 uppercase">Active Filter Period</span>
@@ -769,7 +769,7 @@ export default function ReportsPage() {
             <ExcelTableToolbar
               table={excelAttendanceReport}
               columns={attendanceReportColumns}
-              tableName="worker attendance"
+              tableName="employee attendance"
               showSearch={true}
               showExport={true}
               dateRangeFilter={dateRangeConfig}
