@@ -59,14 +59,18 @@ export default function ApprovalsWidget({
   } | null>(null);
   const [focusCommentsKey, setFocusCommentsKey] = useState(0);
 
-  const fetchApprovals = async () => {
+  const fetchApprovals = async (silent = false) => {
     try {
-      setLoading(true);
-      setLoadError(null);
-      const res = await fetch("/api/approvals");
+      if (!silent) {
+        setLoading(true);
+        setLoadError(null);
+      }
+      const res = await fetch(`/api/approvals?_t=${Date.now()}`, { cache: "no-store" });
       const json = await res.json().catch(() => ({}));
       if (!res.ok || !json.success) {
-        setLoadError(json.error?.message || "Failed to load approval records.");
+        if (!silent) {
+          setLoadError(json.error?.message || "Failed to load approval records.");
+        }
         return;
       }
       if (json.data) {
@@ -78,10 +82,12 @@ export default function ApprovalsWidget({
         );
       }
     } catch (e: any) {
-      console.warn("Failed to load approvals widget:", e);
-      setLoadError(e.message || "Network error loading approvals");
+      if (!silent) {
+        console.warn("Failed to load approvals widget:", e);
+        setLoadError(e.message || "Network error loading approvals");
+      }
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
@@ -134,13 +140,37 @@ export default function ApprovalsWidget({
           focusComments: detail.focusComments !== false,
           refreshed: true,
         });
-        void fetchApprovals();
+        void fetchApprovals(true);
+      };
+
+      const handleSilentRefresh = () => {
+        if (typeof document !== "undefined" && document.hidden) return;
+        void fetchApprovals(true);
       };
 
       window.addEventListener("openApprovalComments", handleOpenApproval);
-      return () => window.removeEventListener("openApprovalComments", handleOpenApproval);
+      window.addEventListener("liveDataChanged", handleSilentRefresh);
+      window.addEventListener("focus", handleSilentRefresh);
+      document.addEventListener("visibilitychange", handleSilentRefresh);
+
+      return () => {
+        window.removeEventListener("openApprovalComments", handleOpenApproval);
+        window.removeEventListener("liveDataChanged", handleSilentRefresh);
+        window.removeEventListener("focus", handleSilentRefresh);
+        document.removeEventListener("visibilitychange", handleSilentRefresh);
+      };
     }
   }, []);
+
+  // Poll approval queue & open comment thread automatically so new entries and replies appear live
+  useEffect(() => {
+    const pollMs = selectedItem ? 3_000 : 6_000;
+    const interval = setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      void fetchApprovals(true);
+    }, pollMs);
+    return () => clearInterval(interval);
+  }, [selectedItem]);
 
   useEffect(() => {
     if (!pendingOpenTarget || loading) return;

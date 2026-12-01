@@ -178,10 +178,19 @@ export default function Shell({ children }: ShellProps) {
     alertToast,
     setAlertToast,
     ensureSession,
+    refreshNotifications,
     markNotificationRead,
     markAllNotificationsRead,
     clearSessionCache,
   } = useAppSession();
+
+  const toggleNotificationsDrawer = () => {
+    const next = !notificationsOpen;
+    setNotificationsOpen(next);
+    if (next) {
+      void refreshNotifications();
+    }
+  };
 
   // Live date and clock for the top bar (India time, the company's timezone).
   const [now, setNow] = useState<Date>(() => new Date());
@@ -894,7 +903,7 @@ export default function Shell({ children }: ShellProps) {
             </button>
           )}
           <button
-            onClick={() => setNotificationsOpen(!notificationsOpen)}
+            onClick={toggleNotificationsDrawer}
             className="relative p-2 text-slate-300 hover:text-amber-400 hover:bg-white/10 rounded-xl transition"
             title={t("nav.alerts", "Alerts & Notices")}
             aria-label={t("nav.alerts", "Alerts & Notices")}
@@ -1122,7 +1131,7 @@ export default function Shell({ children }: ShellProps) {
                 )}
               </Link>
               <button
-                onClick={() => setNotificationsOpen(!notificationsOpen)}
+                onClick={toggleNotificationsDrawer}
                 className="relative p-2 rounded-xl bg-white ring-1 ring-slate-200 hover:ring-slate-300 text-slate-600 hover:text-slate-900 shadow-xs transition"
                 title={t("nav.alerts", "Alerts & Notices")}
                 aria-label={t("nav.alerts", "Alerts & Notices")}

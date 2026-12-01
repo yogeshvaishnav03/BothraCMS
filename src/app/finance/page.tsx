@@ -541,8 +541,8 @@ export default function FinancePage() {
     }
   };
 
-  const loadData = useCallback(() => {
-    setLoading(true);
+  const loadData = useCallback((silent = false) => {
+    if (!silent) setLoading(true);
     const noCacheInit: RequestInit = {
       cache: "no-store",
       headers: { "Cache-Control": "no-cache", Pragma: "no-cache" },
@@ -599,6 +599,65 @@ export default function FinancePage() {
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  // Auto-poll live comments while payment comment chat modal is open
+  useEffect(() => {
+    if (!commentPaymentTarget?.id) return;
+    const targetId = commentPaymentTarget.id;
+
+    const refreshComments = async () => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      try {
+        const res = await fetch(
+          `/api/approvals/comments?entityType=PAYMENT&entityId=${encodeURIComponent(targetId)}&_t=${Date.now()}`,
+          { cache: "no-store" }
+        );
+        const json = await res.json().catch(() => ({}));
+        if (res.ok && json.success && Array.isArray(json.data?.comments)) {
+          const incoming = json.data.comments;
+          setCommentPaymentTarget((prev: any) => {
+            if (!prev || prev.id !== targetId) return prev;
+            const prevList = prev.comments || [];
+            if (
+              prevList.length === incoming.length &&
+              prevList[prevList.length - 1]?.id === incoming[incoming.length - 1]?.id
+            ) {
+              return prev;
+            }
+            return { ...prev, comments: incoming };
+          });
+          setPayments((prev) =>
+            prev.map((p) => (p.id === targetId ? { ...p, comments: incoming } : p))
+          );
+        }
+      } catch {
+        // ignore background comment polling failures
+      }
+    };
+
+    const interval = setInterval(refreshComments, 3000);
+    window.addEventListener("focus", refreshComments);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener("focus", refreshComments);
+    };
+  }, [commentPaymentTarget?.id]);
+
+  // Silently refresh finance register on cross-tab changes, approvals, or window focus
+  useEffect(() => {
+    const hasOpenForm =
+      showPaymentModal || showExpenseModal || showBillModal || showEditBillModal || showEditPaymentModal;
+    const handleSilentSync = () => {
+      if (hasOpenForm || (typeof document !== "undefined" && document.hidden)) return;
+      loadData(true);
+    };
+    window.addEventListener("liveDataChanged", handleSilentSync);
+    window.addEventListener("focus", handleSilentSync);
+    return () => {
+      window.removeEventListener("liveDataChanged", handleSilentSync);
+      window.removeEventListener("focus", handleSilentSync);
+    };
+  }, [loadData, showPaymentModal, showExpenseModal, showBillModal, showEditBillModal, showEditPaymentModal]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {

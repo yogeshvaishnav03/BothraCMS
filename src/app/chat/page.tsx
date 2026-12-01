@@ -108,7 +108,7 @@ interface MessageItem {
 // Safely fetch and parse JSON, never throwing SyntaxError on HTML (e.g. 500 error pages)
 async function safeFetchJson(url: string, init?: RequestInit): Promise<any> {
   try {
-    const res = await fetch(url, init);
+    const res = await fetch(url, { cache: "no-store", ...init });
     const ct = res.headers.get("content-type") || "";
     if (ct.includes("application/json")) {
       return await res.json();
@@ -1090,19 +1090,26 @@ export default function ChatPage() {
     }
   }, [messages, activeConversationId, scrollToBottom]);
 
-  // Auto-poll messages every 4 seconds for active conversation
+  // Auto-poll messages every 3 seconds for active conversation + focus/live refresh
   useEffect(() => {
     if (!activeConversationId) return;
-    const interval = setInterval(() => {
+    const poll = () => {
       if (typeof document !== "undefined" && document.hidden) return;
       loadMessages(activeConversationId, true);
-    }, 4000);
-    return () => clearInterval(interval);
+    };
+    const interval = setInterval(poll, 3000);
+    window.addEventListener("focus", poll);
+    document.addEventListener("visibilitychange", poll);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener("focus", poll);
+      document.removeEventListener("visibilitychange", poll);
+    };
   }, [activeConversationId, loadMessages]);
 
-  // Auto-poll conversations list every 6 seconds to keep previews and unread badges updated
+  // Auto-poll conversations list every 5 seconds to keep previews and unread badges updated
   useEffect(() => {
-    const interval = setInterval(async () => {
+    const pollConversations = async () => {
       if (typeof document !== "undefined" && document.hidden) return;
       try {
         const convRes = await safeFetchJson("/api/chat/conversations");
@@ -1118,8 +1125,15 @@ export default function ChatPage() {
       } catch {
         // Silently ignore background polling errors
       }
-    }, 6000);
-    return () => clearInterval(interval);
+    };
+    const interval = setInterval(pollConversations, 5000);
+    window.addEventListener("focus", pollConversations);
+    window.addEventListener("liveDataChanged", pollConversations);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener("focus", pollConversations);
+      window.removeEventListener("liveDataChanged", pollConversations);
+    };
   }, []);
 
   // Start or open a direct 1-to-1 conversation with an employee

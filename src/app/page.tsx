@@ -388,6 +388,7 @@ export default function DashboardPage() {
   const [activeSiteId, setActiveSiteId] = useState<string>("");
   const [dashboardDate, setDashboardDate] = useState<string>(() => istDateKey());
   const dashboardDateRef = useRef<string>(dashboardDate);
+  const lastDashboardSyncAtRef = useRef<number>(0);
   useEffect(() => {
     dashboardDateRef.current = dashboardDate;
   }, [dashboardDate]);
@@ -790,8 +791,9 @@ export default function DashboardPage() {
     }
   };
 
-  const loadDashboard = (siteId?: string, targetDate?: string) => {
-    setLoading(true);
+  const loadDashboard = (siteId?: string, targetDate?: string, silent = false) => {
+    lastDashboardSyncAtRef.current = Date.now();
+    if (!silent) setLoading(true);
     const cb = `_t=${Date.now()}`;
     const effectiveDate = targetDate || dashboardDateRef.current || dashboardDate || istDateKey();
     const kpiUrl = siteId ? `/api/dashboard/kpi?siteId=${siteId}&date=${effectiveDate}&${cb}` : `/api/dashboard/kpi?date=${effectiveDate}&${cb}`;
@@ -929,13 +931,26 @@ export default function DashboardPage() {
       }
     };
 
+    const onLiveDashboardSync = (e?: Event) => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      const now = Date.now();
+      if (e?.type === "focus" && now - lastDashboardSyncAtRef.current < 4000) return;
+      if (e?.type === "liveDataChanged" && now - lastDashboardSyncAtRef.current < 800) return;
+      const currentSite = typeof window !== "undefined" ? localStorage.getItem("buildtrack_active_site") || "" : "";
+      loadDashboard(currentSite, dashboardDateRef.current, true);
+    };
+
     window.addEventListener("siteChanged", onSiteChanged);
     window.addEventListener("activeDateChanged", onActiveDateChanged);
     window.addEventListener("storage", onStorage);
+    window.addEventListener("liveDataChanged", onLiveDashboardSync);
+    window.addEventListener("focus", onLiveDashboardSync);
     return () => {
       window.removeEventListener("siteChanged", onSiteChanged);
       window.removeEventListener("activeDateChanged", onActiveDateChanged);
       window.removeEventListener("storage", onStorage);
+      window.removeEventListener("liveDataChanged", onLiveDashboardSync);
+      window.removeEventListener("focus", onLiveDashboardSync);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

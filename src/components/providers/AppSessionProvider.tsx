@@ -7,8 +7,9 @@ import { showDeviceNotification } from "@/lib/push-client";
 const USER_CACHE_KEY = "buildtrack_session_user_v1";
 const SITES_CACHE_KEY = "buildtrack_session_sites_v1";
 const ACTIVE_SITE_STORAGE_KEY = "buildtrack_active_site";
-const NOTIFICATION_POLL_MS = 30_000;
-const VISIBILITY_REFRESH_MIN_GAP_MS = 10_000;
+const NOTIFICATION_POLL_MS = 5_000;
+const VISIBILITY_REFRESH_MIN_GAP_MS = 1_500;
+const LIVE_SYNC_CHANNEL = "buildtrack_live_sync";
 
 export interface ChatToastState {
   id: string;
@@ -262,7 +263,7 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
 
     lastNotifFetchAtRef.current = Date.now();
 
-    const promise = fetch("/api/notifications", { cache: "no-store" })
+    const promise = fetch(`/api/notifications?_t=${Date.now()}`, { cache: "no-store" })
       .then((r) => r.json())
       .then((res) => {
         hasLoadedNotifsRef.current = true;
@@ -477,7 +478,80 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
     }, NOTIFICATION_POLL_MS);
 
     window.addEventListener("refreshNotifications", handleRefresh);
+    window.addEventListener("focus", handleVisibility);
     document.addEventListener("visibilitychange", handleVisibility);
+
+    // Automatically refresh notifications & emit liveDataChanged after any write API call
+    let channel: BroadcastChannel | null = null;
+    try {
+      if (typeof BroadcastChannel !== "undefined") {
+        channel = new BroadcastChannel(LIVE_SYNC_CHANNEL);
+        channel.onmessage = (ev) => {
+          if (ev?.data?.type === "LIVE_DATA_CHANGED") {
+            refreshNotifications();
+            window.dispatchEvent(
+              new CustomEvent("liveDataChanged", {
+                detail: { url: ev.data.url || "", fromBroadcast: true },
+              })
+            );
+          }
+        };
+      }
+    } catch {
+      channel = null;
+    }
+
+    let syncTimer: ReturnType<typeof setTimeout> | null = null;
+    const originalFetch = typeof window !== "undefined" ? window.fetch.bind(window) : null;
+    if (typeof window !== "undefined" && originalFetch) {
+      window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+        const res = await originalFetch(input, init);
+        try {
+          const reqUrl =
+            typeof input === "string"
+              ? input
+              : input instanceof URL
+              ? input.href
+              : input instanceof Request
+              ? input.url
+              : "";
+          const method = (
+            init?.method ||
+            (input instanceof Request ? input.method : "GET") ||
+            "GET"
+          ).toUpperCase();
+          const isWrite = ["POST", "PUT", "PATCH", "DELETE"].includes(method);
+          const sameOriginApi =
+            reqUrl.startsWith("/api/") ||
+            (typeof window !== "undefined" && reqUrl.startsWith(`${window.location.origin}/api/`));
+
+          if (
+            isWrite &&
+            sameOriginApi &&
+            res.ok &&
+            !reqUrl.includes("/api/notifications") &&
+            !reqUrl.includes("/api/auth/") &&
+            !reqUrl.includes("/api/push/")
+          ) {
+            if (syncTimer) clearTimeout(syncTimer);
+            syncTimer = setTimeout(() => {
+              refreshNotifications();
+              window.dispatchEvent(
+                new CustomEvent("liveDataChanged", { detail: { url: reqUrl } })
+              );
+              try {
+                channel?.postMessage({ type: "LIVE_DATA_CHANGED", url: reqUrl, ts: Date.now() });
+              } catch {
+                // ignore
+              }
+            }, 150);
+          }
+        } catch {
+          // ignore observer errors
+        }
+        return res;
+      };
+    }
 
     const handleSwMessage = (event: MessageEvent) => {
       if (event.data?.type === "BOTHRA_NAVIGATE" && typeof event.data.href === "string" && event.data.href.startsWith("/")) {
@@ -489,9 +563,19 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
 
     return () => {
       clearInterval(interval);
+      if (syncTimer) clearTimeout(syncTimer);
       window.removeEventListener("refreshNotifications", handleRefresh);
+      window.removeEventListener("focus", handleVisibility);
       document.removeEventListener("visibilitychange", handleVisibility);
       swContainer?.removeEventListener("message", handleSwMessage);
+      if (typeof window !== "undefined" && originalFetch) {
+        window.fetch = originalFetch;
+      }
+      try {
+        channel?.close();
+      } catch {
+        // ignore
+      }
     };
   }, [sessionActive, refreshNotifications, router]);
 
