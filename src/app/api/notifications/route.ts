@@ -512,7 +512,7 @@ export async function GET(req: NextRequest) {
         id: alertId,
         type: "PURCHASE_ORDER",
         severity: "INFO",
-        title: `Material Order: ${po.orderNumber}`,
+        title: `Material Order: ${po.material.name} (${po.quantity} ${po.unitCode})`,
         message: `Order for ${po.quantity} ${po.unitCode} of ${po.material.name} approved with ${po.vendor.name}. Vendor notification active.`,
         href: `/materials/${po.materialId}`,
         createdAt: po.createdAt.toISOString(),

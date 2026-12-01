@@ -363,18 +363,27 @@ export function TaskMaterialRequestModal({
         })
         .join(", ");
 
-      const reqNum = res && "data" in res && (res.data as any)?.requestNumber ? ` (${(res.data as any).requestNumber})` : "";
+      const matNames = items
+        .map((it) =>
+          it.materialId
+            ? materials.find((m) => m.id === it.materialId)?.name || it.description
+            : it.description
+        )
+        .filter(Boolean)
+        .slice(0, 2)
+        .join(", ");
+      const matLabel = matNames ? ` (${matNames}${items.length > 2 ? ` +${items.length - 2} more` : ""})` : "";
 
       await fetch(`/api/tasks/${taskId}/updates`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          note: `📦 Material Request Posted${reqNum} [${urgent ? "URGENT" : "Normal"}]:\n• ${summary.replace(/, /g, "\n• ")}${notes ? `\n\nNotes: ${notes}` : ""}`,
+          note: `📦 Material Request Posted${matLabel} [${urgent ? "URGENT" : "Normal"}]:\n• ${summary.replace(/, /g, "\n• ")}${notes ? `\n\nNotes: ${notes}` : ""}`,
         }),
       }).catch((err) => console.error("Failed to post timeline update:", err));
 
       window.dispatchEvent(new CustomEvent("refreshNotifications"));
-      onSuccess(`Material request${reqNum} posted successfully for this task!`);
+      onSuccess(`Material request${matLabel} posted successfully for this task!`);
       onClose();
     } catch (err: any) {
       setError(err?.message || "Failed to post material request. Please try again.");

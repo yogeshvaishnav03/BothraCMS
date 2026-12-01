@@ -266,10 +266,25 @@ export async function GET(req: NextRequest) {
         })),
       };
 
+      const materialSummaries = mr.items
+        .map((it) => {
+          const name = it.material?.name || it.description;
+          const unit = it.unitCode || it.material?.unitCode || "units";
+          return name ? `${name} (${it.quantity} ${unit})` : null;
+        })
+        .filter(Boolean) as string[];
+
+      const materialTitle =
+        materialSummaries.length === 0
+          ? "Material Request"
+          : materialSummaries.length <= 2
+          ? `Material Order: ${materialSummaries.join(", ")}`
+          : `Material Order: ${materialSummaries[0]}, ${materialSummaries[1]} +${materialSummaries.length - 2} more`;
+
       return {
         id: mr.id,
         type: "MATERIAL_REQUEST" as const,
-        title: `Material Order #${mr.requestNumber} (${mr.items.length} items)`,
+        title: materialTitle,
         amountRupees: 0,
         status: mr.status,
         projectName: mr.project?.name || "General",
@@ -319,7 +334,7 @@ export async function GET(req: NextRequest) {
       return {
         id: po.id,
         type: "PURCHASE_ORDER" as const,
-        title: `Purchase Order #${po.orderNumber}: ${po.quantity} ${po.unitCode} ${po.material?.name || "Material"} from ${po.vendor?.name || "Vendor"}`,
+        title: `Purchase Order: ${po.material?.name || "Material"} (${po.quantity} ${po.unitCode}) from ${po.vendor?.name || "Vendor"}`,
         amountRupees: (po.totalAmount || 0) / 100,
         status: po.status,
         projectName: po.project?.name || po.site?.name || "General",

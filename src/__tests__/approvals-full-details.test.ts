@@ -265,6 +265,8 @@ describe("Pending Approvals Queue - Full Details & Interactive View Tests", () =
     const mrItem = json.data.items.find((it: any) => it.id === materialRequest.id);
     expect(mrItem).toBeDefined();
     expect(mrItem.type).toBe("MATERIAL_REQUEST");
+    expect(mrItem.title).toContain("10MM MUNGIYA");
+    expect(mrItem.title).not.toContain(materialRequest.requestNumber);
     expect(mrItem.query).toBe("600 feet mungiya need at peva nagar");
     expect(mrItem.query).not.toContain("[ASSIGNED:");
     expect(mrItem.details).toBeDefined();

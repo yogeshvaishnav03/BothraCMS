@@ -532,8 +532,15 @@ export default function DashboardPage() {
         },
       });
 
-      const reqNum = res && "data" in res && (res.data as any)?.requestNumber ? ` (${(res.data as any).requestNumber})` : "";
-      setMaterialRequestNotice(`Material request${reqNum} posted successfully! The office has been notified.`);
+      const itemLabels = payloadItems
+        .map((it: any) => it.description || materials.find((m) => m.id === it.materialId)?.name)
+        .filter(Boolean)
+        .slice(0, 2)
+        .join(", ");
+      const itemText = itemLabels
+        ? ` (${itemLabels}${payloadItems.length > 2 ? ` +${payloadItems.length - 2} more` : ""})`
+        : "";
+      setMaterialRequestNotice(`Material request${itemText} posted successfully! The office has been notified.`);
       setShowQuickMaterialModal(false);
       resetQuickMaterialForm();
 
@@ -2310,8 +2317,13 @@ export default function DashboardPage() {
                 >
                   <div className="space-y-2">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-[11px] font-bold text-slate-500">
-                        #{req.requestNumber || req.id.slice(0, 8)}
+                      <span className="text-xs font-bold text-slate-900 truncate">
+                        {(req.items || [])
+                          .map((it: any) => it.material?.name || it.description)
+                          .filter(Boolean)
+                          .slice(0, 2)
+                          .join(", ") || "Material Request"}
+                        {(req.items?.length || 0) > 2 ? ` +${req.items.length - 2} more` : ""}
                       </span>
                       <div className="flex items-center gap-1.5 flex-wrap justify-end">
                         {isUrgent && (

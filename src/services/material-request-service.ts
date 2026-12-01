@@ -443,12 +443,21 @@ export class MaterialRequestService {
     );
     await prisma.$transaction(ops);
 
+    const reviewedItemNames = request.items
+      .map((i) => i.description)
+      .filter(Boolean)
+      .slice(0, 2)
+      .join(", ");
+    const reviewTitleLabel = reviewedItemNames
+      ? `${reviewedItemNames}${request.items.length > 2 ? ` +${request.items.length - 2} more` : ""}`
+      : "Material request";
+
     await notifyPeople({
       organizationId: user.organizationId,
       actorUserId: user.userId,
       userIds: [request.requestedById],
       type: "MATERIAL_REQUEST",
-      title: `${request.requestNumber} ${input.action === "APPROVE" ? "approved" : "rejected"} by ${user.name}`,
+      title: `${reviewTitleLabel} ${input.action === "APPROVE" ? "approved" : "rejected"} by ${user.name}`,
       message: input.note?.trim() || (input.action === "APPROVE" ? "Purchase orders will follow." : "Request rejected."),
       severity: input.action === "REJECT" ? "WARNING" : "INFO",
       entityType: "MATERIAL_REQUEST",

@@ -902,7 +902,7 @@ function OrderModal({ request, item, vendors, materials, onClose, onDone }: any)
             <ShoppingCart className="h-5 w-5 text-amber-500" /> Place Order
           </h2>
           <p className="text-sm text-slate-500">
-            {fmtQty(qty)} {item.unitCode} {item.description} · {request.requestNumber}
+            {fmtQty(qty)} {item.unitCode} {item.material?.name || item.description} · {request.project?.name || "Project"}
           </p>
         </div>
         {error && <Alert tone="error">{error}</Alert>}
@@ -1120,7 +1120,7 @@ function TransferMaterialModal({
               Transfer Material for Request
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              Available in Material &amp; Stock · {request.requestNumber} ({request.project?.name})
+              Available in Material &amp; Stock · {item.material?.name || item.description} ({request.project?.name})
             </p>
           </div>
           <button
@@ -1399,7 +1399,14 @@ function RequestCard({
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-xs font-bold text-slate-700">{r.requestNumber}</code>
+            <span className="text-sm font-bold text-slate-900">
+              {(r.items || [])
+                .map((i: any) => i.material?.name || i.description)
+                .filter(Boolean)
+                .slice(0, 2)
+                .join(", ") || "Material Request"}
+              {(r.items?.length || 0) > 2 ? ` +${r.items.length - 2} more` : ""}
+            </span>
             {r.priority === "URGENT" && (
               <span className="inline-flex items-center gap-1 rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
                 <Zap className="h-3 w-3" /> Urgent
@@ -2493,7 +2500,11 @@ export default function MaterialOrderHistoryPage() {
           onClose={() => setShowNew(false)}
           onCreated={(r) => {
             setShowNew(false);
-            setNotice(r ? `${r.requestNumber} sent. The office has been told.` : "Request saved. It will sync once back online.");
+            const matLabel =
+              r?.items && Array.isArray(r.items) && r.items.length > 0
+                ? r.items.map((i: any) => i.material?.name || i.description).filter(Boolean).slice(0, 2).join(", ")
+                : "Material request";
+            setNotice(r ? `${matLabel} sent. The office has been told.` : "Request saved. It will sync once back online.");
             load();
           }}
         />

@@ -295,7 +295,11 @@ export default function ApprovalDetailModal({
                 </span>
               </div>
               <div className="text-xs text-slate-500 flex items-center gap-2 mt-0.5">
-                <span>Ref: {d?.referenceNumber || d?.orderNumber || d?.requestNumber || item.id.slice(0, 10)}</span>
+                {item.type === "MATERIAL_REQUEST" ? (
+                  <span>{d?.projectName || item.projectName || "Project"} &bull; {d?.siteName || item.siteName || "Site"}</span>
+                ) : (
+                  <span>Ref: {d?.referenceNumber || d?.orderNumber || d?.requestNumber || item.id.slice(0, 10)}</span>
+                )}
                 <span>&bull;</span>
                 <span>{formatDate(item.date)}</span>
               </div>
