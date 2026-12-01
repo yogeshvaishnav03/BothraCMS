@@ -122,6 +122,7 @@ export class DashboardService {
           dueAt: true,
           project: { select: { name: true } },
           assignee: { select: { name: true } },
+          creator: { select: { name: true } },
         },
         orderBy: { dueAt: "asc" },
         take: 10,
@@ -136,6 +137,7 @@ export class DashboardService {
           dueAt: true,
           project: { select: { name: true } },
           assignee: { select: { name: true } },
+          creator: { select: { name: true } },
         },
         orderBy: { dueAt: "asc" },
         take: 10,
@@ -426,6 +428,7 @@ export class DashboardService {
         dueAt: t.dueAt ? t.dueAt.toISOString() : null,
         projectName: t.project?.name,
         assigneeName: t.assignee?.name,
+        creatorName: t.creator?.name || null,
       })),
       tasksOverdue: tasksOverdueList.map((t) => ({
         id: t.id,
@@ -434,6 +437,7 @@ export class DashboardService {
         dueAt: t.dueAt ? t.dueAt.toISOString() : null,
         projectName: t.project?.name,
         assigneeName: t.assignee?.name,
+        creatorName: t.creator?.name || null,
       })),
       workersPresentToday: (attendanceList as any[]).map((a) => ({
         id: a.id,

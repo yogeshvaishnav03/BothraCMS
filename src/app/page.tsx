@@ -1954,6 +1954,11 @@ export default function DashboardPage() {
                           Assignee: <strong className="text-slate-700">{t.assigneeName}</strong>
                         </span>
                       )}
+                      {t.creatorName && (
+                        <span>
+                          Assigned by: <strong className="text-slate-700">{t.creatorName}</strong>
+                        </span>
+                      )}
                     </div>
                   </div>
                   <div className="flex sm:flex-col items-center sm:items-end justify-between sm:justify-center gap-1.5 shrink-0">
@@ -2032,6 +2037,11 @@ export default function DashboardPage() {
                       {t.assigneeName && (
                         <span>
                           Assignee: <strong className="text-slate-700">{t.assigneeName}</strong>
+                        </span>
+                      )}
+                      {t.creatorName && (
+                        <span>
+                          Assigned by: <strong className="text-slate-700">{t.creatorName}</strong>
                         </span>
                       )}
                     </div>
@@ -3921,7 +3931,10 @@ export default function DashboardPage() {
                               </span>
                             )}
                             {t.assignee?.name && (
-                              <span className="text-slate-400">• {t.assignee.name}</span>
+                              <span className="text-slate-400">• To: {t.assignee.name}</span>
+                            )}
+                            {t.creator?.name && (
+                              <span className="text-slate-500">• Assigned by: <strong className="text-slate-700">{t.creator.name}</strong></span>
                             )}
                           </div>
                         </div>
@@ -4431,6 +4444,9 @@ export default function DashboardPage() {
                             )}
                             {t.assignee?.name && (
                               <span className="text-slate-400">• Assigned to: {t.assignee.name}</span>
+                            )}
+                            {t.creator?.name && (
+                              <span className="text-slate-500">• Assigned by: <strong className="text-slate-700">{t.creator.name}</strong></span>
                             )}
                           </div>
                         </div>

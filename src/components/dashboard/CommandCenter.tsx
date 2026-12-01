@@ -972,8 +972,15 @@ export default function CommandCenter({
                     </span>
                     <span className="flex items-center gap-1">
                       <User className="w-3.5 h-3.5 text-slate-400" />
+                      <span className="text-slate-400">{hi ? "जिम्मेदार:" : "To:"}</span>
                       <strong className="text-slate-700">{task.assigneeName}</strong>
                     </span>
+                    {task.creatorName && (
+                      <span className="flex items-center gap-1">
+                        <span className="text-slate-400">{hi ? "सौंपा गया:" : "Assigned by:"}</span>
+                        <strong className="text-slate-700">{task.creatorName}</strong>
+                      </span>
+                    )}
                     {task.dueAt && (
                       <span className={cn("flex items-center gap-1 font-semibold", task.isOverdue ? "text-rose-600" : "text-slate-600")}>
                         <Clock className="w-3.5 h-3.5" />
