@@ -4,6 +4,12 @@ export interface ExpenseCategoryOption {
   group?: string;
 }
 
+export interface CustomCategoryItem {
+  value: string;
+  label: string;
+  group?: string;
+}
+
 export const EXPENSE_CATEGORY_GROUPS = [
   {
     group: "Construction & Building Materials",
@@ -69,10 +75,35 @@ export const CATEGORY_LABELS: Record<string, string> = {
   OTHER: "Other Site Expense",
 };
 
-export function formatExpenseCategory(cat?: string | null): string {
+export function buildCategoryGroups(
+  customCategories: CustomCategoryItem[] = []
+): Array<{ group: string; options: ExpenseCategoryOption[] }> {
+  const validCustom = customCategories.filter((c) => c && c.value && c.label);
+  if (validCustom.length === 0) return EXPENSE_CATEGORY_GROUPS;
+  return [
+    ...EXPENSE_CATEGORY_GROUPS,
+    {
+      group: "Custom Categories",
+      options: validCustom.map((c) => ({
+        value: c.value,
+        label: c.label,
+        group: c.group || "Custom Categories",
+      })),
+    },
+  ];
+}
+
+export function formatExpenseCategory(
+  cat?: string | null,
+  customCategories: CustomCategoryItem[] = []
+): string {
   if (!cat) return "Other Site Expense";
   if (CATEGORY_LABELS[cat]) return CATEGORY_LABELS[cat];
   const upper = cat.toUpperCase();
   if (CATEGORY_LABELS[upper]) return CATEGORY_LABELS[upper];
+  const customMatch = customCategories.find(
+    (c) => c.value === cat || c.value.toLowerCase() === cat.toLowerCase()
+  );
+  if (customMatch) return customMatch.label;
   return cat;
 }

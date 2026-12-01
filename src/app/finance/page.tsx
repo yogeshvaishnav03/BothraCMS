@@ -60,7 +60,7 @@ import { compressImageFile } from "@/lib/image-compression";
 import { compressVideoFile } from "@/lib/video-compression";
 import { uploadClientMedia } from "@/lib/upload-client";
 import { useActiveSite } from "@/hooks/useActiveSite";
-import { EXPENSE_CATEGORY_GROUPS, CATEGORY_LABELS } from "@/lib/expense-categories";
+import CategorySelectWithCustom from "@/components/ui/CategorySelectWithCustom";
 
 const CHALLAN_UNIT_GROUPS = [
   {
@@ -4532,22 +4532,12 @@ export default function FinancePage() {
                     <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
                       Cost Head / Category *
                     </label>
-                    <select
+                    <CategorySelectWithCustom
                       value={paymentCostHead}
-                      onChange={(e) => setPaymentCostHead(e.target.value)}
+                      onChange={setPaymentCostHead}
                       required
-                      className="w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-sm font-medium"
-                    >
-                      {EXPENSE_CATEGORY_GROUPS.map((g) => (
-                        <optgroup key={g.group} label={g.group}>
-                          {g.options.map((opt) => (
-                            <option key={opt.value} value={opt.value}>
-                              {opt.label}
-                            </option>
-                          ))}
-                        </optgroup>
-                      ))}
-                    </select>
+                      className="w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-amber-500"
+                    />
                   </div>
                 </div>
 
@@ -6553,21 +6543,12 @@ export default function FinancePage() {
                     <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
                       Expense Category <span className="text-rose-500">*</span>
                     </label>
-                    <select
+                    <CategorySelectWithCustom
                       value={expenseCategory}
-                      onChange={(e) => setExpenseCategory(e.target.value)}
+                      onChange={setExpenseCategory}
+                      required
                       className="w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-amber-500"
-                    >
-                      {EXPENSE_CATEGORY_GROUPS.map((group) => (
-                        <optgroup key={group.group} label={group.group}>
-                          {group.options.map((opt) => (
-                            <option key={opt.value} value={opt.value}>
-                              {opt.label}
-                            </option>
-                          ))}
-                        </optgroup>
-                      ))}
-                    </select>
+                    />
                   </div>
 
                   <div>
@@ -6880,22 +6861,12 @@ export default function FinancePage() {
                   <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
                     Cost Head / Category
                   </label>
-                  <select
+                  <CategorySelectWithCustom
                     value={editBillCostHead}
-                    onChange={(e) => setEditBillCostHead(e.target.value)}
+                    onChange={setEditBillCostHead}
+                    includeEmptyOption
                     className="w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-amber-500"
-                  >
-                    <option value="">-- Select Category --</option>
-                    {EXPENSE_CATEGORY_GROUPS.map((g) => (
-                      <optgroup key={g.group} label={g.group}>
-                        {g.options.map((opt) => (
-                          <option key={opt.value} value={opt.value}>
-                            {opt.label}
-                          </option>
-                        ))}
-                      </optgroup>
-                    ))}
-                  </select>
+                  />
                 </div>
 
                 {/* Notes */}
@@ -7163,22 +7134,12 @@ export default function FinancePage() {
                   <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
                     Cost Head / Category
                   </label>
-                  <select
+                  <CategorySelectWithCustom
                     value={editPaymentCostHead}
-                    onChange={(e) => setEditPaymentCostHead(e.target.value)}
+                    onChange={setEditPaymentCostHead}
+                    includeEmptyOption
                     className="w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-amber-500"
-                  >
-                    <option value="">-- Select Category --</option>
-                    {EXPENSE_CATEGORY_GROUPS.map((g) => (
-                      <optgroup key={g.group} label={g.group}>
-                        {g.options.map((opt) => (
-                          <option key={opt.value} value={opt.value}>
-                            {opt.label}
-                          </option>
-                        ))}
-                      </optgroup>
-                    ))}
-                  </select>
+                  />
                 </div>
 
                 {/* Notes */}

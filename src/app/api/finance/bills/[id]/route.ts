@@ -14,7 +14,7 @@ const updateBillSchema = z.object({
   billNumber: z.string().min(1).optional(),
   billDate: z.string().optional(),
   dueDate: z.string().optional().nullable(),
-  costHead: z.enum(COST_HEAD_KEYS).optional().nullable(),
+  costHead: z.string().trim().max(80).optional().nullable(),
   notes: z.string().optional().nullable(),
   totalAmount: z.number().positive().optional(),
   reason: z.string().min(5, "A detailed reason (minimum 5 characters) is required for modifying an official bill record"),

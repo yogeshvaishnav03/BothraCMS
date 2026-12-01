@@ -39,7 +39,9 @@ import {
 } from "lucide-react";
 import { istDateKey } from "@/lib/ist-date";
 import { useActiveDateSync } from "@/hooks/useActiveDate";
-import { EXPENSE_CATEGORY_GROUPS, CATEGORY_LABELS } from "@/lib/expense-categories";
+import { formatExpenseCategory } from "@/lib/expense-categories";
+import { useCustomCategories } from "@/hooks/useCustomCategories";
+import CategorySelectWithCustom from "@/components/ui/CategorySelectWithCustom";
 
 interface ExpenseItem {
   id: string;
@@ -86,6 +88,7 @@ export default function ExpensesPage() {
   }, [router]);
 
   const { activeSiteId } = useActiveSite();
+  const { customCategories } = useCustomCategories();
   const { refreshUser, refreshSites } = useAppSession();
   const [currentUser, setCurrentUser] = useState<any>(null);
   const [expenses, setExpenses] = useState<ExpenseItem[]>([]);
@@ -749,7 +752,7 @@ export default function ExpensesPage() {
       {
         key: "category",
         label: "Category",
-        accessor: (e) => CATEGORY_LABELS[e.category] || e.category,
+        accessor: (e) => formatExpenseCategory(e.category, customCategories),
         type: "text",
       },
       {
@@ -766,7 +769,7 @@ export default function ExpensesPage() {
         type: "text",
       },
     ],
-    []
+    [customCategories]
   );
 
   const excelExpenses = useExcelTable({
@@ -1069,7 +1072,7 @@ export default function ExpensesPage() {
                           </td>
                           <td className="py-3.5 px-4">
                             <span className="font-semibold text-xs px-2 py-0.5 rounded bg-slate-100 text-slate-700">
-                              {CATEGORY_LABELS[exp.category] || exp.category}
+                              {formatExpenseCategory(exp.category, customCategories)}
                             </span>
                           </td>
                           <td className="py-3.5 px-4 text-right font-black text-slate-900 font-mono tabular-nums text-sm">
@@ -1405,21 +1408,12 @@ export default function ExpensesPage() {
                     <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
                       Expense Category <span className="text-rose-500">*</span>
                     </label>
-                    <select
+                    <CategorySelectWithCustom
                       value={category}
-                      onChange={(e) => setCategory(e.target.value)}
+                      onChange={setCategory}
+                      required
                       className="w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-amber-500"
-                    >
-                      {EXPENSE_CATEGORY_GROUPS.map((group) => (
-                        <optgroup key={group.group} label={group.group}>
-                          {group.options.map((opt) => (
-                            <option key={opt.value} value={opt.value}>
-                              {opt.label}
-                            </option>
-                          ))}
-                        </optgroup>
-                      ))}
-                    </select>
+                    />
                   </div>
 
                   <div>
@@ -1838,21 +1832,12 @@ export default function ExpensesPage() {
                     <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
                       Expense Category <span className="text-rose-500">*</span>
                     </label>
-                    <select
+                    <CategorySelectWithCustom
                       value={editCategory}
-                      onChange={(e) => setEditCategory(e.target.value)}
+                      onChange={setEditCategory}
+                      required
                       className="w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-amber-500"
-                    >
-                      {EXPENSE_CATEGORY_GROUPS.map((group) => (
-                        <optgroup key={group.group} label={group.group}>
-                          {group.options.map((opt) => (
-                            <option key={opt.value} value={opt.value}>
-                              {opt.label}
-                            </option>
-                          ))}
-                        </optgroup>
-                      ))}
-                    </select>
+                    />
                   </div>
 
                   <div>

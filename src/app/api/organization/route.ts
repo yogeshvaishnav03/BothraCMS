@@ -97,7 +97,13 @@ export async function GET(req: NextRequest) {
       ...organization,
       users: isAdmin ? organization.users : [],
       settingsJson: undefined,
-      settings: isAdmin ? settings : { language: settings?.language, bankAccounts: settings?.bankAccounts || [] },
+      settings: isAdmin
+        ? settings
+        : {
+            language: settings?.language,
+            bankAccounts: settings?.bankAccounts || [],
+            customCategories: settings?.customCategories || [],
+          },
     });
   } catch (error) {
     return handleApiError(error);

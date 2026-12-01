@@ -15,7 +15,7 @@ const createBillSchema = z.object({
   billDate: z.string(),
   dueDate: z.string().optional(),
   status: z.enum(["POSTED", "CHALLAN", "DRAFT"]).optional(),
-  costHead: z.enum(COST_HEAD_KEYS).optional().nullable(),
+  costHead: z.string().trim().max(80).optional().nullable(),
   notes: z.string().optional(),
   attachmentFileId: z.string().optional(),
   totalAmount: z.number().min(0).optional(),
