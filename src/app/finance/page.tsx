@@ -7261,7 +7261,7 @@ export default function FinancePage() {
                       {commentPaymentTarget.recipientName || commentPaymentTarget.party?.name || "Payment Entry"}
                     </h3>
                     <span className="text-xs font-extrabold text-slate-900 bg-amber-100 border border-amber-200 px-2 py-0.5 rounded-full">
-                      {formatCurrency((commentPaymentTarget.amount || 0) / 100)}
+                      {formatCurrency(commentPaymentTarget.amount || 0)}
                     </span>
                   </div>
                   <div className="text-[11px] text-slate-500 mt-1 flex flex-wrap items-center gap-2">
