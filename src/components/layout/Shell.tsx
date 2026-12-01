@@ -237,30 +237,49 @@ export default function Shell({ children }: ShellProps) {
   }) => {
     let targetHref = n.href;
     if (n.type === "APPROVAL_COMMENT" && n.entityId) {
-      targetHref = `/?openApprovalId=${encodeURIComponent(n.entityId)}&openApprovalType=${encodeURIComponent(n.entityType || "")}&focusComments=1`;
-      if (typeof window !== "undefined") {
-        try {
-          sessionStorage.setItem(
-            "buildtrack_open_approval_comment",
-            JSON.stringify({
-              entityId: n.entityId,
-              entityType: n.entityType || "",
-              focusComments: true,
-              ts: Date.now(),
+      if (n.href?.includes("openPaymentComments=")) {
+        targetHref = n.href;
+        if (typeof window !== "undefined") {
+          try {
+            sessionStorage.setItem(
+              "buildtrack_open_payment_comment",
+              JSON.stringify({ paymentId: n.entityId, ts: Date.now() })
+            );
+          } catch {
+            // ignore sessionStorage errors
+          }
+          window.dispatchEvent(
+            new CustomEvent("openPaymentComments", {
+              detail: { paymentId: n.entityId },
             })
           );
-        } catch {
-          // ignore sessionStorage errors
         }
-        window.dispatchEvent(
-          new CustomEvent("openApprovalComments", {
-            detail: {
-              entityId: n.entityId,
-              entityType: n.entityType || "",
-              focusComments: true,
-            },
-          })
-        );
+      } else {
+        targetHref = `/?openApprovalId=${encodeURIComponent(n.entityId)}&openApprovalType=${encodeURIComponent(n.entityType || "")}&focusComments=1`;
+        if (typeof window !== "undefined") {
+          try {
+            sessionStorage.setItem(
+              "buildtrack_open_approval_comment",
+              JSON.stringify({
+                entityId: n.entityId,
+                entityType: n.entityType || "",
+                focusComments: true,
+                ts: Date.now(),
+              })
+            );
+          } catch {
+            // ignore sessionStorage errors
+          }
+          window.dispatchEvent(
+            new CustomEvent("openApprovalComments", {
+              detail: {
+                entityId: n.entityId,
+                entityType: n.entityType || "",
+                focusComments: true,
+              },
+            })
+          );
+        }
       }
     }
     await handleMarkAsRead(n.id, targetHref);

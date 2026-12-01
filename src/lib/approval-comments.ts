@@ -147,6 +147,7 @@ export async function resolveApprovalTarget(
       where: { id: entityId, organizationId, isArchived: false },
       select: {
         id: true,
+        status: true,
         referenceNumber: true,
         recipientName: true,
         recipientType: true,
@@ -162,12 +163,16 @@ export async function resolveApprovalTarget(
       payment.party?.name ||
       payment.referenceNumber ||
       (payment.recipientType === "OUT_OF_POCKET" ? "Expense Request" : "Payment Request");
+    const href =
+      payment.status === "POSTED"
+        ? `/finance?tab=payments&openPaymentComments=${encodeURIComponent(payment.id)}`
+        : `/?openApprovalId=${encodeURIComponent(payment.id)}&openApprovalType=PAYMENT&focusComments=1`;
     return {
       found: true,
       requesterId: payment.createdBy || null,
       assignedUserIds: [],
       label,
-      href: "/",
+      href,
     };
   }
 
@@ -295,7 +300,9 @@ export async function createApprovalComment(params: {
 
   const commenterIsSubmitter = params.target.requesterId === params.actorUserId;
   const isAdminActor = params.actorRole === "SUPER_ADMIN" || params.actorRole === "ORG_ADMIN";
-  const targetHref = `/?openApprovalId=${encodeURIComponent(params.entityId)}&openApprovalType=${encodeURIComponent(normalizedType)}&focusComments=1`;
+  const targetHref = params.target.href.includes("openPaymentComments=")
+    ? params.target.href
+    : `/?openApprovalId=${encodeURIComponent(params.entityId)}&openApprovalType=${encodeURIComponent(normalizedType)}&focusComments=1`;
 
   try {
     await notifyPeople({

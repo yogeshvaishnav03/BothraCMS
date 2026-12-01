@@ -7,6 +7,7 @@ import { FinanceService } from "@/services/finance-service";
 import { alertStaffNow } from "@/services/staff-alerts";
 import { pushToPeople } from "@/lib/push";
 import { jsonSuccess, jsonError, handleApiError } from "@/lib/api-response";
+import { getApprovalCommentsMap } from "@/lib/approval-comments";
 
 export const dynamic = "force-dynamic";
 
@@ -92,7 +93,16 @@ export async function GET(req: NextRequest) {
       orderBy: [{ paymentDate: "desc" }, { createdAt: "desc" }],
     });
 
-    return jsonSuccess(payments);
+    const commentsMap = await getApprovalCommentsMap(
+      user.organizationId,
+      payments.map((p) => p.id)
+    );
+    const enrichedPayments = payments.map((p) => ({
+      ...p,
+      comments: commentsMap.get(`PAYMENT:${p.id}`) || [],
+    }));
+
+    return jsonSuccess(enrichedPayments);
   } catch (error) {
     return handleApiError(error);
   }

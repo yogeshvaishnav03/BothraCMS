@@ -7,7 +7,7 @@ import SearchableSelect from "@/components/ui/SearchableSelect";
 import React, { useCallback, useEffect, useState, useMemo, useRef } from "react";
 import Link from "next/link";
 import Shell from "@/components/layout/Shell";
-import { formatCurrency, formatCompactINR, formatDate, formatShortBillNumber, formatShortName } from "@/lib/formatters";
+import { formatCurrency, formatCompactINR, formatDate, formatDateTime, formatShortBillNumber, formatShortName } from "@/lib/formatters";
 import { istDateKey } from "@/lib/ist-date";
 import { useActiveDateSync } from "@/hooks/useActiveDate";
 import {
@@ -48,6 +48,8 @@ import {
   Upload,
   Play,
   Truck,
+  MessageSquare,
+  Send,
 } from "lucide-react";
 import AttachmentManager from "@/components/attachments/AttachmentManager";
 import { FileUpload } from "@/components/ui/FileUpload";
@@ -166,6 +168,14 @@ export default function FinancePage() {
   const [reRequestPaymentReason, setReRequestPaymentReason] = useState("");
   const [reRequestPaymentAmount, setReRequestPaymentAmount] = useState("");
   const [approvalActionSubmitting, setApprovalActionSubmitting] = useState(false);
+
+  // Payment Questions & Comments Modal state
+  const [commentPaymentTarget, setCommentPaymentTarget] = useState<any | null>(null);
+  const [paymentCommentText, setPaymentCommentText] = useState("");
+  const [paymentCommentSubmitting, setPaymentCommentSubmitting] = useState(false);
+  const [paymentCommentError, setPaymentCommentError] = useState<string | null>(null);
+  const [pendingCommentPaymentId, setPendingCommentPaymentId] = useState<string | null>(null);
+  const paymentCommentInputRef = useRef<HTMLTextAreaElement>(null);
 
   // Payment Modal state (Single unified form for direct payments, bill settlements, and site cash expenses)
   const [showPaymentModal, setShowPaymentModal] = useState(false);
@@ -382,6 +392,17 @@ export default function FinancePage() {
       const tabParam = params.get("tab")?.toLowerCase();
       const statusParam = (params.get("status") || params.get("filter") || params.get("view"))?.toLowerCase();
 
+      const openPayId = params.get("openPaymentComments");
+      if (openPayId) {
+        setActiveTab("PAYMENTS");
+        setPendingCommentPaymentId(openPayId);
+        try {
+          sessionStorage.removeItem("buildtrack_open_payment_comment");
+        } catch {
+          // ignore
+        }
+      }
+
       if (
         tabParam === "bills" ||
         tabParam === "vendor-bills" ||
@@ -416,9 +437,108 @@ export default function FinancePage() {
     };
 
     syncFromUrl();
+    if (typeof window !== "undefined" && !window.location.search.includes("openPaymentComments=")) {
+      try {
+        const stored = sessionStorage.getItem("buildtrack_open_payment_comment");
+        if (stored) {
+          sessionStorage.removeItem("buildtrack_open_payment_comment");
+          const parsed = JSON.parse(stored);
+          if (parsed?.paymentId && (!parsed.ts || Date.now() - parsed.ts < 120_000)) {
+            setActiveTab("PAYMENTS");
+            setPendingCommentPaymentId(parsed.paymentId);
+          }
+        }
+      } catch {
+        // ignore
+      }
+    }
+
+    const handleOpenPaymentEvent = (e: Event) => {
+      const paymentId = (e as CustomEvent<{ paymentId?: string }>).detail?.paymentId;
+      if (!paymentId) return;
+      try {
+        sessionStorage.removeItem("buildtrack_open_payment_comment");
+      } catch {
+        // ignore
+      }
+      setActiveTab("PAYMENTS");
+      setPendingCommentPaymentId(paymentId);
+      loadData();
+    };
+
     window.addEventListener("popstate", syncFromUrl);
-    return () => window.removeEventListener("popstate", syncFromUrl);
+    window.addEventListener("openPaymentComments", handleOpenPaymentEvent);
+    return () => {
+      window.removeEventListener("popstate", syncFromUrl);
+      window.removeEventListener("openPaymentComments", handleOpenPaymentEvent);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    if (!pendingCommentPaymentId || loading) return;
+    const match = payments.find((p) => p.id === pendingCommentPaymentId);
+    if (match) {
+      setCommentPaymentTarget(match);
+      setPaymentCommentText("");
+      setPaymentCommentError(null);
+      setPendingCommentPaymentId(null);
+      setTimeout(() => {
+        paymentCommentInputRef.current?.focus();
+      }, 100);
+      if (typeof window !== "undefined" && window.location.search.includes("openPaymentComments=")) {
+        const url = new URL(window.location.href);
+        url.searchParams.delete("openPaymentComments");
+        window.history.replaceState({}, "", url.pathname + url.search + url.hash);
+      }
+    } else if (payments.length > 0) {
+      setPendingCommentPaymentId(null);
+    }
+  }, [pendingCommentPaymentId, loading, payments]);
+
+  const handleSendPaymentComment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!commentPaymentTarget) return;
+    const trimmed = paymentCommentText.trim();
+    if (!trimmed || paymentCommentSubmitting) return;
+
+    setPaymentCommentSubmitting(true);
+    setPaymentCommentError(null);
+    try {
+      const res = await fetch("/api/approvals/comments", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          entityType: "PAYMENT",
+          entityId: commentPaymentTarget.id,
+          message: trimmed,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.success) {
+        setPaymentCommentError(json.error?.message || "Failed to send comment");
+        return;
+      }
+
+      const newComment = json.data?.comment;
+      if (newComment) {
+        const appendComment = (target: any) => ({
+          ...target,
+          comments: [...(target.comments || []), newComment],
+        });
+        setPayments((prev) =>
+          prev.map((p) => (p.id === commentPaymentTarget.id ? appendComment(p) : p))
+        );
+        setCommentPaymentTarget((prev: any) => (prev ? appendComment(prev) : null));
+      }
+      setPaymentCommentText("");
+      setStatusMessage("Comment sent and notification delivered to the entry creator.");
+    } catch (err: any) {
+      setPaymentCommentError(err?.message || "Failed to send comment");
+    } finally {
+      setPaymentCommentSubmitting(false);
+    }
+  };
 
   const loadData = useCallback(() => {
     setLoading(true);
@@ -449,7 +569,13 @@ export default function FinancePage() {
           setSites(sitesRes.data || []);
         }
         if (billsRes.success) setBills(billsRes.data || []);
-        if (paymentsRes.success) setPayments(paymentsRes.data || []);
+        if (paymentsRes.success) {
+          const nextPayments = paymentsRes.data || [];
+          setPayments(nextPayments);
+          setCommentPaymentTarget((prev: any) =>
+            prev ? nextPayments.find((it: any) => it.id === prev.id) || prev : null
+          );
+        }
         if (partiesRes.success) setParties(partiesRes.data || []);
         if (projRes.success) setProjects(projRes.data || []);
         if (matRes.success) setMaterials(matRes.data || []);
@@ -3080,6 +3206,23 @@ export default function FinancePage() {
                               >
                                 <Paperclip className="w-3.5 h-3.5" />
                               </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setCommentPaymentTarget(p);
+                                  setPaymentCommentText("");
+                                  setPaymentCommentError(null);
+                                }}
+                                className={`inline-flex items-center gap-1 text-[11px] font-bold px-2 py-1 rounded transition cursor-pointer ${
+                                  p.comments && p.comments.length > 0
+                                    ? "bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100"
+                                    : "bg-slate-100 text-slate-600 hover:bg-blue-50 hover:text-blue-700"
+                                }`}
+                                title="Ask question or view comments on this payment"
+                              >
+                                <MessageSquare className="w-3 h-3" />
+                                <span>{p.comments && p.comments.length > 0 ? p.comments.length : "Ask"}</span>
+                              </button>
                               {isPending && canSuperAdminAct ? (
                                 <>
                                   <button
@@ -3397,22 +3540,70 @@ export default function FinancePage() {
                             </div>
                           </div>
 
+                          {p.comments && p.comments.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setCommentPaymentTarget(p);
+                                setPaymentCommentText("");
+                                setPaymentCommentError(null);
+                              }}
+                              className="mt-2.5 w-full text-left bg-blue-50/70 hover:bg-blue-50 border border-blue-200/80 rounded-lg px-2.5 py-2 flex items-center justify-between gap-2 transition cursor-pointer"
+                            >
+                              <div className="flex items-center gap-1.5 min-w-0 text-[11px] text-slate-700">
+                                <MessageSquare className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                                <span className="truncate">
+                                  <strong className="text-blue-900">
+                                    {p.comments[p.comments.length - 1].authorName}:
+                                  </strong>{" "}
+                                  {p.comments[p.comments.length - 1].message}
+                                </span>
+                              </div>
+                              <span className="text-[10px] font-bold text-blue-600 shrink-0">
+                                {p.comments.length} {p.comments.length === 1 ? "comment" : "comments"}
+                              </span>
+                            </button>
+                          )}
+
                           {/* Actions Footer */}
                           <div className="mt-3.5 pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2 flex-wrap">
-                            <button
-                              onClick={() =>
-                                setAttachmentTarget({
-                                  type: "PAYMENT",
-                                  id: p.id,
-                                  title: `Payment #${p.referenceNumber} Receipts`,
-                                  categoryDefault: "RECEIPT",
-                                })
-                              }
-                              className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 transition"
-                            >
-                              <Paperclip className="w-3.5 h-3.5 text-slate-500" />
-                              <span>Receipts & Docs</span>
-                            </button>
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <button
+                                onClick={() =>
+                                  setAttachmentTarget({
+                                    type: "PAYMENT",
+                                    id: p.id,
+                                    title: `Payment #${p.referenceNumber} Receipts`,
+                                    categoryDefault: "RECEIPT",
+                                  })
+                                }
+                                className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer"
+                              >
+                                <Paperclip className="w-3.5 h-3.5 text-slate-500" />
+                                <span>Receipts & Docs</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setCommentPaymentTarget(p);
+                                  setPaymentCommentText("");
+                                  setPaymentCommentError(null);
+                                }}
+                                className={`inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded transition cursor-pointer ${
+                                  p.comments && p.comments.length > 0
+                                    ? "bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200"
+                                    : "bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700"
+                                }`}
+                                title="Ask question to entry creator or view comments"
+                              >
+                                <MessageSquare className="w-3.5 h-3.5" />
+                                <span>
+                                  {p.comments && p.comments.length > 0
+                                    ? `Comments (${p.comments.length})`
+                                    : "Comment"}
+                                </span>
+                              </button>
+                            </div>
 
                             <div className="flex items-center gap-1.5 ml-auto flex-wrap">
                               {(canWriteFinance || canSuperAdminAct) && !isReversed && (
@@ -7058,6 +7249,134 @@ export default function FinancePage() {
                     )}
                   </button>
                 </div>
+              </form>
+            </div>
+          </div>
+        )}
+
+        {/* Payment Questions & Comments Modal */}
+        {commentPaymentTarget && (
+          <div
+            className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4"
+            onClick={() => setCommentPaymentTarget(null)}
+          >
+            <div
+              className="bg-white rounded-2xl w-full max-w-lg shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[90dvh]"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="px-5 py-4 border-b border-slate-200 flex items-start justify-between gap-3 bg-slate-50">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <MessageSquare className="w-4 h-4 text-blue-600 shrink-0" />
+                    <h3 className="font-bold text-slate-900 text-sm truncate">
+                      {commentPaymentTarget.recipientName || commentPaymentTarget.party?.name || "Payment Entry"}
+                    </h3>
+                    <span className="text-xs font-extrabold text-slate-900 bg-amber-100 border border-amber-200 px-2 py-0.5 rounded-full">
+                      {formatCurrency((commentPaymentTarget.amount || 0) / 100)}
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-slate-500 mt-1 flex flex-wrap items-center gap-2">
+                    <span>Ref: #{commentPaymentTarget.referenceNumber}</span>
+                    <span>•</span>
+                    <span>By: <strong className="text-slate-700">{commentPaymentTarget.creator?.name || "Staff"}</strong></span>
+                    {commentPaymentTarget.paymentDate && (
+                      <>
+                        <span>•</span>
+                        <span>{formatDate(commentPaymentTarget.paymentDate)}</span>
+                      </>
+                    )}
+                  </div>
+                  {(commentPaymentTarget.approvalQuery || commentPaymentTarget.notes) && (
+                    <div className="mt-2 text-xs text-slate-700 bg-white border border-slate-200 rounded-lg px-2.5 py-1.5">
+                      <span className="text-[10px] font-bold text-slate-400 uppercase mr-1">Purpose:</span>
+                      {commentPaymentTarget.approvalQuery || commentPaymentTarget.notes}
+                    </div>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setCommentPaymentTarget(null)}
+                  className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-200/70 transition cursor-pointer shrink-0"
+                  aria-label="Close payment comments"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="p-5 overflow-y-auto space-y-2.5 flex-1">
+                {commentPaymentTarget.comments && commentPaymentTarget.comments.length > 0 ? (
+                  commentPaymentTarget.comments.map((c: any) => {
+                    const isAdminRole = c.authorRole === "SUPER_ADMIN" || c.authorRole === "ORG_ADMIN";
+                    return (
+                      <div
+                        key={c.id}
+                        className={`p-3 rounded-xl border text-xs ${
+                          isAdminRole
+                            ? "bg-amber-50/70 border-amber-200"
+                            : "bg-slate-50 border-slate-200"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2 mb-1">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="font-bold text-slate-800">{c.authorName}</span>
+                            <span
+                              className={`text-[10px] font-semibold px-1.5 py-0.5 rounded uppercase ${
+                                isAdminRole
+                                  ? "bg-amber-100 text-amber-800"
+                                  : "bg-blue-100 text-blue-700"
+                              }`}
+                            >
+                              {(c.authorRole || "USER").replace(/_/g, " ")}
+                            </span>
+                          </div>
+                          <span className="text-[10px] text-slate-400 whitespace-nowrap">
+                            {formatDateTime(c.createdAt)}
+                          </span>
+                        </div>
+                        <p className="text-slate-700 whitespace-pre-wrap leading-relaxed">{c.message}</p>
+                      </div>
+                    );
+                  })
+                ) : (
+                  <p className="text-xs text-slate-400 italic py-4 text-center">
+                    No comments yet. Ask {commentPaymentTarget.creator?.name || "the entry creator"} why this payment was made or reply below.
+                  </p>
+                )}
+              </div>
+
+              <form onSubmit={handleSendPaymentComment} className="p-4 border-t border-slate-200 bg-slate-50 space-y-2 shrink-0">
+                <div className="flex items-end gap-2">
+                  <textarea
+                    ref={paymentCommentInputRef}
+                    rows={2}
+                    value={paymentCommentText}
+                    onChange={(e) => setPaymentCommentText(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && !e.shiftKey) {
+                        e.preventDefault();
+                        e.currentTarget.form?.requestSubmit();
+                      }
+                    }}
+                    placeholder={
+                      canSuperAdminAct
+                        ? `Ask ${commentPaymentTarget.creator?.name || "entry creator"} why this payment was made...`
+                        : "Write an explanation or reply for management..."
+                    }
+                    disabled={paymentCommentSubmitting}
+                    className="flex-1 text-xs p-2.5 rounded-xl border border-slate-300 bg-white text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 resize-none"
+                  />
+                  <button
+                    type="submit"
+                    disabled={paymentCommentSubmitting || !paymentCommentText.trim()}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2.5 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50 rounded-xl transition cursor-pointer shrink-0 shadow-xs"
+                  >
+                    <Send className="w-3.5 h-3.5" />
+                    <span>{paymentCommentSubmitting ? "Sending..." : "Send"}</span>
+                  </button>
+                </div>
+                {paymentCommentError && (
+                  <p className="text-[11px] font-medium text-rose-600">{paymentCommentError}</p>
+                )}
               </form>
             </div>
           </div>

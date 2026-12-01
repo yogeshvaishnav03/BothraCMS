@@ -14,6 +14,7 @@ vi.mock("@/lib/push", () => ({
 
 import { GET as getApprovals } from "@/app/api/approvals/route";
 import { GET as getComments, POST as postComment } from "@/app/api/approvals/comments/route";
+import { GET as getFinancePayments } from "@/app/api/finance/payments/route";
 
 describe("Approval Requests - Questions & Comments Thread", () => {
   const testOrgId = `org-appr-comments-${Date.now()}`;
@@ -339,5 +340,59 @@ describe("Approval Requests - Questions & Comments Thread", () => {
       )
     );
     expect(forbiddenGet.status).toBe(403);
+  });
+
+  it("supports comments on POSTED (Paid) payments in Finance and deep-links to /finance", async () => {
+    const paidPayment = await prisma.payment.create({
+      data: {
+        organizationId: testOrgId,
+        projectId: project.id,
+        partyId: party.id,
+        recipientType: "CONTRACTOR",
+        recipientName: "Vijendar JI GHASAI",
+        amount: 1880000,
+        method: "UPI",
+        referenceNumber: `PAY-PAID-${Date.now()}`,
+        idempotencyKey: `idem-paid-${Date.now()}`,
+        paymentDate: new Date(),
+        status: "POSTED",
+        approvalQuery: "Labour payment",
+        createdBy: supervisorUser.id,
+      },
+    });
+
+    const postRes = await postComment(
+      makeAuthRequest("http://localhost:3000/api/approvals/comments", superAdminToken, {
+        method: "POST",
+        body: JSON.stringify({
+          entityType: "PAYMENT",
+          entityId: paidPayment.id,
+          message: "Why was 18,800 paid in cash/UPI without bill?",
+        }),
+      })
+    );
+    expect(postRes.status).toBe(200);
+
+    const notif = await prisma.notification.findFirst({
+      where: {
+        organizationId: testOrgId,
+        userId: supervisorUser.id,
+        entityType: "PAYMENT",
+        entityId: paidPayment.id,
+      },
+    });
+    expect(notif).toBeTruthy();
+    expect(notif?.href).toBe(
+      `/finance?tab=payments&openPaymentComments=${encodeURIComponent(paidPayment.id)}`
+    );
+
+    const financeRes = await getFinancePayments(
+      makeAuthRequest("http://localhost:3000/api/finance/payments", superAdminToken)
+    );
+    expect(financeRes.status).toBe(200);
+    const financeJson = await financeRes.json();
+    const matched = financeJson.data.find((p: any) => p.id === paidPayment.id);
+    expect(matched?.comments).toHaveLength(1);
+    expect(matched?.comments[0].message).toBe("Why was 18,800 paid in cash/UPI without bill?");
   });
 });
