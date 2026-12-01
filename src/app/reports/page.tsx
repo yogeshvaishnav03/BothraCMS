@@ -1566,7 +1566,7 @@ export default function ReportsPage() {
           : [];
         const totalStock =
           selectedMaterialSummary?.totalStock ??
-          balances.reduce((sum: number, b: any) => sum + (Number(b.qtyOnHand) || 0), 0);
+          balances.reduce((sum: number, b: any) => sum + (Number(b.quantityOnHand ?? b.qtyOnHand) || 0), 0);
         const minStock = Number(activeMat.minStockQty) || 0;
         const reorderQty = Number(activeMat.reorderQty) || 0;
         const isLow =
@@ -1711,7 +1711,7 @@ export default function ReportsPage() {
                                 </div>
                               </div>
                               <div className="font-black text-slate-900 tabular-nums shrink-0">
-                                {formatQuantity(Number(b.qtyOnHand) || 0, activeMat.unitCode)}
+                                {formatQuantity(Number(b.quantityOnHand ?? b.qtyOnHand) || 0, activeMat.unitCode)}
                               </div>
                             </div>
                           ))}

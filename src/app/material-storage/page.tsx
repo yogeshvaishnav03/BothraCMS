@@ -11,6 +11,7 @@ import { resolveInitialMenuDate, useActiveDateSync } from "@/hooks/useActiveDate
 import { istDateKey } from "@/lib/ist-date";
 import { useAppSession } from "@/components/providers/AppSessionProvider";
 import { formatQuantity } from "@/lib/formatters";
+import { getMaterialStoreQty, pickBestDispatchStoreId, DispatchStockBalance } from "@/lib/dispatch-store";
 import {
   Boxes,
   PackageMinus,
@@ -75,6 +76,7 @@ interface MaterialOption {
   unitCode: string;
   categoryName?: string;
   quantityOnHand?: number;
+  stockBalances?: DispatchStockBalance[];
 }
 
 interface StoreOption {
@@ -216,6 +218,7 @@ export default function MaterialStoragePage() {
             unitCode: m.unitCode || "UNIT",
             categoryName: m.category?.name || "General",
             quantityOnHand: m.totalStock || m.quantityOnHand || 0,
+            stockBalances: Array.isArray(m.stockBalances) ? m.stockBalances : [],
           }))
         );
       }
@@ -1044,7 +1047,11 @@ export default function MaterialStoragePage() {
                       badge: `Stock: ${m.quantityOnHand || 0} ${m.unitCode}`,
                     }))}
                     value={issueForm.materialId}
-                    onChange={(val) => setIssueForm({ ...issueForm, materialId: val })}
+                    onChange={(val) => {
+                      const selectedMat = materials.find((m) => m.id === val);
+                      const autoStoreId = val ? pickBestDispatchStoreId(selectedMat, stores, activeSiteId) : "";
+                      setIssueForm({ ...issueForm, materialId: val, storeId: autoStoreId });
+                    }}
                     placeholder="-- Choose Material to Provide --"
                     searchPlaceholder="Type to search material name or category..."
                     required
@@ -1058,11 +1065,20 @@ export default function MaterialStoragePage() {
                       Dispatch Store / Warehouse *
                     </label>
                     <SearchableSelect
-                      options={stores.map((s) => ({
-                        value: s.id,
-                        label: s.name,
-                        badge: s.code || "Store",
-                      }))}
+                      options={(() => {
+                        const selectedMat = materials.find((m) => m.id === issueForm.materialId);
+                        return stores.map((s) => {
+                          const storeQty = getMaterialStoreQty(selectedMat, s.id);
+                          return {
+                            value: s.id,
+                            label: s.name,
+                            badge:
+                              selectedMat && storeQty !== null
+                                ? `Stock: ${storeQty} ${selectedMat.unitCode}`
+                                : s.code || "Store",
+                          };
+                        });
+                      })()}
                       value={issueForm.storeId}
                       onChange={(val) => setIssueForm({ ...issueForm, storeId: val })}
                       placeholder="-- Select Store --"

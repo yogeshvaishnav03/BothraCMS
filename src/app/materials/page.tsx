@@ -40,6 +40,7 @@ import {
 } from "lucide-react";
 import { canUser } from "@/lib/permissions";
 import { parseBillText, matchMaterial, matchVendor } from "@/lib/bill-ocr";
+import { getMaterialStoreQty, pickBestDispatchStoreId } from "@/lib/dispatch-store";
 
 interface StandardMaterialPreset {
   name: string;
@@ -1125,7 +1126,12 @@ export default function MaterialsPage() {
               <button
                 onClick={() => {
                   loadStores();
-                  if (materials.length > 0) setSelectedMaterialId(materials[0].id);
+                  if (materials.length > 0) {
+                    const firstMat = materials[0];
+                    setSelectedMaterialId(firstMat.id);
+                    const autoStoreId = pickBestDispatchStoreId(firstMat, stores, activeSiteId);
+                    if (autoStoreId) setSelectedStoreId(autoStoreId);
+                  }
                   setShowIssueModal(true);
                 }}
                 className="inline-flex items-center justify-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs whitespace-nowrap shadow-sm transition-all cursor-pointer"
@@ -2209,7 +2215,12 @@ export default function MaterialsPage() {
                     searchPlaceholder="Type to search material name or code..."
                     required
                     value={selectedMaterialId}
-                    onChange={(val) => setSelectedMaterialId(val)}
+                    onChange={(val) => {
+                      setSelectedMaterialId(val);
+                      const foundMat = materials.find((m) => m.id === val);
+                      const autoStoreId = val ? pickBestDispatchStoreId(foundMat, stores, activeSiteId) : "";
+                      if (autoStoreId) setSelectedStoreId(autoStoreId);
+                    }}
                   />
                 </div>
 
@@ -2223,12 +2234,21 @@ export default function MaterialsPage() {
                     )}
                   </div>
                   <SearchableSelect
-                    options={stores.map((s) => ({
-                      value: s.id,
-                      label: s.name,
-                      subLabel: s.site?.name || "General Yard",
-                      badge: s.code || undefined,
-                    }))}
+                    options={(() => {
+                      const foundMat = materials.find((m) => m.id === selectedMaterialId);
+                      return stores.map((s) => {
+                        const storeQty = getMaterialStoreQty(foundMat, s.id);
+                        return {
+                          value: s.id,
+                          label: s.name,
+                          subLabel: s.site?.name || "General Yard",
+                          badge:
+                            foundMat && storeQty !== null
+                              ? `Stock: ${storeQty} ${foundMat.unitCode}`
+                              : s.code || undefined,
+                        };
+                      });
+                    })()}
                     value={selectedStoreId}
                     onChange={(val) => setSelectedStoreId(val)}
                     placeholder={stores.length === 0 ? "Loading stores..." : "Select store or yard..."}
