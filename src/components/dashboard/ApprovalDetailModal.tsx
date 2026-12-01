@@ -34,6 +34,8 @@ import {
   MapPin,
   FileSpreadsheet,
   Download,
+  MessageSquare,
+  Loader2,
 } from "lucide-react";
 import { formatCurrency, formatDateTime, formatDate, stripAssignedTag } from "@/lib/formatters";
 
@@ -133,6 +135,17 @@ export interface ApprovalItemDetails {
   measurementTotal?: number;
 }
 
+export interface ApprovalComment {
+  id: string;
+  entityType: string;
+  entityId: string;
+  authorId: string;
+  authorName: string;
+  authorRole: string;
+  message: string;
+  createdAt: string;
+}
+
 export interface ApprovalItem {
   id: string;
   type: "PAYMENT" | "EXPENSE" | "MATERIAL_REQUEST" | "MEASUREMENT_CHANGE" | "PURCHASE_ORDER";
@@ -146,6 +159,7 @@ export interface ApprovalItem {
   rejectionReason: string | null;
   date: string;
   query?: string | null;
+  comments?: ApprovalComment[];
   details?: ApprovalItemDetails;
 }
 
@@ -157,6 +171,7 @@ interface ApprovalDetailModalProps {
   onApprove?: (item: ApprovalItem) => Promise<void> | void;
   onReject?: (item: ApprovalItem, reason?: string) => Promise<void> | void;
   onReRequest?: (item: ApprovalItem, note: string, amount?: number) => Promise<void> | void;
+  onAddComment?: (item: ApprovalItem, message: string) => Promise<void> | void;
   actionLoading?: boolean;
 }
 
@@ -168,6 +183,7 @@ export default function ApprovalDetailModal({
   onApprove,
   onReject,
   onReRequest,
+  onAddComment,
   actionLoading = false,
 }: ApprovalDetailModalProps) {
   const [mounted, setMounted] = useState(false);
@@ -176,6 +192,9 @@ export default function ApprovalDetailModal({
   const [isReRequesting, setIsReRequesting] = useState(false);
   const [reRequestNote, setReRequestNote] = useState("");
   const [reRequestAmount, setReRequestAmount] = useState("");
+  const [commentText, setCommentText] = useState("");
+  const [commentSubmitting, setCommentSubmitting] = useState(false);
+  const [commentError, setCommentError] = useState<string | null>(null);
 
   useEffect(() => {
     setMounted(true);
@@ -188,12 +207,14 @@ export default function ApprovalDetailModal({
       setIsReRequesting(false);
       setReRequestNote(stripAssignedTag(item?.query || item?.details?.approvalQuery || ""));
       setReRequestAmount(item?.amountRupees ? String(item.amountRupees) : "");
+      setCommentText("");
+      setCommentError(null);
       document.body.style.overflow = "hidden";
     }
     return () => {
       document.body.style.overflow = "";
     };
-  }, [isOpen, item]);
+  }, [isOpen, item?.id, item?.query, item?.details?.approvalQuery, item?.amountRupees]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -716,6 +737,126 @@ export default function ApprovalDetailModal({
               </div>
             ) : (
               <p className="text-xs text-slate-400 italic">No files or receipts attached to this request.</p>
+            )}
+          </div>
+
+          {/* Questions & Comments Thread */}
+          <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                <MessageSquare className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                <span>Questions &amp; Comments</span>
+                <span className="px-1.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[10px] font-bold">
+                  {item.comments?.length || 0}
+                </span>
+              </div>
+              <span className="text-[11px] text-slate-400">
+                Ask {item.requestedBy} for details or reply below
+              </span>
+            </div>
+
+            {item.comments && item.comments.length > 0 ? (
+              <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+                {item.comments.map((c) => {
+                  const isAdminRole = c.authorRole === "SUPER_ADMIN" || c.authorRole === "ORG_ADMIN";
+                  return (
+                    <div
+                      key={c.id}
+                      className={`p-3 rounded-xl border text-xs ${
+                        isAdminRole
+                          ? "bg-amber-50/60 dark:bg-amber-950/20 border-amber-200/70 dark:border-amber-800/50"
+                          : "bg-slate-50/80 dark:bg-slate-800/40 border-slate-200/80 dark:border-slate-700/60"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2 mb-1">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="font-bold text-slate-800 dark:text-slate-100">
+                            {c.authorName}
+                          </span>
+                          <span
+                            className={`text-[10px] font-semibold px-1.5 py-0.5 rounded uppercase ${
+                              isAdminRole
+                                ? "bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300"
+                                : "bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300"
+                            }`}
+                          >
+                            {c.authorRole.replace(/_/g, " ")}
+                          </span>
+                        </div>
+                        <span className="text-[10px] text-slate-400 whitespace-nowrap">
+                          {formatDateTime(c.createdAt)}
+                        </span>
+                      </div>
+                      <p className="text-slate-700 dark:text-slate-200 whitespace-pre-wrap leading-relaxed">
+                        {c.message}
+                      </p>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <p className="text-xs text-slate-400 italic">
+                No comments yet. Ask a question to clarify why this request is needed.
+              </p>
+            )}
+
+            {onAddComment && (
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  const trimmed = commentText.trim();
+                  if (!trimmed || commentSubmitting) return;
+                  setCommentSubmitting(true);
+                  setCommentError(null);
+                  try {
+                    await onAddComment(item, trimmed);
+                    setCommentText("");
+                  } catch (err: any) {
+                    setCommentError(err?.message || "Failed to send comment");
+                  } finally {
+                    setCommentSubmitting(false);
+                  }
+                }}
+                className="space-y-1.5"
+              >
+                <div className="flex items-end gap-2">
+                  <textarea
+                    rows={2}
+                    value={commentText}
+                    onChange={(e) => setCommentText(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && !e.shiftKey) {
+                        e.preventDefault();
+                        e.currentTarget.form?.requestSubmit();
+                      }
+                    }}
+                    placeholder={
+                      isApprover
+                        ? `Ask ${item.requestedBy} why this is needed or request details...`
+                        : "Write a reply or explanation for management..."
+                    }
+                    className="flex-1 text-xs p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 resize-none"
+                    disabled={commentSubmitting}
+                  />
+                  <button
+                    type="submit"
+                    disabled={commentSubmitting || !commentText.trim()}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50 rounded-xl transition-colors cursor-pointer shrink-0 shadow-xs"
+                  >
+                    {commentSubmitting ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Send className="w-3.5 h-3.5" />
+                    )}
+                    <span>{commentSubmitting ? "Sending..." : "Send"}</span>
+                  </button>
+                </div>
+                {commentError && (
+                  <p className="text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                    {commentError}
+                  </p>
+                )}
+              </form>
             )}
           </div>
         </div>

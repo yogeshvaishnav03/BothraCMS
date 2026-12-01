@@ -5,6 +5,7 @@ import { requireUserContext } from "@/lib/server-auth";
 import { jsonSuccess, jsonError, handleApiError } from "@/lib/api-response";
 import { resolveDeliveryLocation } from "@/lib/order-notifications";
 import { parseAssignedUserIds } from "@/services/material-request-service";
+import { getApprovalCommentsMap, normalizeApprovalEntityType } from "@/lib/approval-comments";
 
 export const dynamic = "force-dynamic";
 
@@ -405,14 +406,26 @@ export async function GET(req: NextRequest) {
       };
     });
 
+    const rawItems = [
+      ...formattedPurchaseOrders,
+      ...formattedPayments,
+      ...formattedMaterialRequests,
+      ...formattedMeasurementChanges,
+    ];
+
+    const commentsMap = await getApprovalCommentsMap(
+      user.organizationId,
+      rawItems.map((it) => it.id)
+    );
+
+    const itemsWithComments = rawItems.map((it) => ({
+      ...it,
+      comments: commentsMap.get(`${normalizeApprovalEntityType(it.type)}:${it.id}`) || [],
+    }));
+
     return jsonSuccess({
       isApprover: isSuperAdmin || isAccountant || user.role === "PROJECT_MANAGER",
-      items: [
-        ...formattedPurchaseOrders,
-        ...formattedPayments,
-        ...formattedMaterialRequests,
-        ...formattedMeasurementChanges,
-      ],
+      items: itemsWithComments,
     });
   } catch (error) {
     return handleApiError(error);

@@ -19,8 +19,9 @@ import {
   RotateCcw,
   Send,
   Eye,
+  MessageSquare,
 } from "lucide-react";
-import { formatCurrency, stripAssignedTag } from "@/lib/formatters";
+import { formatCurrency, formatDateTime, stripAssignedTag } from "@/lib/formatters";
 import ApprovalDetailModal, { ApprovalItem } from "./ApprovalDetailModal";
 
 interface ApprovalsWidgetProps {
@@ -47,6 +48,9 @@ export default function ApprovalsWidget({
   const [statusNotification, setStatusNotification] = useState<{ message: string; type: "success" | "error" } | null>(null);
   const [activeFilter, setActiveFilter] = useState<"ALL" | "PENDING" | "REJECTED">("ALL");
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [commentingId, setCommentingId] = useState<string | null>(null);
+  const [commentText, setCommentText] = useState("");
+  const [commentSubmittingId, setCommentSubmittingId] = useState<string | null>(null);
 
   const fetchApprovals = async () => {
     try {
@@ -59,8 +63,12 @@ export default function ApprovalsWidget({
         return;
       }
       if (json.data) {
+        const fetchedItems: ApprovalItem[] = json.data.items || [];
         setIsApprover(Boolean(json.data.isApprover));
-        setItems(json.data.items || []);
+        setItems(fetchedItems);
+        setSelectedItem((prev) =>
+          prev ? fetchedItems.find((it) => it.id === prev.id && it.type === prev.type) || prev : null
+        );
       }
     } catch (e: any) {
       console.warn("Failed to load approvals widget:", e);
@@ -97,6 +105,52 @@ export default function ApprovalsWidget({
       console.error("Approval action failed:", e);
     } finally {
       setActionLoading(null);
+    }
+  };
+
+  const handleAddComment = async (item: ApprovalItem, message: string) => {
+    const trimmed = message.trim();
+    if (!trimmed) return;
+    setCommentSubmittingId(item.id);
+    try {
+      const res = await fetch("/api/approvals/comments", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          entityType: item.type,
+          entityId: item.id,
+          message: trimmed,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.success) {
+        const errMsg = json.error?.message || "Failed to send comment";
+        setStatusNotification({ message: errMsg, type: "error" });
+        setTimeout(() => setStatusNotification(null), 5000);
+        throw new Error(errMsg);
+      }
+
+      const newComment = json.data?.comment;
+      if (newComment) {
+        const appendComment = (target: ApprovalItem): ApprovalItem => ({
+          ...target,
+          comments: [...(target.comments || []), newComment],
+        });
+        setItems((prev) =>
+          prev.map((it) => (it.id === item.id && it.type === item.type ? appendComment(it) : it))
+        );
+        setSelectedItem((prev) =>
+          prev && prev.id === item.id && prev.type === item.type ? appendComment(prev) : prev
+        );
+      }
+      setCommentText("");
+      setStatusNotification({
+        message: "Comment sent and notification delivered.",
+        type: "success",
+      });
+      setTimeout(() => setStatusNotification(null), 3500);
+    } finally {
+      setCommentSubmittingId(null);
     }
   };
 
@@ -387,6 +441,32 @@ export default function ApprovalsWidget({
                       <span>View Details</span>
                     </button>
 
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (commentingId === item.id) {
+                          setCommentingId(null);
+                        } else {
+                          setCommentingId(item.id);
+                          setCommentText("");
+                        }
+                      }}
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg border transition-colors shadow-2xs cursor-pointer ${
+                        commentingId === item.id
+                          ? "bg-blue-600 text-white border-blue-600"
+                          : "text-blue-700 dark:text-blue-300 bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/40 dark:hover:bg-blue-900/60 border-blue-200/80 dark:border-blue-800/70"
+                      }`}
+                      title="Ask a question or view comments"
+                    >
+                      <MessageSquare className="w-3.5 h-3.5" />
+                      <span>
+                        {item.comments && item.comments.length > 0
+                          ? `Comments (${item.comments.length})`
+                          : "Ask / Comment"}
+                      </span>
+                    </button>
+
                     {isApprover && isPending ? (
                       rejectingId === item.id ? (
                         <div className="flex items-center gap-1.5">
@@ -487,6 +567,123 @@ export default function ApprovalsWidget({
                       <span className="font-semibold">Rejection Note: </span>
                       {item.rejectionReason}
                     </div>
+                  </div>
+                )}
+
+                {commentingId !== item.id && item.comments && item.comments.length > 0 && (
+                  <div
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setCommentingId(item.id);
+                      setCommentText("");
+                    }}
+                    className="text-xs bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/80 dark:border-blue-800/50 p-2.5 rounded-lg text-slate-700 dark:text-slate-200 flex items-center justify-between gap-2 cursor-pointer hover:bg-blue-50 dark:hover:bg-blue-950/50 transition-colors"
+                  >
+                    <div className="flex items-start gap-1.5 min-w-0">
+                      <MessageSquare className="w-3.5 h-3.5 shrink-0 text-blue-600 dark:text-blue-400 mt-0.5" />
+                      <div className="truncate">
+                        <span className="font-semibold text-blue-900 dark:text-blue-200">
+                          {item.comments[item.comments.length - 1].authorName}:{" "}
+                        </span>
+                        <span>{item.comments[item.comments.length - 1].message}</span>
+                      </div>
+                    </div>
+                    <span className="text-[11px] font-semibold text-blue-600 dark:text-blue-400 shrink-0">
+                      {item.comments.length > 1 ? `View all ${item.comments.length}` : "Reply"}
+                    </span>
+                  </div>
+                )}
+
+                {commentingId === item.id && (
+                  <div
+                    onClick={(e) => e.stopPropagation()}
+                    className="p-3.5 rounded-xl bg-blue-50/60 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800/60 space-y-2.5"
+                  >
+                    <div className="flex items-center justify-between text-xs font-bold text-blue-900 dark:text-blue-200 pb-1.5 border-b border-blue-200/70 dark:border-blue-800/50">
+                      <span className="flex items-center gap-1.5">
+                        <MessageSquare className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                        <span>
+                          Questions &amp; Comments &bull; Asked to / From {item.requestedBy}
+                        </span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setCommentingId(null)}
+                        className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-0.5 rounded cursor-pointer"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+
+                    {item.comments && item.comments.length > 0 ? (
+                      <div className="space-y-1.5 max-h-44 overflow-y-auto pr-1">
+                        {item.comments.map((c) => {
+                          const isAdminAuthor =
+                            c.authorRole === "SUPER_ADMIN" || c.authorRole === "ORG_ADMIN";
+                          return (
+                            <div
+                              key={c.id}
+                              className={`p-2 rounded-lg border text-xs ${
+                                isAdminAuthor
+                                  ? "bg-amber-50/80 dark:bg-amber-950/30 border-amber-200/80 dark:border-amber-800/50"
+                                  : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700"
+                              }`}
+                            >
+                              <div className="flex items-center justify-between gap-2 mb-0.5">
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                  <span className="font-bold text-slate-800 dark:text-slate-100">
+                                    {c.authorName}
+                                  </span>
+                                  <span className="text-[10px] font-semibold px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 uppercase">
+                                    {c.authorRole.replace(/_/g, " ")}
+                                  </span>
+                                </div>
+                                <span className="text-[10px] text-slate-400">
+                                  {formatDateTime(c.createdAt)}
+                                </span>
+                              </div>
+                              <p className="text-slate-700 dark:text-slate-200 whitespace-pre-wrap">
+                                {c.message}
+                              </p>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <p className="text-xs text-slate-500 dark:text-slate-400 italic">
+                        No questions yet. Ask {item.requestedBy} why this is required.
+                      </p>
+                    )}
+
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        if (!commentText.trim() || commentSubmittingId === item.id) return;
+                        void handleAddComment(item, commentText).catch(() => {});
+                      }}
+                      className="flex items-center gap-2"
+                    >
+                      <input
+                        type="text"
+                        value={commentText}
+                        onChange={(e) => setCommentText(e.target.value)}
+                        placeholder={
+                          isApprover
+                            ? `Ask ${item.requestedBy} why this is needed...`
+                            : "Reply to Super Admin / clarification..."
+                        }
+                        disabled={commentSubmittingId === item.id}
+                        className="flex-1 px-2.5 py-1.5 text-xs rounded-lg border border-blue-200 dark:border-blue-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      />
+                      <button
+                        type="submit"
+                        disabled={commentSubmittingId === item.id || !commentText.trim()}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-bold rounded-lg bg-blue-600 hover:bg-blue-700 text-white disabled:opacity-50 cursor-pointer shrink-0"
+                      >
+                        <Send className="w-3.5 h-3.5" />
+                        <span>{commentSubmittingId === item.id ? "Sending..." : "Send"}</span>
+                      </button>
+                    </form>
                   </div>
                 )}
 
@@ -599,6 +796,7 @@ export default function ApprovalsWidget({
           await handleReRequest(it, note, amt);
           setSelectedItem(null);
         }}
+        onAddComment={handleAddComment}
         actionLoading={Boolean(actionLoading)}
       />
     </div>
