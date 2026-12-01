@@ -1,6 +1,7 @@
 "use client";
 
 import { PageHeader } from "@/components/ui/PageHeader";
+import Link from "next/link";
 import React, { useEffect, useState, useMemo, useCallback } from "react";
 import { useExcelTable, ExcelColumnHeader, ExcelTableToolbar, TablePagination, ExcelColumn } from "@/components/ui/ExcelTable";
 import { useActiveSite } from "@/hooks/useActiveSite";
@@ -17,6 +18,15 @@ import {
   DollarSign,
   HardHat,
   X,
+  Phone,
+  Mail,
+  MapPin,
+  CreditCard,
+  ShieldCheck,
+  ExternalLink,
+  ChevronRight,
+  Star,
+  User,
 } from "lucide-react";
 import { istDateKey } from "@/lib/ist-date";
 import { useActiveDateSync } from "@/hooks/useActiveDate";
@@ -45,6 +55,48 @@ export default function ReportsPage() {
   });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [selectedPartySummary, setSelectedPartySummary] = useState<any | null>(null);
+  const [selectedPartyDetail, setSelectedPartyDetail] = useState<any | null>(null);
+  const [partyDetailLoading, setPartyDetailLoading] = useState(false);
+  const [partyDetailError, setPartyDetailError] = useState<string | null>(null);
+
+  const closePartyDetails = useCallback(() => {
+    setSelectedPartySummary(null);
+    setSelectedPartyDetail(null);
+    setPartyDetailError(null);
+    setPartyDetailLoading(false);
+  }, []);
+
+  const openPartyDetails = useCallback((party: any) => {
+    if (!party?.id) return;
+    setSelectedPartySummary(party);
+    setSelectedPartyDetail(null);
+    setPartyDetailError(null);
+    setPartyDetailLoading(true);
+    fetch(`/api/parties/${encodeURIComponent(party.id)}`)
+      .then(async (r) => {
+        const res = await r.json().catch(() => ({}));
+        if (!r.ok || !res.success) {
+          throw new Error(res.error || `Failed to load vendor details (HTTP ${r.status})`);
+        }
+        setSelectedPartyDetail(res.data);
+      })
+      .catch((err) => {
+        setPartyDetailError(err.message || "Could not load full vendor/contractor details.");
+      })
+      .finally(() => {
+        setPartyDetailLoading(false);
+      });
+  }, []);
+
+  useEffect(() => {
+    if (!selectedPartySummary) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") closePartyDetails();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [selectedPartySummary, closePartyDetails]);
 
   const fetchReportsData = useCallback((siteIdFilter?: string) => {
     setLoading(true);
@@ -663,8 +715,33 @@ export default function ReportsPage() {
                       </tr>
                     ) : (
                       excelPayables.paginatedData.map((p) => (
-                        <tr key={p.id} className="hover:bg-slate-50/80 transition-colors">
-                          <td className="py-3.5 px-4 font-bold text-slate-900">{p.name}</td>
+                        <tr
+                          key={p.id}
+                          onClick={() => openPartyDetails(p)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              openPartyDetails(p);
+                            }
+                          }}
+                          tabIndex={0}
+                          role="button"
+                          title={`Click to view full details for ${p.name}`}
+                          className="cursor-pointer hover:bg-amber-50/50 focus:bg-amber-50/60 focus:outline-none transition-colors group"
+                        >
+                          <td className="py-3.5 px-4 font-bold text-slate-900">
+                            <div className="flex items-center justify-between gap-2">
+                              <div>
+                                <div className="group-hover:text-amber-700 transition-colors">{p.name}</div>
+                                {(p.category || p.city) && (
+                                  <div className="text-[11px] font-normal text-slate-500 mt-0.5">
+                                    {[p.category, p.city].filter(Boolean).join(" • ")}
+                                  </div>
+                                )}
+                              </div>
+                              <ChevronRight className="w-4 h-4 text-slate-300 group-hover:text-amber-600 group-hover:translate-x-0.5 transition-all shrink-0" />
+                            </div>
+                          </td>
                           <td className="py-3.5 px-4">
                             <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700">
                               {p.partyType}
@@ -706,10 +783,30 @@ export default function ReportsPage() {
                   </div>
                 ) : (
                   excelPayables.paginatedData.map((p) => (
-                    <div key={p.id} className="bg-slate-50/60 rounded-xl p-3 border border-slate-200/80 space-y-2">
+                    <div
+                      key={p.id}
+                      onClick={() => openPartyDetails(p)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          openPartyDetails(p);
+                        }
+                      }}
+                      role="button"
+                      tabIndex={0}
+                      className="bg-slate-50/60 hover:bg-amber-50/50 active:bg-amber-50 rounded-xl p-3 border border-slate-200/80 hover:border-amber-300 space-y-2 cursor-pointer transition-colors"
+                    >
                       <div className="flex items-start justify-between gap-2">
                         <div>
-                          <div className="font-bold text-slate-900 text-sm">{p.name}</div>
+                          <div className="font-bold text-slate-900 text-sm flex items-center gap-1">
+                            <span>{p.name}</span>
+                            <ChevronRight className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                          </div>
+                          {(p.category || p.city) && (
+                            <div className="text-[11px] text-slate-500 mt-0.5">
+                              {[p.category, p.city].filter(Boolean).join(" • ")}
+                            </div>
+                          )}
                         </div>
                         <span className="shrink-0 text-[10px] font-bold px-2 py-0.5 rounded bg-slate-200 text-slate-700">
                           {p.partyType}
@@ -879,6 +976,368 @@ export default function ReportsPage() {
           </div>
         </div>
       )}
+
+      {selectedPartySummary && (() => {
+        const activeParty = selectedPartyDetail || selectedPartySummary;
+        const bills = Array.isArray(selectedPartyDetail?.bills) ? selectedPartyDetail.bills : [];
+        const payments = Array.isArray(selectedPartyDetail?.payments) ? selectedPartyDetail.payments : [];
+        const purchaseOrders = Array.isArray(selectedPartyDetail?.purchaseOrders) ? selectedPartyDetail.purchaseOrders : [];
+
+        return (
+          <div
+            className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
+            onClick={closePartyDetails}
+          >
+            <div
+              className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Modal Header */}
+              <div className="px-5 py-4 border-b border-slate-200 bg-slate-50/80 flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="text-lg font-black text-slate-900 truncate">{activeParty.name}</h2>
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-200 text-slate-700">
+                      {activeParty.partyType}
+                    </span>
+                    {activeParty.category && (
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-800">
+                        {activeParty.category}
+                      </span>
+                    )}
+                    {activeParty.rating != null && (
+                      <span className="inline-flex items-center gap-0.5 text-[10px] font-bold px-2 py-0.5 rounded bg-yellow-50 text-amber-700 border border-amber-200">
+                        <Star className="w-3 h-3 fill-amber-500 text-amber-500" />
+                        {activeParty.rating}/5
+                      </span>
+                    )}
+                    {activeParty.active === false && (
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-rose-100 text-rose-700">
+                        INACTIVE
+                      </span>
+                    )}
+                  </div>
+                  {(activeParty.contactPerson || activeParty.city) && (
+                    <p className="text-xs text-slate-500 mt-1">
+                      {[activeParty.contactPerson, activeParty.city].filter(Boolean).join(" • ")}
+                    </p>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  <Link
+                    href={`/parties/${activeParty.id}`}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition-colors"
+                  >
+                    <span>Open Statement</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={closePartyDetails}
+                    aria-label="Close vendor details"
+                    className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 transition-colors"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Modal Body */}
+              <div className="p-5 overflow-y-auto space-y-5">
+                {partyDetailError && (
+                  <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800">
+                    {partyDetailError} Showing summary figures from report.
+                  </div>
+                )}
+
+                {/* Financial Summary Cards */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Total Billed</div>
+                    <div className="text-lg font-black text-slate-900 mt-1 tabular-nums">
+                      {formatCurrency(activeParty.totalBilled ?? 0)}
+                    </div>
+                  </div>
+                  <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3.5">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-700">Total Paid</div>
+                    <div className="text-lg font-black text-emerald-700 mt-1 tabular-nums">
+                      {formatCurrency(activeParty.totalPaid ?? 0)}
+                    </div>
+                  </div>
+                  <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-3.5">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-amber-800">Outstanding Liability</div>
+                    <div className={`text-lg font-black mt-1 tabular-nums ${(activeParty.outstandingBalance ?? 0) > 0 ? "text-amber-700" : "text-slate-900"}`}>
+                      {formatCurrency(activeParty.outstandingBalance ?? 0)}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Contact & Tax / Banking Grids */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="rounded-xl border border-slate-200 p-4 space-y-2.5">
+                    <h3 className="text-xs font-black uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+                      <User className="w-3.5 h-3.5 text-slate-500" />
+                      Contact & Address
+                    </h3>
+                    <dl className="space-y-1.5 text-xs">
+                      <div className="flex justify-between gap-2">
+                        <dt className="text-slate-500">Contact Person</dt>
+                        <dd className="font-semibold text-slate-800 text-right">{activeParty.contactPerson || "—"}</dd>
+                      </div>
+                      <div className="flex justify-between gap-2">
+                        <dt className="text-slate-500 flex items-center gap-1"><Phone className="w-3 h-3" /> Phone</dt>
+                        <dd className="font-mono text-slate-800 text-right">{activeParty.phone || "—"}</dd>
+                      </div>
+                      <div className="flex justify-between gap-2">
+                        <dt className="text-slate-500">WhatsApp</dt>
+                        <dd className="font-mono text-slate-800 text-right">{activeParty.whatsappNumber || activeParty.phone || "—"}</dd>
+                      </div>
+                      <div className="flex justify-between gap-2">
+                        <dt className="text-slate-500 flex items-center gap-1"><Mail className="w-3 h-3" /> Email</dt>
+                        <dd className="text-slate-800 text-right break-all">{activeParty.email || "—"}</dd>
+                      </div>
+                      <div className="flex justify-between gap-2">
+                        <dt className="text-slate-500 flex items-center gap-1"><MapPin className="w-3 h-3" /> City / Address</dt>
+                        <dd className="text-slate-800 text-right">
+                          {[activeParty.address, activeParty.city].filter(Boolean).join(", ") || "—"}
+                        </dd>
+                      </div>
+                      {Number(activeParty.contractValue) > 0 && (
+                        <div className="flex justify-between gap-2 pt-1 border-t border-slate-100">
+                          <dt className="text-slate-500">Contract Value</dt>
+                          <dd className="font-bold text-slate-900">{formatCurrency(activeParty.contractValue)}</dd>
+                        </div>
+                      )}
+                    </dl>
+                  </div>
+
+                  <div className="rounded-xl border border-slate-200 p-4 space-y-2.5">
+                    <h3 className="text-xs font-black uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+                      <CreditCard className="w-3.5 h-3.5 text-slate-500" />
+                      Tax & Bank Details
+                    </h3>
+                    <dl className="space-y-1.5 text-xs">
+                      <div className="flex justify-between gap-2">
+                        <dt className="text-slate-500 flex items-center gap-1"><ShieldCheck className="w-3 h-3" /> GST / Tax ID</dt>
+                        <dd className="font-mono font-semibold text-slate-800 text-right">{activeParty.taxIdentifier || "—"}</dd>
+                      </div>
+                      <div className="flex justify-between gap-2">
+                        <dt className="text-slate-500">PAN Number</dt>
+                        <dd className="font-mono text-slate-800 text-right">{activeParty.panNumber || "—"}</dd>
+                      </div>
+                      <div className="flex justify-between gap-2">
+                        <dt className="text-slate-500">TDS Section</dt>
+                        <dd className="font-semibold text-slate-800 text-right">{activeParty.tdsSection || "Default"}</dd>
+                      </div>
+                      <div className="flex justify-between gap-2 pt-1 border-t border-slate-100">
+                        <dt className="text-slate-500">Account Holder</dt>
+                        <dd className="text-slate-800 text-right">{activeParty.bankAccountName || "—"}</dd>
+                      </div>
+                      <div className="flex justify-between gap-2">
+                        <dt className="text-slate-500">Bank & Branch</dt>
+                        <dd className="text-slate-800 text-right">
+                          {[activeParty.bankName, activeParty.bankBranch].filter(Boolean).join(" • ") || "—"}
+                        </dd>
+                      </div>
+                      <div className="flex justify-between gap-2">
+                        <dt className="text-slate-500">Account / IFSC</dt>
+                        <dd className="font-mono text-slate-800 text-right">
+                          {[activeParty.bankAccountMasked, activeParty.bankIfsc].filter(Boolean).join(" / ") || "—"}
+                        </dd>
+                      </div>
+                      <div className="flex justify-between gap-2">
+                        <dt className="text-slate-500">UPI ID</dt>
+                        <dd className="font-mono text-slate-800 text-right">{activeParty.upiId || "—"}</dd>
+                      </div>
+                    </dl>
+                  </div>
+                </div>
+
+                {/* Contractor Wage Card / Liquidated Damages / Notes if present */}
+                {(activeParty.dailyWageRate != null ||
+                  activeParty.maleHelperWageRate != null ||
+                  activeParty.femaleHelperWageRate != null ||
+                  activeParty.liquidatedDamagesTerms ||
+                  activeParty.notes) && (
+                  <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-4 space-y-2 text-xs">
+                    <h3 className="text-xs font-black uppercase tracking-wider text-slate-700">
+                      Terms, Rates & Notes
+                    </h3>
+                    {(activeParty.dailyWageRate != null ||
+                      activeParty.maleHelperWageRate != null ||
+                      activeParty.femaleHelperWageRate != null) && (
+                      <div className="flex flex-wrap gap-3 text-slate-700">
+                        {activeParty.dailyWageRate != null && (
+                          <span>Skilled: <strong>{formatCurrency(activeParty.dailyWageRate)}</strong>/day</span>
+                        )}
+                        {activeParty.maleHelperWageRate != null && (
+                          <span>Male Helper: <strong>{formatCurrency(activeParty.maleHelperWageRate)}</strong>/day</span>
+                        )}
+                        {activeParty.femaleHelperWageRate != null && (
+                          <span>Female Helper: <strong>{formatCurrency(activeParty.femaleHelperWageRate)}</strong>/day</span>
+                        )}
+                      </div>
+                    )}
+                    {activeParty.liquidatedDamagesTerms && (
+                      <div className="text-slate-700">
+                        <span className="font-semibold text-slate-600">Penalty / LD Clause: </span>
+                        {activeParty.liquidatedDamagesTerms}
+                        {activeParty.liquidatedDamagesPercent != null ? ` (Cap: ${activeParty.liquidatedDamagesPercent}%)` : ""}
+                      </div>
+                    )}
+                    {activeParty.notes && (
+                      <div className="text-slate-700 whitespace-pre-wrap">{activeParty.notes}</div>
+                    )}
+                  </div>
+                )}
+
+                {/* Activity Lists: Bills, Payments, Purchase Orders */}
+                {partyDetailLoading ? (
+                  <div className="rounded-xl border border-slate-200 p-6 text-center text-xs text-slate-500">
+                    Loading full bills, payments, and purchase order history...
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {/* Recent Bills */}
+                    <div className="rounded-xl border border-slate-200 overflow-hidden">
+                      <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                        <h3 className="text-xs font-black uppercase tracking-wider text-slate-700">
+                          Recent Bills ({bills.length})
+                        </h3>
+                      </div>
+                      {bills.length === 0 ? (
+                        <div className="p-4 text-xs text-slate-500">No bills recorded for this party.</div>
+                      ) : (
+                        <div className="divide-y divide-slate-100 max-h-48 overflow-y-auto">
+                          {bills.map((b: any) => (
+                            <div key={b.id} className="px-4 py-2.5 flex items-center justify-between gap-3 text-xs">
+                              <div className="min-w-0">
+                                <div className="font-bold text-slate-900">{b.billNumber}</div>
+                                <div className="text-[11px] text-slate-500">
+                                  {b.billDate ? formatDate(b.billDate) : "—"}
+                                  {b.costHead ? ` • ${b.costHead}` : ""}
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-2 shrink-0">
+                                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700">
+                                  {b.status}
+                                </span>
+                                <span className="font-bold text-slate-900 tabular-nums">
+                                  {formatCurrency(b.totalAmount ?? 0)}
+                                </span>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Recent Payments */}
+                    <div className="rounded-xl border border-slate-200 overflow-hidden">
+                      <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                        <h3 className="text-xs font-black uppercase tracking-wider text-slate-700">
+                          Recent Payments ({payments.length})
+                        </h3>
+                      </div>
+                      {payments.length === 0 ? (
+                        <div className="p-4 text-xs text-slate-500">No payments recorded for this party.</div>
+                      ) : (
+                        <div className="divide-y divide-slate-100 max-h-48 overflow-y-auto">
+                          {payments.map((pay: any) => (
+                            <div key={pay.id} className="px-4 py-2.5 flex items-center justify-between gap-3 text-xs">
+                              <div className="min-w-0">
+                                <div className="font-bold text-slate-900">
+                                  {pay.referenceNumber || pay.method}
+                                </div>
+                                <div className="text-[11px] text-slate-500">
+                                  {pay.paymentDate ? formatDate(pay.paymentDate) : "—"}
+                                  {pay.method ? ` • ${pay.method}` : ""}
+                                  {pay.notes ? ` • ${pay.notes}` : ""}
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-2 shrink-0">
+                                <span
+                                  className={`text-[10px] font-bold px-2 py-0.5 rounded ${
+                                    pay.status === "POSTED"
+                                      ? "bg-emerald-100 text-emerald-800"
+                                      : pay.status === "PENDING_APPROVAL"
+                                        ? "bg-amber-100 text-amber-800"
+                                        : "bg-slate-100 text-slate-700"
+                                  }`}
+                                >
+                                  {pay.status}
+                                </span>
+                                <span className="font-bold text-emerald-700 tabular-nums">
+                                  {formatCurrency(pay.amount ?? 0)}
+                                </span>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Recent Purchase Orders */}
+                    {purchaseOrders.length > 0 && (
+                      <div className="rounded-xl border border-slate-200 overflow-hidden">
+                        <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                          <h3 className="text-xs font-black uppercase tracking-wider text-slate-700">
+                            Recent Purchase Orders ({purchaseOrders.length})
+                          </h3>
+                        </div>
+                        <div className="divide-y divide-slate-100 max-h-44 overflow-y-auto">
+                          {purchaseOrders.map((po: any) => (
+                            <div key={po.id} className="px-4 py-2.5 flex items-center justify-between gap-3 text-xs">
+                              <div className="min-w-0">
+                                <div className="font-bold text-slate-900">{po.orderNumber}</div>
+                                <div className="text-[11px] text-slate-500">
+                                  {po.createdAt ? formatDate(po.createdAt) : "—"} • Qty: {po.quantity} {po.unitCode}
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-2 shrink-0">
+                                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700">
+                                  {po.status}
+                                </span>
+                                <span className="font-bold text-slate-900 tabular-nums">
+                                  {po.totalAmount != null ? formatCurrency(po.totalAmount) : "—"}
+                                </span>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* Modal Footer */}
+              <div className="px-5 py-3 border-t border-slate-200 bg-slate-50 flex items-center justify-between gap-3">
+                <span className="text-[11px] text-slate-500 hidden sm:inline">
+                  Full ledger statement, receipts & audit trail available on the dedicated statement page.
+                </span>
+                <div className="flex items-center gap-2 ml-auto">
+                  <button
+                    type="button"
+                    onClick={closePartyDetails}
+                    className="px-3.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 transition-colors"
+                  >
+                    Close
+                  </button>
+                  <Link
+                    href={`/parties/${activeParty.id}`}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition-colors"
+                  >
+                    <span>View Full Statement Page</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </Link>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   </Shell>
   );
