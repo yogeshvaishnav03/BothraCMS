@@ -1,5 +1,5 @@
 /**
- * Comprehensive Indian TDS Compliance Engine (BothraCMS / BuildTrack Pro)
+ * Comprehensive Indian TDS Compliance Engine (Bothra CMS)
  * 
  * Implements dual date-aware statutory withholding regimes:
  * 1. Income-tax Act, 1961 (for transactions triggered on or before 31 March 2026)

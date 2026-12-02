@@ -1,5 +1,5 @@
 /**
- * Financial and Inventory Precision Mathematics Utilities for Build Track Pro
+ * Financial and Inventory Precision Mathematics Utilities for Bothra CMS
  *
  * Prevents IEEE 754 floating-point cumulative rounding errors in monetary
  * ledgers, contractor bill lines, payments, allocations, and physical inventory stock.
@@ -7,7 +7,7 @@
 
 /**
  * Rounds a paise integer/float to the nearest integer paise.
- * In Build Track Pro, 100 paise = 1 INR.
+ * In Bothra CMS, 100 paise = 1 INR.
  */
 export function roundPaise(amount: number): number {
   if (isNaN(amount) || !isFinite(amount)) return 0;

@@ -164,19 +164,10 @@ describe("Cross-Platform iPhone (iOS) & Android App Support", () => {
       expect(banner).not.toContain('if (typeof window === "undefined" || !("Notification" in window)');
     });
 
-    it("supports both iOS and Android flows on /install and global install prompt", () => {
-      const installPage = fs.readFileSync(path.join(root, "src/app/install/page.tsx"), "utf8");
-      const prompt = fs.readFileSync(path.join(root, "src/components/pwa/AndroidInstallPrompt.tsx"), "utf8");
-
-      expect(installPage).toContain("Bothra CMS for iPhone & iPad");
-      expect(installPage).toContain("Bothra CMS for Android");
-      expect(installPage).toContain("/api/download/apk");
-      expect(installPage).toContain("Add to Home Screen");
-
-      expect(prompt).toContain("Install on iPhone / iPad");
-      expect(prompt).toContain("Add to Home Screen");
-      expect(prompt).toContain("triggerAndroidInstall");
-      expect(prompt).toContain("triggerAppInstall");
+    it("removes standalone APK download and extra install banner/page clutter", () => {
+      expect(fs.existsSync(path.join(root, "src/app/install/page.tsx"))).toBe(false);
+      expect(fs.existsSync(path.join(root, "public/bothra-cms.apk"))).toBe(false);
+      expect(fs.existsSync(path.join(root, "src/components/pwa/AndroidInstallPrompt.tsx"))).toBe(false);
     });
   });
 });

@@ -10,7 +10,7 @@ async function main() {
       "SECURITY ENFORCEMENT: Seeding development accounts with default passwords is strictly prohibited in production environments! Set ALLOW_PROD_SEED=true only for explicit sandbox staging."
     );
   }
-  console.log("🌱 Seeding Build Track Pro database...");
+  console.log("🌱 Seeding Bothra CMS database...");
 
   // 1. Create Organization
   const org = await prisma.organization.upsert({
@@ -535,7 +535,7 @@ async function main() {
   // 13. Seed Complete Realistic Day Book Demo Data
   await DayBookSeedService.seedDemoDataForOrg(org.id);
 
-  console.log("✅ Build Track Pro seeded successfully!");
+  console.log("✅ Bothra CMS seeded successfully!");
   console.log("-----------------------------------------");
   console.log("Credentials:");
   console.log("  Admin:       admin@buildtrack.pro       / Password123!");

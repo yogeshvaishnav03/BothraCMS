@@ -15,7 +15,6 @@ import {
   Search,
   RefreshCw,
   CalendarDays,
-  Sparkles,
   Database,
   ShoppingCart,
   Clock,
@@ -60,11 +59,6 @@ export default function SuperAdminDashboardPage() {
   const [suspendedTenants, setSuspendedTenants] = useState(0);
   const [search, setSearch] = useState("");
   const [actionLoading, setActionLoading] = useState<string | null>(null);
-  const [seeding, setSeeding] = useState(false);
-  const [seedSummary, setSeedSummary] = useState<any>(null);
-  const [seedCredentials, setSeedCredentials] = useState<{ password: string; emails: string[] } | null>(null);
-  const [clearingData, setClearingData] = useState(false);
-  const [showClearConfirm, setShowClearConfirm] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
 
@@ -85,7 +79,6 @@ export default function SuperAdminDashboardPage() {
     | { kind: "approvePayment"; payment: any }
     | { kind: "rejectPayment"; payment: any }
     | { kind: "toggleTenant"; orgId: string; nextStatus: string }
-    | { kind: "seedDemo"; targetOrgId?: string; targetOrgName?: string }
     | null
   >(null);
   const [adminDialogReason, setAdminDialogReason] = useState("");
@@ -202,10 +195,6 @@ export default function SuperAdminDashboardPage() {
     const nextStatus = currentStatus === "ACTIVE" ? "SUSPENDED" : "ACTIVE";
     setAdminDialogReason(`Administrative override by ${currentUser?.name || "Super Admin"}`);
     setAdminDialog({ kind: "toggleTenant", orgId, nextStatus });
-  }
-
-  function handleSeedDemoData(targetOrgId?: string, targetOrgName?: string) {
-    setAdminDialog({ kind: "seedDemo", targetOrgId, targetOrgName });
   }
 
   async function executeAdminDialog(e?: React.FormEvent) {
@@ -355,61 +344,6 @@ export default function SuperAdminDashboardPage() {
         setActionLoading(null);
       }
       return;
-    }
-
-    const { targetOrgId } = adminDialog;
-    setAdminDialog(null);
-    setSeeding(true);
-    setErrorMsg("");
-    setSuccessMsg("");
-    setSeedSummary(null);
-    setSeedCredentials(null);
-
-    try {
-      const res = await fetch("/api/admin/seed", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ organizationId: targetOrgId }),
-      });
-      const data = await res.json();
-      if (res.ok && data.success) {
-        setSuccessMsg(data.data.message || "Sample company data added successfully!");
-        setSeedSummary(data.data.summary);
-        setSeedCredentials(data.data.demoCredentials || null);
-        await loadTenants();
-        await loadPendingOrders();
-      } else {
-        setErrorMsg(data.error?.message || "Could not load sample data.");
-      }
-    } catch (err: any) {
-      setErrorMsg(`Network error: ${err.message || "Failed to seed demo data"}`);
-    } finally {
-      setSeeding(false);
-    }
-  }
-
-  async function handleClearDemoData() {
-    setShowClearConfirm(false);
-    setClearingData(true);
-    setErrorMsg("");
-    setSuccessMsg("");
-    try {
-      const res = await fetch("/api/admin/clear-demo-data", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-      });
-      const data = await res.json();
-      if (res.ok && data.success) {
-        setSuccessMsg("All demo data deleted successfully! The database is now completely clean for your manual data entry.");
-        await loadTenants();
-        await loadPendingOrders();
-      } else {
-        setErrorMsg(data.error || "Failed to clear demo data.");
-      }
-    } catch (err: any) {
-      setErrorMsg(`Error: ${err.message || "Failed to clear demo data"}`);
-    } finally {
-      setClearingData(false);
     }
   }
 
@@ -1320,7 +1254,7 @@ export default function SuperAdminDashboardPage() {
                         <strong className="text-slate-900">{adminDialog.order.material.name}</strong> ({adminDialog.order.quantity}{" "}
                         {adminDialog.order.unitCode})? This approves the order and prepares the vendor message.
                       </>
-                    ) : adminDialog.kind === "approvePayment" ? (
+                    ) : (
                       <>
                         Confirm &amp; authorize payment of{" "}
                         <strong className="text-slate-900">
@@ -1331,14 +1265,6 @@ export default function SuperAdminDashboardPage() {
                           {adminDialog.payment.recipientName || adminDialog.payment.party?.name || "Recipient"}
                         </strong>{" "}
                         from <strong className="text-slate-800">{adminDialog.payment.payingAccount || "Company Account"}</strong>?
-                      </>
-                    ) : (
-                      <>
-                        Add sample sites, projects, stores, materials, vendors, attendance, tasks, and bills to{" "}
-                        <strong className="text-slate-900">
-                          {adminDialog.targetOrgName || "the platform demo environment"}
-                        </strong>
-                        ?
                       </>
                     )}
                   </p>

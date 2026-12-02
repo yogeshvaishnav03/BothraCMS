@@ -66,7 +66,7 @@ export async function GET(req: NextRequest) {
 
     const backupPayload = {
       version: "1.0.0",
-      system: "BothraCMS / BuildTrack Pro",
+      system: "Bothra CMS",
       company: "Bothra Construction Group / Bothra Infrastructure & Builders",
       exportedAt: new Date().toISOString(),
       durationMs: Date.now() - startTime,

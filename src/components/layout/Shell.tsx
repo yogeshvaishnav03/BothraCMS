@@ -43,7 +43,6 @@ import {
   Layers,
   Wallet,
   Landmark,
-  Smartphone,
   Warehouse,
   Tag,
 } from "lucide-react";
@@ -53,9 +52,6 @@ import InteractiveGuideModal from "@/components/ui/InteractiveGuideModal";
 import QuickActionLauncher from "@/components/ui/QuickActionLauncher";
 import OfflineBar from "@/components/layout/OfflineBar";
 import { clearQueue, listQueued } from "@/lib/offline-queue";
-import { triggerAppInstall } from "@/components/pwa/AndroidInstallPrompt";
-import { useIsAppInstalled } from "@/components/pwa/useIsAppInstalled";
-import { detectDevicePlatform, type DevicePlatform } from "@/lib/device-platform";
 import { useAppSession } from "@/components/providers/AppSessionProvider";
 import { formatDateTime } from "@/lib/formatters";
 import { istDateKey } from "@/lib/ist-date";
@@ -143,8 +139,6 @@ interface ShellProps {
 }
 
 export default function Shell({ children }: ShellProps) {
-  const isAppInstalled = useIsAppInstalled();
-  const [devicePlatform, setDevicePlatform] = useState<DevicePlatform>("desktop");
   const pathname = usePathname();
   const isChatPage = pathname === "/chat" || pathname.startsWith("/chat/");
   const router = useRouter();
@@ -344,17 +338,6 @@ export default function Shell({ children }: ShellProps) {
       }))
       .sort((a, b) => b.timestamp - a.timestamp);
   }, [notifications, notificationDateFilter, language]);
-
-  useEffect(() => {
-    setDevicePlatform(detectDevicePlatform());
-  }, []);
-
-  const installAppTitle =
-    devicePlatform === "ios"
-      ? "Install iPhone / iPad App"
-      : devicePlatform === "android"
-        ? "Install Android App"
-        : "Install Mobile App";
 
   useEffect(() => {
     ensureSession();
@@ -833,18 +816,6 @@ export default function Shell({ children }: ShellProps) {
           )}
         </nav>
 
-        {!isAppInstalled && (
-          <div className="px-3 pb-1">
-            <button
-              onClick={triggerAppInstall}
-              className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-xl bg-white/[0.04] text-slate-300 text-xs font-medium hover:bg-white/[0.08] hover:text-amber-300 ring-1 ring-white/10 transition-colors"
-            >
-              <Smartphone className="w-3.5 h-3.5 text-amber-400" />
-              <span>{installAppTitle}</span>
-            </button>
-          </div>
-        )}
-
         <div className="m-3 p-3 rounded-2xl bg-white/[0.04] ring-1 ring-white/10 flex items-center justify-between gap-2">
           <Link href="/settings" className="flex items-center gap-2.5 min-w-0 group">
             <div className="w-9 h-9 rounded-full bg-gradient-to-br from-amber-400 to-orange-600 text-slate-950 flex items-center justify-center font-bold text-xs shrink-0 ring-2 ring-white/10">
@@ -887,17 +858,6 @@ export default function Shell({ children }: ShellProps) {
         </Link>
 
         <div className="flex items-center gap-1.5">
-          {!isAppInstalled && (
-            <button
-              onClick={triggerAppInstall}
-              className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-500/20 text-amber-300 hover:bg-amber-500/30 border border-amber-500/30 text-xs font-bold transition-all shrink-0 active:scale-95 shadow-xs"
-              title={installAppTitle}
-            >
-              <Smartphone className="w-3.5 h-3.5 text-amber-400" />
-              <span className="sm:hidden">Install</span>
-              <span className="hidden sm:inline">Install App</span>
-            </button>
-          )}
           <button
             onClick={toggleNotificationsDrawer}
             className="relative p-2 text-slate-300 hover:text-amber-400 hover:bg-white/10 rounded-xl transition"
@@ -1030,18 +990,6 @@ export default function Shell({ children }: ShellProps) {
               )}
             </nav>
             <div className="pt-3 border-t border-white/10 space-y-2">
-              {!isAppInstalled && (
-                <button
-                  onClick={() => {
-                    setMobileMenuOpen(false);
-                    triggerAppInstall();
-                  }}
-                  className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-amber-500/10 text-amber-300 text-sm font-semibold hover:bg-amber-500/20 border border-amber-500/20 active:scale-98 transition-all"
-                >
-                  <Smartphone className="w-4 h-4 text-amber-400" />
-                  <span>{installAppTitle}</span>
-                </button>
-              )}
               <button
                 onClick={handleLogout}
                 className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-rose-500/10 text-rose-300 text-sm font-semibold hover:bg-rose-500/20"
@@ -1100,17 +1048,6 @@ export default function Shell({ children }: ShellProps) {
               >
                 <Zap className="w-4 h-4" />
               </button>
-              {!isAppInstalled && (
-                <button
-                  type="button"
-                  onClick={triggerAppInstall}
-                  className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 ring-1 ring-amber-300 text-amber-900 text-[11px] font-bold transition shadow-xs active:scale-95 shrink-0"
-                  title={installAppTitle}
-                >
-                  <Smartphone className="w-3.5 h-3.5 text-amber-600" />
-                  <span>Install</span>
-                </button>
-              )}
               <InteractiveGuideModal />
               {languageToggle("md")}
               <Link

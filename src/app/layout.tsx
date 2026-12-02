@@ -3,7 +3,6 @@ import "./globals.css";
 import { LanguageProvider } from "@/lib/i18n";
 import { AppSessionProvider } from "@/components/providers/AppSessionProvider";
 import { ServiceWorkerRegister } from "@/components/pwa/ServiceWorkerRegister";
-import { AndroidInstallPrompt } from "@/components/pwa/AndroidInstallPrompt";
 import { GoogleFontsLoader } from "@/components/pwa/GoogleFontsLoader";
 
 export const metadata: Metadata = {
@@ -56,7 +55,6 @@ export default function RootLayout({
         <AppSessionProvider>
           <LanguageProvider>
             <ServiceWorkerRegister />
-            <AndroidInstallPrompt />
             {children}
           </LanguageProvider>
         </AppSessionProvider>

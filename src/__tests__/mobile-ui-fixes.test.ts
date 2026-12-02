@@ -168,10 +168,6 @@ describe("Android & iPhone Mobile UI/UX Fixes", () => {
     it("applies safe-area offsets to global mobile shell chrome and banners", () => {
       const shell = fs.readFileSync(path.join(ROOT, "src/components/layout/Shell.tsx"), "utf8");
       const banner = fs.readFileSync(path.join(ROOT, "src/components/layout/NotificationBanner.tsx"), "utf8");
-      const installPrompt = fs.readFileSync(
-        path.join(ROOT, "src/components/pwa/AndroidInstallPrompt.tsx"),
-        "utf8"
-      );
       const quickLauncher = fs.readFileSync(
         path.join(ROOT, "src/components/ui/QuickActionLauncher.tsx"),
         "utf8"
@@ -179,7 +175,6 @@ describe("Android & iPhone Mobile UI/UX Fixes", () => {
       expect(shell).toContain("mobile-header-safe");
       expect(shell).toContain("env(safe-area-inset-bottom");
       expect(banner).toContain("safe-area-inset-top");
-      expect(installPrompt).toContain("safe-area-inset-bottom");
       expect(quickLauncher).toContain("safe-area-inset-bottom");
     });
   });

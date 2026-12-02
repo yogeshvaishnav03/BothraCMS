@@ -19,12 +19,9 @@ const PUBLIC_PATHS = [
   "/manifest.json",
   "/icons",
   "/offline",
-  // Android TWA / PWA Digital Asset Links verification & APK install portal
+  // Android TWA / PWA Digital Asset Links verification
   "/.well-known",
   "/api/assetlinks",
-  "/install",
-  "/bothra-cms.apk",
-  "/api/download/apk",
 ];
 
 // Trusted origins for CORS and CSRF (configure in environment)

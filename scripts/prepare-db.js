@@ -258,48 +258,6 @@ if (!allowDemoSeed) {
     console.warn("Notice: Super Admin bootstrap check completed or skipped:", bootstrapErr.message);
   }
 } else {
-  // Ensure Day Book demo data is always seeded in database
-  try {
-    console.log("⚡ Ensuring Day Book demo data is populated...");
-    execSync("node scripts/seed-daybook-demo-data.js", {
-      stdio: "inherit",
-      env: {
-        ...process.env,
-        DATABASE_URL: dbUrl || "file:./dev.db",
-      },
-    });
-  } catch (seedErr) {
-    console.warn("Notice: Day book demo data seed completed or skipped:", seedErr.message);
-  }
-
-  // Ensure 100+ demo data across all modules is populated
-  try {
-    console.log("⚡ Ensuring 100+ demo data across all modules is populated...");
-    execSync("node scripts/seed-100-demo-data.js", {
-      stdio: "inherit",
-      env: {
-        ...process.env,
-        DATABASE_URL: dbUrl || "file:./dev.db",
-      },
-    });
-  } catch (seed100Err) {
-    console.warn("Notice: 100+ demo data seed completed or skipped:", seed100Err.message);
-  }
-
-  // Ensure 100+ Projects, Purchase Orders and cross-org datasets are populated
-  try {
-    console.log("⚡ Ensuring 100+ Projects & Orders are populated...");
-    execSync("node scripts/seed-projects-and-orders.js", {
-      stdio: "inherit",
-      env: {
-        ...process.env,
-        DATABASE_URL: dbUrl || "file:./dev.db",
-      },
-    });
-  } catch (poErr) {
-    console.warn("Notice: Projects and orders seed completed or skipped:", poErr.message);
-  }
-
   // Bootstrap demo/role accounts ONLY when demo seeding is explicitly enabled
   try {
     console.log("⚡ Ensuring demo role accounts exist (without overwriting existing passwords)...");

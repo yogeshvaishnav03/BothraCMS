@@ -1,5 +1,5 @@
 /**
- * Formatting utilities for Build Track Pro
+ * Formatting utilities for Bothra CMS
  * Integer minor units (paise) <-> Rupees
  */
 

@@ -61,7 +61,7 @@ const SUPPORTED_LANGUAGES: LanguageOption[] = [
     region: "Default Interface",
     badge: "Default",
     description: "Standard English interface for ERP modules, sites, ledgers and reports.",
-    previewSample: "Welcome to Build Track Pro. Sites, daily work, materials, and accounts are in sync.",
+    previewSample: "Welcome to Bothra CMS. Sites, daily work, materials, and accounts are in sync.",
   },
   {
     code: "hi",
@@ -70,7 +70,7 @@ const SUPPORTED_LANGUAGES: LanguageOption[] = [
     region: "हिंदी इंटरफेस",
     badge: "लोकप्रिय / Popular",
     description: "दैनिक हाजिरी, कार्य प्रगति, सामग्री स्टॉक, वाउचर और सभी मेनू विकल्पों के लिए पूर्ण हिंदी इंटरफेस।",
-    previewSample: "बिल्ड ट्रैक प्रो में आपका स्वागत है। साइट्स, दैनिक कार्य, सामग्री और खाते पूर्णतः सिंक हैं।",
+    previewSample: "बोथरा सीएमएस में आपका स्वागत है। साइट्स, दैनिक कार्य, सामग्री और खाते पूर्णतः सिंक हैं।",
   },
 ];
 
