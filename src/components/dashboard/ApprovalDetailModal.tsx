@@ -310,47 +310,48 @@ export default function ApprovalDetailModal({
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100 dark:border-slate-800 shrink-0">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 shrink-0">
-              {getHeaderIcon()}
-            </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-base font-bold text-slate-900 dark:text-slate-100 truncate">
+        <div className="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-slate-100 dark:border-slate-800 shrink-0 space-y-2.5">
+          <div className="flex items-start justify-between gap-2.5">
+            <div className="flex items-start gap-2.5 sm:gap-3 min-w-0 flex-1">
+              <div className="p-2 sm:p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 shrink-0">
+                {getHeaderIcon()}
+              </div>
+              <div className="min-w-0 flex-1 pt-0.5">
+                <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100 leading-snug break-words">
                   {item.title}
                 </h2>
-                <span
-                  className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider ${
-                    item.type === "PAYMENT"
-                      ? "bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300"
-                      : item.type === "EXPENSE"
-                      ? "bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-300"
-                      : item.type === "PURCHASE_ORDER"
-                      ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300"
-                      : item.type === "MATERIAL_REQUEST"
-                      ? "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300"
-                      : "bg-indigo-100 text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-300"
-                  }`}
-                >
-                  {item.type.replace(/_/g, " ")}
-                </span>
-              </div>
-              <div className="text-xs text-slate-500 flex items-center gap-2 mt-0.5">
-                {item.type === "MATERIAL_REQUEST" ? (
-                  <span>{d?.projectName || item.projectName || "Project"} &bull; {d?.siteName || item.siteName || "Site"}</span>
-                ) : (
-                  <span>Ref: {d?.referenceNumber || d?.orderNumber || d?.requestNumber || item.id.slice(0, 10)}</span>
-                )}
-                <span>&bull;</span>
-                <span>{formatDate(item.date)}</span>
               </div>
             </div>
+
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-1.5 -mr-1 -mt-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0"
+              aria-label="Close"
+            >
+              <X className="w-5 h-5" />
+            </button>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
             <span
-              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold ${
+              className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider whitespace-nowrap ${
+                item.type === "PAYMENT"
+                  ? "bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300"
+                  : item.type === "EXPENSE"
+                  ? "bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-300"
+                  : item.type === "PURCHASE_ORDER"
+                  ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300"
+                  : item.type === "MATERIAL_REQUEST"
+                  ? "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300"
+                  : "bg-indigo-100 text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-300"
+              }`}
+            >
+              {item.type.replace(/_/g, " ")}
+            </span>
+
+            <span
+              className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold whitespace-nowrap ${
                 isApproved
                   ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300"
                   : isRejected
@@ -359,28 +360,33 @@ export default function ApprovalDetailModal({
               }`}
             >
               {isApproved ? (
-                <CheckCircle2 className="w-3.5 h-3.5" />
+                <CheckCircle2 className="w-3 h-3" />
               ) : isRejected ? (
-                <XCircle className="w-3.5 h-3.5" />
+                <XCircle className="w-3 h-3" />
               ) : (
-                <Clock className="w-3.5 h-3.5" />
+                <Clock className="w-3 h-3" />
               )}
               {item.status.replace(/_/g, " ")}
             </span>
 
-            <button
-              type="button"
-              onClick={onClose}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-              aria-label="Close"
-            >
-              <X className="w-5 h-5" />
-            </button>
+            <div className="text-[11px] sm:text-xs text-slate-500 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 min-w-0">
+              {item.type === "MATERIAL_REQUEST" ? (
+                <span className="break-words">
+                  {d?.projectName || item.projectName || "Project"} &bull; {d?.siteName || item.siteName || "Site"}
+                </span>
+              ) : (
+                <span className="font-mono sm:font-sans whitespace-nowrap">
+                  Ref: {d?.referenceNumber || d?.orderNumber || d?.requestNumber || item.id.slice(0, 10)}
+                </span>
+              )}
+              <span aria-hidden="true">&bull;</span>
+              <span className="whitespace-nowrap">{formatDate(item.date)}</span>
+            </div>
           </div>
         </div>
 
         {/* Modal Scrollable Body */}
-        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4 text-xs sm:text-sm">
+        <div className="flex-1 overflow-y-auto px-4 sm:px-5 py-4 space-y-4 text-xs sm:text-sm">
           {/* Main Financial or Quantity Banner */}
           {item.amountRupees > 0 && (
             <div className="p-4 rounded-xl bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-transparent border border-amber-200/80 dark:border-amber-900/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -452,27 +458,27 @@ export default function ApprovalDetailModal({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               <div>
                 <span className="text-slate-400 block text-[11px]">Target Project &amp; Site:</span>
-                <span className="font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1 mt-0.5">
-                  <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                  <span>{item.siteName} &bull; {item.projectName}</span>
+                <span className="font-bold text-slate-900 dark:text-slate-100 flex items-start gap-1.5 mt-0.5">
+                  <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
+                  <span className="break-words">{item.siteName} &bull; {item.projectName}</span>
                 </span>
               </div>
 
               <div>
                 <span className="text-slate-400 block text-[11px]">Requested By:</span>
-                <span className="font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1 mt-0.5">
-                  <User className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                  <span>{item.requestedBy} ({item.requestedByRole})</span>
+                <span className="font-bold text-slate-900 dark:text-slate-100 flex items-start gap-1.5 mt-0.5">
+                  <User className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
+                  <span className="break-words">{item.requestedBy} ({item.requestedByRole})</span>
                 </span>
                 {d?.creatorEmail && (
-                  <span className="text-[11px] text-slate-500 block pl-4.5">{d.creatorEmail}</span>
+                  <span className="text-[11px] text-slate-500 block pl-5">{d.creatorEmail}</span>
                 )}
               </div>
 
               <div>
                 <span className="text-slate-400 block text-[11px]">Submitted Date &amp; Time:</span>
-                <span className="font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1 mt-0.5">
-                  <Calendar className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                <span className="font-semibold text-slate-800 dark:text-slate-200 flex items-start gap-1.5 mt-0.5">
+                  <Calendar className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
                   <span>{formatDateTime(item.date)}</span>
                 </span>
               </div>
