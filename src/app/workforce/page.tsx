@@ -54,7 +54,11 @@ import { useExcelTable, ExcelColumnHeader, ExcelTableToolbar, TablePagination, E
 import { useActiveSite } from "@/hooks/useActiveSite";
 import { useAppSession } from "@/components/providers/AppSessionProvider";
 import SearchableSelect, { SearchableOption } from "@/components/ui/SearchableSelect";
-import { matchContractorTradeCategory, validateWorkerPhone } from "@/lib/contractor-trade-mapping";
+import {
+  buildWorkerTradeOptions,
+  resolveContractorTradeCategory,
+  validateWorkerPhone,
+} from "@/lib/contractor-trade-mapping";
 
 interface HeadcountRecord {
   id: string;
@@ -756,9 +760,9 @@ export default function WorkforcePage() {
     const phone = contractor.phone || contractor.whatsappNumber || "";
     setWorkerPhone(phone);
 
-    // 3. Automatically select matching Trade Category
-    const mappedTrade = matchContractorTradeCategory(contractor.category || contractor.name || "");
-    setWorkerType(mappedTrade);
+    // 3. Automatically select matching Trade Category (preserve contractor's exact trade if configured)
+    const resolvedTrade = resolveContractorTradeCategory(contractor.category, contractor.name);
+    setWorkerType(resolvedTrade);
 
     // 4. Populate wage rates if present in contractor rate card
     if (contractor.dailyWageRate != null && contractor.dailyWageRate > 0) {
@@ -4571,13 +4575,11 @@ export default function WorkforcePage() {
                       onChange={(e) => setWorkerType(e.target.value)}
                       className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-900 focus:ring-2 focus:ring-amber-500 focus:outline-none"
                     >
-                      <option value="MASON">Mason</option>
-                      <option value="CARPENTER">Carpenter</option>
-                      <option value="ELECTRICIAN">Electrician</option>
-                      <option value="PLUMBER">Plumber</option>
-                      <option value="HELPER">Helper / Laborer</option>
-                      <option value="FOREMAN">Foreman</option>
-                      <option value="SITE_ENGINEER">Site Engineer</option>
+                      {buildWorkerTradeOptions(contractorParties, workerType).map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
                     </select>
                   </div>
                 </div>

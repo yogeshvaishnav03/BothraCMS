@@ -17,6 +17,67 @@ export const VALID_WORKER_TYPES: readonly WorkerType[] = [
   "SITE_ENGINEER",
 ] as const;
 
+export const STANDARD_WORKER_TRADE_OPTIONS: ReadonlyArray<{ value: WorkerType; label: string }> = [
+  { value: "MASON", label: "Mason" },
+  { value: "CARPENTER", label: "Carpenter" },
+  { value: "ELECTRICIAN", label: "Electrician" },
+  { value: "PLUMBER", label: "Plumber" },
+  { value: "HELPER", label: "Helper / Laborer" },
+  { value: "FOREMAN", label: "Foreman" },
+  { value: "SITE_ENGINEER", label: "Site Engineer" },
+];
+
+/**
+ * Resolves the exact contractor trade/category for Register Worker when a contractor is selected.
+ * Returns canonical enum values for exact standard labels (e.g. "Mason" -> "MASON"), otherwise
+ * preserves the contractor's exact trade string (e.g. "Tiles & Flooring"), and falls back to
+ * heuristic name matching only when the contractor has no category configured.
+ */
+export function resolveContractorTradeCategory(
+  category?: string | null,
+  fallbackName?: string | null
+): string {
+  const trimmed = category?.trim();
+  if (trimmed) {
+    const upper = trimmed.toUpperCase();
+    const matchedStandard = STANDARD_WORKER_TRADE_OPTIONS.find(
+      (opt) => opt.value === upper || opt.label.toLowerCase() === trimmed.toLowerCase()
+    );
+    if (matchedStandard) return matchedStandard.value;
+    return trimmed;
+  }
+  return matchContractorTradeCategory(fallbackName);
+}
+
+export function buildWorkerTradeOptions(
+  contractorParties: Array<{ category?: string | null }>,
+  currentTrade?: string | null
+): Array<{ value: string; label: string }> {
+  const options: Array<{ value: string; label: string }> = STANDARD_WORKER_TRADE_OPTIONS.map((opt) => ({
+    value: opt.value,
+    label: opt.label,
+  }));
+  const seen = new Set<string>();
+  for (const opt of options) {
+    seen.add(opt.value.toLowerCase());
+    seen.add(opt.label.toLowerCase());
+  }
+
+  const appendIfNew = (raw?: string | null) => {
+    const trimmed = raw?.trim();
+    if (!trimmed || seen.has(trimmed.toLowerCase())) return;
+    seen.add(trimmed.toLowerCase());
+    options.push({ value: trimmed, label: trimmed });
+  };
+
+  for (const p of contractorParties) {
+    appendIfNew(p?.category);
+  }
+  appendIfNew(currentTrade);
+
+  return options;
+}
+
 /**
  * Maps a contractor's category or trade description into one of the 7 standard
  * workforce member trade categories required by the system.

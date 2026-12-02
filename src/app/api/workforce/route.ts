@@ -15,15 +15,7 @@ export const dynamic = "force-dynamic";
 const createWorkerSchema = z.object({
   employeeCode: z.string().trim().min(2).optional(),
   name: z.string().trim().min(2, "Worker full name is required"),
-  workerType: z.enum([
-    "MASON",
-    "CARPENTER",
-    "ELECTRICIAN",
-    "PLUMBER",
-    "HELPER",
-    "FOREMAN",
-    "SITE_ENGINEER",
-  ]),
+  workerType: z.string().trim().min(1, "Trade category is required").max(80),
   phone: z.string().trim().nullable().optional(),
   defaultSiteId: z.string().min(1).nullable().optional(),
   contractorId: z.string().min(1).nullable().optional(),
@@ -198,17 +190,7 @@ const updateWorkerSchema = z.object({
   id: z.string().min(1),
   name: z.string().trim().min(2).optional(),
   employeeCode: z.string().trim().min(2).optional(),
-  workerType: z
-    .enum([
-      "MASON",
-      "CARPENTER",
-      "ELECTRICIAN",
-      "PLUMBER",
-      "HELPER",
-      "FOREMAN",
-      "SITE_ENGINEER",
-    ])
-    .optional(),
+  workerType: z.string().trim().min(1, "Trade category is required").max(80).optional(),
   phone: z.string().trim().nullable().optional(),
   defaultSiteId: z.string().min(1).nullable().optional(),
   contractorId: z.string().min(1).nullable().optional(),

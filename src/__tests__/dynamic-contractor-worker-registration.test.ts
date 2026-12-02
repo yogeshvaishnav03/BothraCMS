@@ -1,6 +1,8 @@
 import { describe, it, expect } from "vitest";
 import {
+  buildWorkerTradeOptions,
   matchContractorTradeCategory,
+  resolveContractorTradeCategory,
   validateWorkerPhone,
   VALID_WORKER_TYPES,
 } from "../lib/contractor-trade-mapping";
@@ -163,6 +165,22 @@ describe("Dynamic Contractor Selection and Worker Auto-Population", () => {
       expect(skilledRateRupees).toBe(900);
       expect(maleRateRupees).toBe(600);
       expect(femaleRateRupees).toBe(500);
+    });
+
+    it("preserves the contractor's exact trade category when configured and merges it into dropdown options", () => {
+      expect(resolveContractorTradeCategory("Tiles & Flooring", "MAHAVEER PRASAD")).toBe("Tiles & Flooring");
+      expect(resolveContractorTradeCategory("Mason", "Ramesh")).toBe("MASON");
+      expect(resolveContractorTradeCategory(null, "Raju Electrician")).toBe("ELECTRICIAN");
+
+      const opts = buildWorkerTradeOptions([
+        { category: "Tiles & Flooring" },
+        { category: "Mason" },
+        { category: "Painting & Finishing" },
+      ]);
+
+      expect(opts.some((o) => o.value === "Tiles & Flooring" && o.label === "Tiles & Flooring")).toBe(true);
+      expect(opts.some((o) => o.value === "Painting & Finishing")).toBe(true);
+      expect(opts.filter((o) => o.label.toLowerCase() === "mason")).toHaveLength(1);
     });
   });
 });
