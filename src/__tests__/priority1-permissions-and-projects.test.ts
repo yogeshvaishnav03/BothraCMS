@@ -122,20 +122,32 @@ describe("Priority 1: Enforce API Permissions and Project Access", () => {
     await expect(requireProjectAccess(supervisorCtx, project1Id)).rejects.toThrow(AuthorizationError);
   });
 
-  it("1.3 Project manager automatically accesses project they manage", async () => {
-    const mgrCtx: UserContext = {
+  it("1.3 Project manager sees all org projects when All Sites is set, and is scoped when restricted to specific sites", async () => {
+    const allSitesMgrCtx: UserContext = {
       userId: managerUserId,
       email: "mgr@p1.test",
       role: "PROJECT_MANAGER",
       organizationId: orgId,
+      assignedSiteIds: [],
     };
 
-    expect(await userHasProjectAccess(mgrCtx, project1Id)).toBe(true);
-    expect(await userHasProjectAccess(mgrCtx, project2Id)).toBe(false);
+    expect(await userHasProjectAccess(allSitesMgrCtx, project1Id)).toBe(true);
+    expect(await userHasProjectAccess(allSitesMgrCtx, project2Id)).toBe(true);
+    expect(await getUserAccessibleProjectIds(allSitesMgrCtx)).toBeNull();
 
-    const accessible = await getUserAccessibleProjectIds(mgrCtx);
-    expect(accessible).toContain(project1Id);
-    expect(accessible).not.toContain(project2Id);
+    const restrictedMgrCtx: UserContext = {
+      userId: managerUserId,
+      email: "mgr@p1.test",
+      role: "PROJECT_MANAGER",
+      organizationId: orgId,
+      assignedSiteIds: ["unrelated-site-id"],
+    };
+
+    expect(await userHasProjectAccess(restrictedMgrCtx, project1Id)).toBe(false);
+    expect(await userHasProjectAccess(restrictedMgrCtx, project2Id)).toBe(false);
+    const restrictedAccessible = await getUserAccessibleProjectIds(restrictedMgrCtx);
+    expect(restrictedAccessible).toContain(project1Id);
+    expect(restrictedAccessible).not.toContain(project2Id);
   });
 
   it("1.4 ProjectAssignment grants specific project access and revocation removes it", async () => {

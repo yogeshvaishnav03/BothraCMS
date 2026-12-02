@@ -73,16 +73,23 @@ export function isOrgOwnerOrAdmin(user: UserContext): boolean {
 
 /**
  * 5. Check if user has access to a specific Project
- * - Owners/Admins have access to all projects in their organization.
- * - Other users have access only if:
- *    a) They are the managerUserId on the project, OR
- *    b) They have an ACTIVE ProjectAssignment for the project.
+ * - Owners/Admins and Accountants have access to all projects in their organization.
+ * - Project Managers with "All Sites" access (empty assignedSiteIds) also have org-wide project access.
+ * - Other users (or site-restricted Project Managers) have access only if:
+ *    a) Project is on one of their assignedSiteIds, OR
+ *    b) They are the managerUserId on the project, OR
+ *    c) They have an ACTIVE ProjectAssignment for the project, OR
+ *    d) They created or are assigned to a Task on the project.
  */
 export async function userHasProjectAccess(
   user: UserContext,
   projectId: string
 ): Promise<boolean> {
   if (isOrgOwnerOrAdmin(user) || user.role === "ACCOUNTANT") return true;
+
+  const isUnrestrictedPm =
+    user.role === "PROJECT_MANAGER" &&
+    (!user.assignedSiteIds || user.assignedSiteIds.length === 0);
 
   const project = await prisma.project.findFirst({
     where: {
@@ -105,6 +112,7 @@ export async function userHasProjectAccess(
   });
 
   if (!project) return false;
+  if (isUnrestrictedPm) return true;
 
   // If user is restricted to specific sites, projects on other sites are blocked
   if (user.assignedSiteIds && user.assignedSiteIds.length > 0) {
@@ -155,13 +163,19 @@ export async function requireProjectAccess(
 
 /**
  * 6. Get list of accessible Project IDs for filtering
- * Returns null if user has org-wide project access (Super Admin / Org Admin).
- * Otherwise returns string[] of project IDs.
+ * Returns null if user has org-wide project access (Super Admin / Org Admin / Accountant /
+ * or Project Manager set to "All Sites"). Otherwise returns string[] of project IDs.
  */
 export async function getUserAccessibleProjectIds(
   user: UserContext
 ): Promise<string[] | null> {
   if (isOrgOwnerOrAdmin(user) || user.role === "ACCOUNTANT") return null;
+  if (
+    user.role === "PROJECT_MANAGER" &&
+    (!user.assignedSiteIds || user.assignedSiteIds.length === 0)
+  ) {
+    return null;
+  }
 
   const [managedProjects, assignedProjects, taskProjects, siteProjects] = await Promise.all([
     prisma.project.findMany({
