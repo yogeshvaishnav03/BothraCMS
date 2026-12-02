@@ -153,7 +153,7 @@ const QUICK_ACTIONS: QuickActionItem[] = [
     badgeHi: "मजदूर",
     keywords: ["worker", "labor", "workforce", "aadhaar", "mason", "mistri", "helper", "wage", "dihaadi"],
     requiredPermission: "attendance:read",
-    roles: ["SUPER_ADMIN", "ORG_ADMIN", "SITE_SUPERVISOR"],
+    roles: ["SUPER_ADMIN", "ORG_ADMIN", "PROJECT_MANAGER", "SITE_SUPERVISOR"],
     siteScoped: true,
   },
   {

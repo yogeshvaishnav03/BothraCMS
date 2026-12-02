@@ -447,17 +447,13 @@ export default function Shell({ children }: ShellProps) {
       key: "nav.group.people",
       label: "People",
       items: [
-        ...(user?.role !== "PROJECT_MANAGER"
-          ? [
-              {
-                key: "nav.workforce",
-                defaultLabel: "Workers",
-                href: "/workforce",
-                icon: Users,
-                keywords: ["workforce", "labor", "labour", "labourers", "masons", "contractors", "staff", "manpower", "employee"],
-              },
-            ]
-          : []),
+        {
+          key: "nav.workforce",
+          defaultLabel: "Workers",
+          href: "/workforce",
+          icon: Users,
+          keywords: ["workforce", "labor", "labour", "labourers", "masons", "contractors", "staff", "manpower", "employee"],
+        },
         {
           key: "nav.attendance",
           defaultLabel: "Attendance",

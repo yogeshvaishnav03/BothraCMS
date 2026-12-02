@@ -12,7 +12,9 @@ import {
   AuthorizationError,
 } from "@/lib/server-auth";
 import { UserContext } from "@/lib/auth";
-import { Role } from "@/lib/permissions";
+import { Role, ROLE_PERMISSIONS } from "@/lib/permissions";
+import fs from "fs";
+import path from "path";
 
 describe("Priority 1: Enforce API Permissions and Project Access", () => {
   const orgId = "org-test-p1";
@@ -207,5 +209,25 @@ describe("Priority 1: Enforce API Permissions and Project Access", () => {
     expect(() => requireFinanceRead(acctCtx)).not.toThrow();
     expect(() => requireFinanceRead(supCtx)).toThrow(AuthorizationError);
     expect(() => requireFinanceRead(engCtx)).toThrow(AuthorizationError);
+  });
+
+  it("1.6 Project Manager has Workers access in permissions, sidebar nav, and quick actions", () => {
+    expect(ROLE_PERMISSIONS.PROJECT_MANAGER).toContain("attendance:read");
+    expect(ROLE_PERMISSIONS.PROJECT_MANAGER).toContain("attendance:write");
+
+    const shellSource = fs.readFileSync(
+      path.resolve(process.cwd(), "src/components/layout/Shell.tsx"),
+      "utf8"
+    );
+    expect(shellSource).toContain('key: "nav.workforce"');
+    expect(shellSource).not.toMatch(/role !== "PROJECT_MANAGER"[\s\S]{0,160}nav\.workforce/);
+
+    const quickLauncherSource = fs.readFileSync(
+      path.resolve(process.cwd(), "src/components/ui/QuickActionLauncher.tsx"),
+      "utf8"
+    );
+    expect(quickLauncherSource).toMatch(
+      /id:\s*"workforce"[\s\S]*?roles:\s*\[[^\]]*"PROJECT_MANAGER"[^\]]*\]/
+    );
   });
 });

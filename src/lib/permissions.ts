@@ -269,6 +269,7 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     "inventory:issue",
     "inventory:transfer",
     "attendance:read",
+    "attendance:write",
     "attendance:correct",
     "reports:read",
     "sales:read",
