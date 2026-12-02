@@ -560,10 +560,20 @@ export class UserAdminService {
         data: { createdBy: actor.userId },
       }).catch(() => {});
 
-      await (tx as any).attachment?.updateMany({
-        where: { organizationId: orgId, uploadedBy: target.id },
-        data: { uploadedBy: actor.userId },
-      }).catch(() => {});
+      await tx.attachment.updateMany({
+        where: { organizationId: orgId, uploadedById: target.id },
+        data: { uploadedById: actor.userId },
+      });
+
+      await tx.liquidatedDamage.updateMany({
+        where: { organizationId: orgId, createdById: target.id },
+        data: { createdById: actor.userId },
+      });
+
+      await tx.projectMilestoneUpdate.updateMany({
+        where: { userId: target.id },
+        data: { userId: actor.userId },
+      });
 
       await (tx as any).materialRequest?.updateMany({
         where: { organizationId: orgId, requestedById: target.id },
@@ -620,10 +630,10 @@ export class UserAdminService {
         data: { createdBy: actor.userId },
       }).catch(() => {});
 
-      await (tx as any).workReport?.updateMany({
+      await tx.dailyWorkReport.updateMany({
         where: { organizationId: orgId, reviewedById: target.id },
         data: { reviewedById: null },
-      }).catch(() => {});
+      });
 
       await (tx as any).projectAssignment?.updateMany({
         where: { assignedById: target.id },

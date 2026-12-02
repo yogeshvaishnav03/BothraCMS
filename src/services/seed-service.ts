@@ -81,12 +81,6 @@ export async function seedDemoData(
       email: "supervisor@buildtrack.pro",
       role: "SITE_SUPERVISOR",
     },
-    {
-      id: `usr-fin-${orgId.slice(0, 4)}`,
-      name: "Pooja Sharma",
-      email: "finance@buildtrack.pro",
-      role: "ACCOUNTANT",
-    },
   ];
 
   const userMap: Record<string, string> = {};
@@ -121,30 +115,34 @@ export async function seedDemoData(
     userMap[u.role] = userRec.id;
   }
 
-  // Ensure removed accounts (Lakashy Bothra & Mohan Lal) are purged if present
-  for (const remEmail of ["lakashy@buildtrack.pro", "store@buildtrack.pro"]) {
+  // Ensure removed accounts (Lakashy Bothra, Mohan Lal, and Pooja Sharma) are purged if present
+  for (const remEmail of ["lakashy@buildtrack.pro", "store@buildtrack.pro", "finance@buildtrack.pro"]) {
     const u = await prisma.user.findFirst({ where: { organizationId: orgId, email: remEmail } });
     if (u) {
       const fallbackUserId = userMap["SUPER_ADMIN"] || actorUserId || "usr-super-1";
       await prisma.stockMovement.updateMany({ where: { organizationId: orgId, createdBy: u.id }, data: { createdBy: fallbackUserId } }).catch(() => {});
       await prisma.bill.updateMany({ where: { organizationId: orgId, createdBy: u.id }, data: { createdBy: fallbackUserId } }).catch(() => {});
       await prisma.payment.updateMany({ where: { organizationId: orgId, createdBy: u.id }, data: { createdBy: fallbackUserId } }).catch(() => {});
+      await prisma.liquidatedDamage.updateMany({ where: { organizationId: orgId, createdById: u.id }, data: { createdById: fallbackUserId } }).catch(() => {});
       await prisma.project.updateMany({ where: { organizationId: orgId, managerUserId: u.id }, data: { managerUserId: null } }).catch(() => {});
       await prisma.task.updateMany({ where: { organizationId: orgId, assigneeUserId: u.id }, data: { assigneeUserId: null } }).catch(() => {});
       await prisma.task.updateMany({ where: { organizationId: orgId, completedById: u.id }, data: { completedById: null } }).catch(() => {});
       await prisma.task.updateMany({ where: { organizationId: orgId, verifiedById: u.id }, data: { verifiedById: null } }).catch(() => {});
       await prisma.task.updateMany({ where: { organizationId: orgId, createdBy: u.id }, data: { createdBy: fallbackUserId } }).catch(() => {});
+      await prisma.taskStatusHistory.deleteMany({ where: { changedBy: u.id } }).catch(() => {});
       await prisma.dailySiteReport.updateMany({ where: { organizationId: orgId, createdBy: u.id }, data: { createdBy: fallbackUserId } }).catch(() => {});
+      await prisma.dailyWorkReport.updateMany({ where: { organizationId: orgId, reviewedById: u.id }, data: { reviewedById: null } }).catch(() => {});
       await prisma.auditEvent.updateMany({ where: { organizationId: orgId, actorUserId: u.id }, data: { actorUserId: fallbackUserId } }).catch(() => {});
       await prisma.purchaseOrder.updateMany({ where: { organizationId: orgId, createdBy: u.id }, data: { createdBy: fallbackUserId } }).catch(() => {});
       await prisma.conversation.updateMany({ where: { organizationId: orgId, createdById: u.id }, data: { createdById: fallbackUserId } }).catch(() => {});
-      await prisma.siteDiaryEntry.updateMany({ where: { organizationId: orgId, createdBy: u.id }, data: { createdBy: fallbackUserId } }).catch(() => {});
+      await (prisma as any).siteDiaryEntry?.updateMany({ where: { organizationId: orgId, createdBy: u.id }, data: { createdBy: fallbackUserId } }).catch(() => {});
       await prisma.materialQuotation.updateMany({ where: { organizationId: orgId, createdBy: u.id }, data: { createdBy: fallbackUserId } }).catch(() => {});
       await prisma.materialRequest.updateMany({ where: { organizationId: orgId, requestedById: u.id }, data: { requestedById: fallbackUserId } }).catch(() => {});
       await prisma.materialRequest.updateMany({ where: { organizationId: orgId, reviewedById: u.id }, data: { reviewedById: null } }).catch(() => {});
       await prisma.attendanceSession.updateMany({ where: { organizationId: orgId, createdBy: u.id }, data: { createdBy: fallbackUserId } }).catch(() => {});
       await prisma.attendanceSession.updateMany({ where: { organizationId: orgId, correctedBy: u.id }, data: { correctedBy: null } }).catch(() => {});
-      await prisma.attachment.updateMany({ where: { organizationId: orgId, uploadedBy: u.id }, data: { uploadedBy: fallbackUserId } }).catch(() => {});
+      await prisma.attachment.updateMany({ where: { organizationId: orgId, uploadedById: u.id }, data: { uploadedById: fallbackUserId } }).catch(() => {});
+      await prisma.projectMilestoneUpdate.updateMany({ where: { userId: u.id }, data: { userId: fallbackUserId } }).catch(() => {});
       await prisma.salesReceipt.updateMany({ where: { organizationId: orgId, createdBy: u.id }, data: { createdBy: fallbackUserId } }).catch(() => {});
       await prisma.projectAssignment.updateMany({ where: { assignedById: u.id }, data: { assignedById: fallbackUserId } }).catch(() => {});
       await prisma.conversationParticipant.deleteMany({ where: { userId: u.id } }).catch(() => {});

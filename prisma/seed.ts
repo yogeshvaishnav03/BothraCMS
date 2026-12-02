@@ -53,12 +53,6 @@ async function main() {
       email: "supervisor@buildtrack.pro",
       role: "SITE_SUPERVISOR",
     },
-    {
-      id: "usr-fin-1",
-      name: "Pooja Sharma",
-      email: "finance@buildtrack.pro",
-      role: "ACCOUNTANT",
-    },
   ];
 
   for (const u of users) {
@@ -416,7 +410,7 @@ async function main() {
       dueDate: new Date("2026-10-31T00:00:00Z"),
       totalAmount: 1000000, // ₹10,000 (1,000,000 paise)
       status: "POSTED",
-      createdBy: "usr-fin-1",
+      createdBy: "usr-admin-1",
       lines: {
         create: [
           {
@@ -453,7 +447,7 @@ async function main() {
       status: "POSTED",
       idempotencyKey: "seed-payment-ap-1",
       notes: "Part payment against invoice INV-AP-8801",
-      createdBy: "usr-fin-1",
+      createdBy: "usr-admin-1",
       allocations: {
         create: [
           {
@@ -546,7 +540,6 @@ async function main() {
   console.log("Credentials:");
   console.log("  Admin:       admin@buildtrack.pro       / Password123!");
   console.log("  Supervisor:  supervisor@buildtrack.pro  / Password123!");
-  console.log("  Finance:     finance@buildtrack.pro     / Password123!");
   console.log("-----------------------------------------");
 }
 

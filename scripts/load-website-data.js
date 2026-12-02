@@ -203,8 +203,8 @@ async function loadWebsiteData(options = {}) {
       counts.users++;
     }
 
-    // Purge removed users (Lakashy Bothra and Mohan Lal)
-    const purgeEmails = ["lakashy@buildtrack.pro", "store@buildtrack.pro"];
+    // Purge removed users (Lakashy Bothra, Mohan Lal, and Pooja Sharma)
+    const purgeEmails = ["lakashy@buildtrack.pro", "store@buildtrack.pro", "finance@buildtrack.pro"];
     const fallbackMasterUser = (await prisma.user.findFirst({ where: { role: "SUPER_ADMIN" } }))?.id || "usr-super-1";
     for (const remEmail of purgeEmails) {
       const u = await prisma.user.findFirst({ where: { email: remEmail } });
@@ -213,22 +213,26 @@ async function loadWebsiteData(options = {}) {
         await prisma.stockMovement.updateMany({ where: { createdBy: u.id }, data: { createdBy: fallbackMasterUser } }).catch(() => {});
         await prisma.bill.updateMany({ where: { createdBy: u.id }, data: { createdBy: fallbackMasterUser } }).catch(() => {});
         await prisma.payment.updateMany({ where: { createdBy: u.id }, data: { createdBy: fallbackMasterUser } }).catch(() => {});
+        await prisma.liquidatedDamage.updateMany({ where: { createdById: u.id }, data: { createdById: fallbackMasterUser } }).catch(() => {});
         await prisma.project.updateMany({ where: { managerUserId: u.id }, data: { managerUserId: null } }).catch(() => {});
         await prisma.task.updateMany({ where: { assigneeUserId: u.id }, data: { assigneeUserId: null } }).catch(() => {});
         await prisma.task.updateMany({ where: { completedById: u.id }, data: { completedById: null } }).catch(() => {});
         await prisma.task.updateMany({ where: { verifiedById: u.id }, data: { verifiedById: null } }).catch(() => {});
         await prisma.task.updateMany({ where: { createdBy: u.id }, data: { createdBy: fallbackMasterUser } }).catch(() => {});
+        await prisma.taskStatusHistory.deleteMany({ where: { changedBy: u.id } }).catch(() => {});
         await prisma.dailySiteReport.updateMany({ where: { createdBy: u.id }, data: { createdBy: fallbackMasterUser } }).catch(() => {});
+        await prisma.dailyWorkReport.updateMany({ where: { reviewedById: u.id }, data: { reviewedById: null } }).catch(() => {});
         await prisma.auditEvent.updateMany({ where: { actorUserId: u.id }, data: { actorUserId: fallbackMasterUser } }).catch(() => {});
         await prisma.purchaseOrder.updateMany({ where: { createdBy: u.id }, data: { createdBy: fallbackMasterUser } }).catch(() => {});
         await prisma.conversation.updateMany({ where: { createdById: u.id }, data: { createdById: fallbackMasterUser } }).catch(() => {});
-        await prisma.siteDiaryEntry.updateMany({ where: { createdBy: u.id }, data: { createdBy: fallbackMasterUser } }).catch(() => {});
+        await prisma.siteDiaryEntry?.updateMany({ where: { createdBy: u.id }, data: { createdBy: fallbackMasterUser } }).catch(() => {});
         await prisma.materialQuotation.updateMany({ where: { createdBy: u.id }, data: { createdBy: fallbackMasterUser } }).catch(() => {});
         await prisma.materialRequest.updateMany({ where: { requestedById: u.id }, data: { requestedById: fallbackMasterUser } }).catch(() => {});
         await prisma.materialRequest.updateMany({ where: { reviewedById: u.id }, data: { reviewedById: null } }).catch(() => {});
         await prisma.attendanceSession.updateMany({ where: { createdBy: u.id }, data: { createdBy: fallbackMasterUser } }).catch(() => {});
         await prisma.attendanceSession.updateMany({ where: { correctedBy: u.id }, data: { correctedBy: null } }).catch(() => {});
         await prisma.attachment.updateMany({ where: { uploadedById: u.id }, data: { uploadedById: fallbackMasterUser } }).catch(() => {});
+        await prisma.projectMilestoneUpdate.updateMany({ where: { userId: u.id }, data: { userId: fallbackMasterUser } }).catch(() => {});
         await prisma.salesReceipt.updateMany({ where: { createdBy: u.id }, data: { createdBy: fallbackMasterUser } }).catch(() => {});
         await prisma.projectAssignment.updateMany({ where: { assignedById: u.id }, data: { assignedById: fallbackMasterUser } }).catch(() => {});
         await prisma.conversationParticipant.deleteMany({ where: { userId: u.id } }).catch(() => {});
@@ -785,7 +789,6 @@ async function loadWebsiteData(options = {}) {
     console.log("  • Org Administrator  : admin@buildtrack.pro       /  Password123!");
     console.log("  • Project Manager    : pm@buildtrack.pro          /  Password123!");
     console.log("  • Site Supervisor    : supervisor@buildtrack.pro  /  Password123!");
-    console.log("  • Accountant         : finance@buildtrack.pro     /  Password123!");
     console.log("============================================================\n");
 
     return { success: true, counts, durationSec };

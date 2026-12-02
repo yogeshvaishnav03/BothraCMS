@@ -58,18 +58,6 @@
       "jobTitle": "Chief Site Supervisor",
       "phone": "+91-98290-00005",
       "status": "ACTIVE"
-    },
-    {
-      "id": "usr-fin-1",
-      "organizationId": "1eb45938-3964-41ab-8145-c8ff93c90c73",
-      "name": "Pooja Sharma",
-      "email": "finance@buildtrack.pro",
-      "password": "Password123!",
-      "passwordHash": "$2a$10$DCW0Am1zRxYSO0ywR14nBekY8gBFr7Vs.mDTGJn/mab10lAZ7cYjq",
-      "role": "ACCOUNTANT",
-      "jobTitle": "Chief Financial Officer & Senior Accountant",
-      "phone": "+91-98290-00006",
-      "status": "ACTIVE"
     }
   ],
   "sites": [],
