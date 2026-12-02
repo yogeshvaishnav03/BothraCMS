@@ -1423,6 +1423,7 @@ export default function WorkforcePage() {
       setContractorPhotos([]);
       setContractorPhotoPreviews([]);
       setContractorPhotoError(null);
+      setNotes("");
     }
 
     // Stage Direct Entry
@@ -3864,6 +3865,20 @@ export default function WorkforcePage() {
                         )}
                       </div>
                     )}
+
+                    {/* Contractor Notes / Reason (Optional) */}
+                    <div>
+                      <label className="text-[10px] uppercase font-bold text-slate-500 block mb-1">
+                        Notes / Reason (Optional)
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="Optional notes / reason for contractor team (e.g. Core wall casting, shuttering)"
+                        value={notes}
+                        onChange={(e) => setNotes(e.target.value)}
+                        className="w-full bg-white/90 border border-sky-200 rounded-lg px-3 py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:ring-2 focus:ring-sky-500 focus:outline-none"
+                      />
+                    </div>
 
                     {/* Separate Image Upload for Contractor Workforce */}
                     {renderSectionPhotoUploader("CONTRACTOR")}
