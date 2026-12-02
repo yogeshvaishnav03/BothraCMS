@@ -204,6 +204,7 @@ export default function FinancePage() {
   const [tdsPreview, setTdsPreview] = useState<any>(null);
   const [paymentFile, setPaymentFile] = useState<{ url: string; name: string; fileId?: string } | null>(null);
   const [paymentMaterialFile, setPaymentMaterialFile] = useState<{ url: string; name: string; fileId?: string } | null>(null);
+  const [isAdvancePayment, setIsAdvancePayment] = useState(false);
   const [settlingEntry, setSettlingEntry] = useState<{
     id: string;
     type: "PAYMENT" | "BILL";
@@ -665,6 +666,7 @@ export default function FinancePage() {
         setShowPaymentModal(false);
         setPaymentFile(null);
         setPaymentMaterialFile(null);
+        setIsAdvancePayment(false);
         setShowExpenseModal(false);
         setSettlingEntry(null);
         setShowBillModal(false);
@@ -759,7 +761,7 @@ export default function FinancePage() {
       return;
     }
 
-    if (!paymentMaterialFile?.url) {
+    if (!isAdvancePayment && !paymentMaterialFile?.url) {
       setErrorMessage("Material image is mandatory. Please upload the material photo.");
       setSubmitting(false);
       return;
@@ -771,11 +773,13 @@ export default function FinancePage() {
 
     try {
       const cleanPaidTo = paidToName.trim();
+      const effectiveMaterialFile = isAdvancePayment ? null : paymentMaterialFile;
       let finalNotes = [
+        isAdvancePayment ? "[Advance Payment]" : "",
         cleanPaidTo ? `[Paid to: ${cleanPaidTo}]` : "",
         notes?.trim(),
         paymentFile ? `[Attached Payment Proof: ${paymentFile.name} | ${paymentFile.url}]` : "",
-        paymentMaterialFile ? `[Attached Material Photo: ${paymentMaterialFile.name} | ${paymentMaterialFile.url}]` : "",
+        effectiveMaterialFile ? `[Attached Material Photo: ${effectiveMaterialFile.name} | ${effectiveMaterialFile.url}]` : "",
       ]
         .filter(Boolean)
         .join(" ");
@@ -797,9 +801,10 @@ export default function FinancePage() {
         projectId: targetProjId,
         notes: finalNotes || undefined,
         attachmentFileId: paymentFile?.fileId || undefined,
-        materialAttachmentFileId: paymentMaterialFile?.fileId || undefined,
-        attachmentFileIds: [paymentFile?.fileId, paymentMaterialFile?.fileId].filter(Boolean),
+        materialAttachmentFileId: effectiveMaterialFile?.fileId || undefined,
+        attachmentFileIds: [paymentFile?.fileId, effectiveMaterialFile?.fileId].filter(Boolean),
         requireAttachments: true,
+        isAdvancePayment,
         autoApprove: isUnderThreshold ? true : (isExecutive ? autoApprove : false),
       };
 
@@ -811,7 +816,7 @@ export default function FinancePage() {
         };
       }
 
-      if (selectedBillId) {
+      if (selectedBillId && !isAdvancePayment) {
         payload.allocations = [
           {
             billId: selectedBillId,
@@ -853,6 +858,7 @@ export default function FinancePage() {
         setSettlingEntry(null);
         setPaymentFile(null);
         setPaymentMaterialFile(null);
+        setIsAdvancePayment(false);
         loadData();
       }
     } catch {
@@ -1195,6 +1201,7 @@ export default function FinancePage() {
 
     setPaymentFile(null);
     setPaymentMaterialFile(null);
+    setIsAdvancePayment(false);
     setShowPaymentModal(true);
   }, []);
 
@@ -2639,6 +2646,7 @@ export default function FinancePage() {
                   setErrorMessage(null);
                   setPaymentFile(null);
                   setPaymentMaterialFile(null);
+                  setIsAdvancePayment(false);
                   setShowPaymentModal(true);
                 }}
                 className="inline-flex items-center justify-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs whitespace-nowrap shrink-0 shadow-sm transition-all cursor-pointer"
@@ -4396,6 +4404,7 @@ export default function FinancePage() {
                     setSettlingEntry(null);
                     setPaymentFile(null);
                     setPaymentMaterialFile(null);
+                    setIsAdvancePayment(false);
                   }}
                   className="p-1 text-slate-400 hover:text-slate-600 shrink-0 cursor-pointer"
                 >
@@ -4456,6 +4465,9 @@ export default function FinancePage() {
                           setSelectedPartyId("");
                           setSelectedEmployeeId("");
                           setRecipientName("");
+                          if (t !== "VENDOR" && t !== "CONTRACTOR") {
+                            setIsAdvancePayment(false);
+                          }
                         }}
                         className={`py-1.5 px-1.5 text-xs font-bold rounded-md transition cursor-pointer ${
                           recipientType === t
@@ -4571,6 +4583,33 @@ export default function FinancePage() {
                             }
                             return null;
                           })()}
+
+                          {/* Advance Payment Checkbox for Vendor / Contractor */}
+                          <div className="mt-2.5 p-3 rounded-xl border border-amber-200 bg-amber-50/70">
+                            <label className="flex items-start gap-2.5 cursor-pointer select-none">
+                              <input
+                                type="checkbox"
+                                checked={isAdvancePayment}
+                                onChange={(e) => {
+                                  const checked = e.target.checked;
+                                  setIsAdvancePayment(checked);
+                                  if (checked) {
+                                    setPaymentMaterialFile(null);
+                                    setSelectedBillId("");
+                                  }
+                                }}
+                                className="w-4 h-4 mt-0.5 text-amber-600 rounded border-amber-300 focus:ring-amber-500"
+                              />
+                              <div className="min-w-0">
+                                <span className="text-xs font-bold text-amber-950 block">
+                                  Advance Payment to {recipientType === "VENDOR" ? "Vendor" : "Contractor"}
+                                </span>
+                                <span className="text-[11px] text-amber-800 block mt-0.5">
+                                  Check this when paying an advance before delivery/work. Only Payment Screenshot is required (no Material photo).
+                                </span>
+                              </div>
+                            </label>
+                          </div>
                         </>
                       );
                     })()}
@@ -4743,8 +4782,8 @@ export default function FinancePage() {
                   />
                 </div>
 
-                {/* 8. Bill Allocation if Vendor / Contractor */}
-                {recipientType !== "EMPLOYEE" && recipientType !== "OTHER" && partyBills.length > 0 && (
+                {/* 8. Bill Allocation if Vendor / Contractor (hidden when Advance Payment is checked) */}
+                {!isAdvancePayment && recipientType !== "EMPLOYEE" && recipientType !== "OTHER" && partyBills.length > 0 && (
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
                       Link to an Unpaid Bill (Optional)
@@ -4819,16 +4858,20 @@ export default function FinancePage() {
                   </div>
                 )}
 
-                {/* 9. Mandatory 2 Photos: 1) Payment Proof & 2) Material Photo */}
+                {/* 9. Payment Photo (and Material Photo unless Advance Payment is selected) */}
                 <div className="p-3.5 bg-amber-50/50 rounded-xl border border-amber-300 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-1.5">
                     <span className="text-xs font-black text-amber-950 uppercase tracking-wide flex items-center gap-1.5">
                       <Camera className="w-4 h-4 text-amber-700" />
-                      <span>Upload 2 Photos</span>
-                      <span className="text-rose-600 font-black">* BOTH MANDATORY</span>
+                      <span>{isAdvancePayment ? "Upload Payment Proof" : "Upload 2 Photos"}</span>
+                      <span className="text-rose-600 font-black">
+                        {isAdvancePayment ? "* PAYMENT PHOTO MANDATORY" : "* BOTH MANDATORY"}
+                      </span>
                     </span>
                     <span className="text-[11px] font-bold text-slate-600">
-                      {Number(Boolean(paymentFile)) + Number(Boolean(paymentMaterialFile))}/2 uploaded
+                      {isAdvancePayment
+                        ? `${Number(Boolean(paymentFile))}/1 uploaded`
+                        : `${Number(Boolean(paymentFile)) + Number(Boolean(paymentMaterialFile))}/2 uploaded`}
                     </span>
                   </div>
 
@@ -4847,19 +4890,21 @@ export default function FinancePage() {
                       />
                     </div>
 
-                    <div>
-                      <label className="block text-xs font-bold text-slate-800 uppercase mb-1">
-                        2. Material Photo (Goods / Delivery / Site Photo) <span className="text-rose-600">*</span>
-                      </label>
-                      <FileUpload
-                        value={paymentMaterialFile}
-                        onChange={setPaymentMaterialFile}
-                        entityType="PAYMENT"
-                        projectId={paymentProjectId || selectedProjectId || undefined}
-                        category="PHOTO"
-                        label="Upload Material / Site Delivery Photo *"
-                      />
-                    </div>
+                    {!isAdvancePayment && (
+                      <div>
+                        <label className="block text-xs font-bold text-slate-800 uppercase mb-1">
+                          2. Material Photo (Goods / Delivery / Site Photo) <span className="text-rose-600">*</span>
+                        </label>
+                        <FileUpload
+                          value={paymentMaterialFile}
+                          onChange={setPaymentMaterialFile}
+                          entityType="PAYMENT"
+                          projectId={paymentProjectId || selectedProjectId || undefined}
+                          category="PHOTO"
+                          label="Upload Material / Site Delivery Photo *"
+                        />
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -4891,6 +4936,7 @@ export default function FinancePage() {
                       setSettlingEntry(null);
                       setPaymentFile(null);
                       setPaymentMaterialFile(null);
+                      setIsAdvancePayment(false);
                     }}
                     className="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
                   >
@@ -4898,8 +4944,14 @@ export default function FinancePage() {
                   </button>
                   <button
                     type="submit"
-                    disabled={submitting || !paymentFile || !paymentMaterialFile}
-                    title={!paymentFile || !paymentMaterialFile ? "Both Payment Photo and Material Photo are mandatory" : undefined}
+                    disabled={submitting || !paymentFile || (!isAdvancePayment && !paymentMaterialFile)}
+                    title={
+                      !paymentFile
+                        ? "Payment Photo is mandatory"
+                        : !isAdvancePayment && !paymentMaterialFile
+                        ? "Both Payment Photo and Material Photo are mandatory"
+                        : undefined
+                    }
                     className="px-4 sm:px-5 py-2 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 disabled:text-slate-500 text-white rounded-lg shadow-sm disabled:cursor-not-allowed flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />

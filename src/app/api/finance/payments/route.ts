@@ -30,6 +30,7 @@ const createPaymentSchema = z.object({
   materialAttachmentFileId: z.string().optional(),
   attachmentFileIds: z.array(z.string()).optional(),
   requireAttachments: z.boolean().optional(),
+  isAdvancePayment: z.boolean().optional().default(false),
   autoApprove: z.boolean().optional(),
   tds: z
     .object({
@@ -127,15 +128,24 @@ export async function POST(req: NextRequest) {
     const fileIdsToLink = Array.from(
       new Set(
         [
-          ...(data.attachmentFileIds || []),
+          ...(data.isAdvancePayment ? [] : data.attachmentFileIds || []),
           data.attachmentFileId,
-          data.materialAttachmentFileId,
+          ...(data.isAdvancePayment ? [] : [data.materialAttachmentFileId]),
         ].filter(Boolean) as string[]
       )
     );
 
     if (data.requireAttachments) {
-      if (!data.attachmentFileId || !data.materialAttachmentFileId) {
+      if (!data.attachmentFileId) {
+        return jsonError(
+          data.isAdvancePayment
+            ? "Payment proof photo is mandatory for advance payments."
+            : "Both Payment Photo and Material Photo are mandatory.",
+          "MISSING_REQUIRED_ATTACHMENTS",
+          400
+        );
+      }
+      if (!data.isAdvancePayment && !data.materialAttachmentFileId) {
         return jsonError(
           "Both Payment Photo and Material Photo are mandatory.",
           "MISSING_REQUIRED_ATTACHMENTS",
@@ -170,7 +180,7 @@ export async function POST(req: NextRequest) {
       role: user.role,
       permissions: user.permissions,
       autoApprove: isUnderThreshold ? true : (isStaffSubmission ? false : data.autoApprove),
-      allocations: data.allocations,
+      allocations: data.isAdvancePayment ? undefined : data.allocations,
       tds: data.tds,
     });
 

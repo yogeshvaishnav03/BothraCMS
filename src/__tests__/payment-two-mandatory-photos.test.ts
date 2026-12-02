@@ -184,6 +184,45 @@ describe("Record Payment: Dual Mandatory Photo Uploads (Payment + Material)", ()
     expect(linked.map((a) => a.category)).toEqual(expect.arrayContaining(["RECEIPT", "PHOTO"]));
   });
 
+  it("allows advance payment with only payment photo and links no material photo", async () => {
+    const res = await createPayment(
+      makeReq({
+        partyId: testVendor.id,
+        recipientType: "VENDOR",
+        recipientName: testVendor.name,
+        payingAccount: "HDFC Bank Operating A/C (A/C: ...4421)",
+        approvalQuery: "Advance payment for 680 bags cement",
+        paymentDate: new Date().toISOString(),
+        amount: 18700000,
+        method: "BANK_TRANSFER",
+        referenceNumber: `PAY-ADV-${Date.now()}`,
+        idempotencyKey: `idemp-adv-${Date.now()}`,
+        attachmentFileId: paymentFileId,
+        materialAttachmentFileId: materialFileId,
+        attachmentFileIds: [paymentFileId],
+        requireAttachments: true,
+        isAdvancePayment: true,
+      })
+    );
+
+    expect(res.status).toBe(201);
+    const json = await res.json();
+    expect(json.success).toBe(true);
+    const paymentId = json.data?.payment?.id;
+    expect(paymentId).toBeDefined();
+
+    const linked = await prisma.attachment.findMany({
+      where: { organizationId: testOrgId, paymentId },
+    });
+
+    expect(linked).toHaveLength(1);
+    expect(linked[0].fileId).toBe(paymentFileId);
+    expect(linked[0].category).toBe("RECEIPT");
+
+    const allocCount = await prisma.paymentAllocation.count({ where: { paymentId } });
+    expect(allocCount).toBe(0);
+  });
+
   it("extracts and strips [Paid to: ...] receiver name metadata cleanly", () => {
     const raw = "[Paid to: Ramesh Driver] Delivered at site gate";
     expect(extractPaidTo(raw)).toBe("Ramesh Driver");
