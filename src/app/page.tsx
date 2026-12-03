@@ -540,7 +540,7 @@ export default function DashboardPage() {
       });
 
       const itemLabels = payloadItems
-        .map((it: any) => it.description || materials.find((m) => m.id === it.materialId)?.name)
+        .map((it: any) => it.description || materialCatalog.find((m: any) => m.id === it.materialId)?.name)
         .filter(Boolean)
         .slice(0, 2)
         .join(", ");
