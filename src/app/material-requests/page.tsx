@@ -687,10 +687,11 @@ function NewRequestModal({
             .filter((it) => it.materialId || it.description.trim())
             .map((it) => {
               const mat = materials.find((m) => m.id === it.materialId);
+              const parsedQty = it.quantity === "" || it.quantity === null || it.quantity === undefined ? 0 : Number(it.quantity);
               return {
                 materialId: it.materialId && it.materialId !== "OTHER" ? it.materialId : null,
                 description: it.materialId === "OTHER" || !it.materialId ? it.description : null,
-                quantity: Number(it.quantity),
+                quantity: Number.isFinite(parsedQty) && parsedQty > 0 ? parsedQty : 0,
                 unitCode: mat?.unitCode || it.unitCode || "NOS",
               };
             }),
@@ -812,12 +813,11 @@ function NewRequestModal({
                       type="number"
                       min={0}
                       step="any"
-                      required
                       value={it.quantity}
                       onChange={(e) => setItem(i, { quantity: e.target.value })}
-                      placeholder="Qty"
+                      placeholder="Qty (optional)"
                       className="col-span-10 rounded-lg border border-slate-200 bg-white px-3 py-2 text-right text-sm tabular-nums sm:col-span-5"
-                      aria-label="Quantity"
+                      aria-label="Quantity (optional)"
                     />
                     <button
                       type="button"
@@ -1517,7 +1517,7 @@ function RequestCard({
       {/* Mobile Item Cards */}
       <div className="mt-3 space-y-2 sm:hidden">
         {r.items.map((i: any) => {
-          const enough = i.stockAtSite !== null && i.stockAtSite >= i.quantity;
+          const enough = i.quantity > 0 && i.stockAtSite !== null && i.stockAtSite >= i.quantity;
           const po = i.purchaseOrder;
           const isDelivered = po?.status === "DELIVERED";
           const mat = materials.find((m: any) => m.id === i.materialId);
@@ -1537,7 +1537,7 @@ function RequestCard({
                   {!i.materialId && <div className="text-[10px] text-slate-400">Not in catalogue</div>}
                 </div>
                 <span className="whitespace-nowrap rounded-md bg-white px-2 py-0.5 font-bold tabular-nums text-slate-800 ring-1 ring-slate-200">
-                  Asked {fmtQty(i.quantity)} {i.unitCode}
+                  {i.quantity > 0 ? <>Asked {fmtQty(i.quantity)} {i.unitCode}</> : `Qty optional (${i.unitCode})`}
                 </span>
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
@@ -1551,8 +1551,9 @@ function RequestCard({
                       type="number"
                       min={0}
                       step="any"
-                      value={qty[i.id] ?? String(i.quantity)}
+                      value={qty[i.id] ?? (i.quantity > 0 ? String(i.quantity) : "")}
                       onChange={(e) => setQty({ ...qty, [i.id]: e.target.value })}
+                      placeholder="Enter qty"
                       className="w-20 rounded-md border border-slate-200 bg-white px-2 py-1 text-right text-sm"
                     />
                   </label>
@@ -1627,7 +1628,7 @@ function RequestCard({
           </thead>
           <tbody className="divide-y divide-slate-100">
             {r.items.map((i: any) => {
-              const enough = i.stockAtSite !== null && i.stockAtSite >= i.quantity;
+              const enough = i.quantity > 0 && i.stockAtSite !== null && i.stockAtSite >= i.quantity;
               const po = i.purchaseOrder;
               const isDelivered = po?.status === "DELIVERED";
               const mat = materials.find((m: any) => m.id === i.materialId);
@@ -1646,7 +1647,13 @@ function RequestCard({
                     {!i.materialId && <div className="text-[10px] text-slate-400">Not in catalogue</div>}
                   </td>
                   <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums text-slate-700">
-                    {fmtQty(i.quantity)} <span className="text-[11px] text-slate-400">{i.unitCode}</span>
+                    {i.quantity > 0 ? (
+                      <>
+                        {fmtQty(i.quantity)} <span className="text-[11px] text-slate-400">{i.unitCode}</span>
+                      </>
+                    ) : (
+                      <span className="text-[11px] text-slate-400 italic">Optional ({i.unitCode})</span>
+                    )}
                   </td>
                   <td className={cn("whitespace-nowrap px-3 py-2 text-right tabular-nums", enough ? "font-semibold text-emerald-700" : "text-slate-500")}>
                     {i.stockAtSite === null ? "—" : fmtQty(i.stockAtSite)}
@@ -1657,8 +1664,9 @@ function RequestCard({
                         type="number"
                         min={0}
                         step="any"
-                        value={qty[i.id] ?? String(i.quantity)}
+                        value={qty[i.id] ?? (i.quantity > 0 ? String(i.quantity) : "")}
                         onChange={(e) => setQty({ ...qty, [i.id]: e.target.value })}
+                        placeholder="Qty"
                         className="w-20 rounded-md border border-slate-200 px-1.5 py-1 text-right text-sm"
                         aria-label={`Approved quantity for ${i.description}`}
                       />

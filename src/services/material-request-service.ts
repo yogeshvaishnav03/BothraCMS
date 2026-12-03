@@ -18,7 +18,7 @@ export class MaterialRequestError extends Error {
 export interface RequestItemInput {
   materialId?: string | null;
   description?: string | null;
-  quantity: number;
+  quantity?: number | null;
   unitCode?: string | null;
 }
 
@@ -146,11 +146,12 @@ export class MaterialRequestService {
       if (i.materialId && !material) throw new MaterialRequestError("A material on the list was not found", 404, "NOT_FOUND");
       const description = material?.name || i.description?.trim();
       if (!description) throw new MaterialRequestError("Each line needs a material or a description.");
-      if (!(i.quantity > 0)) throw new MaterialRequestError(`Quantity for ${description} must be more than zero.`);
+      const quantity = typeof i.quantity === "number" && Number.isFinite(i.quantity) ? i.quantity : 0;
+      if (quantity < 0) throw new MaterialRequestError(`Quantity for ${description} cannot be negative.`);
       return {
         materialId: material?.id || null,
         description,
-        quantity: i.quantity,
+        quantity,
         unitCode: material?.unitCode || i.unitCode?.trim() || "NOS",
       };
     });
@@ -198,7 +199,9 @@ export class MaterialRequestService {
       includeAdmins: true,
       type: "MATERIAL_REQUEST",
       title: `${input.priority === "URGENT" ? "URGENT: " : ""}${user.name} needs material for ${project.name}`,
-      message: items.map((i) => `${i.quantity} ${i.unitCode} ${i.description}`).join(", "),
+      message: items
+        .map((i) => (i.quantity > 0 ? `${i.quantity} ${i.unitCode} ${i.description}` : `${i.description} (${i.unitCode})`))
+        .join(", "),
       severity: input.priority === "URGENT" ? "WARNING" : "INFO",
       entityType: "MATERIAL_REQUEST",
       entityId: request!.id,

@@ -589,7 +589,7 @@ export default function ApprovalDetailModal({
                           {it.sku && <span className="block text-[10px] text-slate-400">SKU: {it.sku}</span>}
                         </td>
                         <td className="p-2.5 text-right font-bold text-slate-900 dark:text-slate-100">
-                          {it.quantity}
+                          {it.quantity > 0 ? it.quantity : "—"}
                         </td>
                         <td className="p-2.5 text-right font-bold text-emerald-600 dark:text-emerald-400">
                           {it.approvedQty !== null && it.approvedQty !== undefined ? it.approvedQty : "—"}

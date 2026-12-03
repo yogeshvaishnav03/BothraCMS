@@ -33,7 +33,13 @@ const createSchema = z.object({
       z.object({
         materialId: z.string().nullable().optional(),
         description: z.string().max(300).nullable().optional(),
-        quantity: z.number().positive().max(1e9),
+        quantity: z
+          .number()
+          .min(0)
+          .max(1e9)
+          .nullable()
+          .optional()
+          .transform((v) => v ?? 0),
         unitCode: z.string().max(20).nullable().optional(),
       })
     )

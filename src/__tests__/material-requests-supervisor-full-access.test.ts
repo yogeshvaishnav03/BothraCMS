@@ -275,4 +275,38 @@ describe("Material Requests - Supervisor / Full Access Verification", () => {
     expect(cancelData.success).toBe(true);
     expect(cancelData.data.status).toBe("CANCELLED");
   });
+
+  it("Allows creating a material request without specifying quantity (optional qty) and approving with qty", async () => {
+    const createReq = makeJsonRequest("/api/material-requests", "POST", supervisorToken, {
+      projectId: project.id,
+      items: [
+        { materialId: material.id, unitCode: "TON" },
+        { description: "Binding Wire", quantity: 0, unitCode: "KG" },
+      ],
+    });
+    const createRes = await createRequestHandler(createReq);
+    const createdData = await createRes.json();
+    expect(createRes.status).toBe(201);
+    expect(createdData.success).toBe(true);
+    expect(createdData.data.items).toHaveLength(2);
+    expect(createdData.data.items[0].quantity).toBe(0);
+    expect(createdData.data.items[1].quantity).toBe(0);
+
+    const requestId = createdData.data.id;
+    const item1Id = createdData.data.items[0].id;
+    const item2Id = createdData.data.items[1].id;
+
+    const reviewReq = makeJsonRequest(`/api/material-requests/${requestId}/review`, "POST", supervisorToken, {
+      action: "APPROVE",
+      items: [
+        { id: item1Id, approvedQty: 12 },
+        { id: item2Id, approvedQty: 5 },
+      ],
+    });
+    const reviewRes = await reviewRequestHandler(reviewReq, { params: { id: requestId } });
+    const reviewData = await reviewRes.json();
+    expect(reviewRes.status).toBe(200);
+    expect(reviewData.data.status).toBe("APPROVED");
+    expect(reviewData.data.items[0].approvedQty).toBe(12);
+  });
 });

@@ -501,12 +501,14 @@ export default function DashboardPage() {
 
     const validItems = quickMaterialItems.filter((it) => {
       const hasName = (it.materialId && it.materialId !== "OTHER") || it.description.trim().length > 0;
+      if (!hasName) return false;
+      if (it.quantity.trim() === "") return true;
       const qty = parseFloat(it.quantity);
-      return hasName && !isNaN(qty) && qty > 0;
+      return !isNaN(qty) && qty >= 0;
     });
 
     if (validItems.length === 0) {
-      setQuickMaterialError("Please add at least one material with a quantity greater than 0.");
+      setQuickMaterialError("Please add at least one material (quantity is optional).");
       return;
     }
 
@@ -519,12 +521,15 @@ export default function DashboardPage() {
     setSubmittingQuickMaterial(true);
     try {
       const project = projects.find((p) => p.id === pId);
-      const payloadItems = validItems.map((it) => ({
-        materialId: it.materialId && it.materialId !== "OTHER" ? it.materialId : null,
-        description: it.materialId === "OTHER" || !it.materialId ? it.description.trim() : null,
-        quantity: parseFloat(it.quantity),
-        unitCode: (it.unitCode || "NOS").trim().toUpperCase(),
-      }));
+      const payloadItems = validItems.map((it) => {
+        const parsedQty = it.quantity.trim() === "" ? 0 : parseFloat(it.quantity);
+        return {
+          materialId: it.materialId && it.materialId !== "OTHER" ? it.materialId : null,
+          description: it.materialId === "OTHER" || !it.materialId ? it.description.trim() : null,
+          quantity: !isNaN(parsedQty) && parsedQty > 0 ? parsedQty : 0,
+          unitCode: (it.unitCode || "NOS").trim().toUpperCase(),
+        };
+      });
 
       const res = await submitOrQueue<any>({
         label: `Material request for "${project?.name || "Project"}"`,
@@ -2412,7 +2417,9 @@ export default function DashboardPage() {
                           <div key={idx} className="flex items-center justify-between text-xs gap-2">
                             <span className="text-slate-800 font-medium truncate">• {name}</span>
                             <span className="font-mono font-bold text-slate-900 shrink-0 text-[11px]">
-                              {it.quantity} {it.unitCode || it.material?.unitCode || "NOS"}
+                              {it.quantity > 0
+                                ? `${it.quantity} ${it.unitCode || it.material?.unitCode || "NOS"}`
+                                : `Optional (${it.unitCode || it.material?.unitCode || "NOS"})`}
                             </span>
                           </div>
                         );
@@ -5208,17 +5215,16 @@ export default function DashboardPage() {
 
                           <div>
                             <span className="text-[10px] font-semibold text-slate-600 block mb-0.5">
-                              Quantity *
+                              Quantity (Optional)
                             </span>
                             <input
                               type="number"
-                              min="0.01"
+                              min="0"
                               step="any"
                               value={it.quantity}
                               onChange={(e) => updateQuickMaterialItem(idx, { quantity: e.target.value })}
-                              placeholder="e.g. 10"
+                              placeholder="Optional (e.g. 10)"
                               className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white text-slate-800 focus:outline-none focus:ring-1 focus:ring-amber-500 font-mono"
-                              required
                             />
                           </div>
                         </div>
