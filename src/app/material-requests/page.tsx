@@ -56,6 +56,7 @@ const STATUS: Record<string, { label: string; pill: string }> = {
   APPROVED: { label: "Approved", pill: "bg-blue-50 text-blue-700 ring-blue-200" },
   PARTLY_ORDERED: { label: "Partly ordered", pill: "bg-indigo-50 text-indigo-700 ring-indigo-200" },
   ORDERED: { label: "Ordered", pill: "bg-emerald-50 text-emerald-700 ring-emerald-200" },
+  DELIVERED: { label: "Delivered", pill: "bg-emerald-50 text-emerald-800 ring-emerald-300 font-bold" },
   REJECTED: { label: "Declined", pill: "bg-rose-50 text-rose-700 ring-rose-200" },
   CANCELLED: { label: "Cancelled", pill: "bg-slate-50 text-slate-500 ring-slate-200" },
 };
@@ -956,6 +957,194 @@ function OrderModal({ request, item, vendors, materials, onClose, onDone }: any)
   );
 }
 
+// ── Direct Delivery Without Order Modal ─────────────────────────────────────
+
+function DirectDeliverModal({ request, item, vendors, materials, stores, onClose, onDone }: any) {
+  const defaultQty = item.approvedQty ?? item.quantity;
+  const siteId = request.project?.siteId;
+  const defaultStoreId =
+    item.defaultTargetStore?.id ||
+    stores.find((s: any) => s.siteId === siteId)?.id ||
+    stores[0]?.id ||
+    "";
+
+  const [quantity, setQuantity] = useState(defaultQty > 0 ? String(defaultQty) : "");
+  const [storeId, setStoreId] = useState(defaultStoreId);
+  const [vendorPartyId, setVendorPartyId] = useState("");
+  const [materialId, setMaterialId] = useState(item.materialId || "");
+  const [challanNumber, setChallanNumber] = useState("");
+  const [notes, setNotes] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, []);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const parsedQty = Number(quantity);
+    if (!Number.isFinite(parsedQty) || parsedQty <= 0) {
+      setError("Please enter a delivered quantity greater than zero.");
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    try {
+      onDone(
+        await api(
+          `/api/material-requests/${request.id}/deliver`,
+          post({
+            itemId: item.id,
+            quantity: parsedQty,
+            storeId: storeId || null,
+            vendorPartyId: vendorPartyId || null,
+            materialId: materialId || null,
+            challanNumber: challanNumber.trim() || null,
+            notes: notes.trim() || null,
+          })
+        )
+      );
+    } catch (err: any) {
+      setError(err.message || "Could not mark item delivered.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/60 p-3 pb-safe sm:p-4 backdrop-blur-sm overflow-y-auto animate-fade-in"
+      onClick={onClose}
+    >
+      <form
+        onSubmit={submit}
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-md space-y-4 rounded-2xl bg-white p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] sm:pb-5 shadow-xl max-h-[90dvh] overflow-y-auto animate-scale-in"
+      >
+        <div>
+          <h2 className="flex items-center gap-2 font-display text-lg font-bold text-slate-900">
+            <CheckCircle2 className="h-5 w-5 text-emerald-600" /> Mark Delivered (Without Order)
+          </h2>
+          <p className="text-sm text-slate-500">
+            {item.material?.name || item.description} ({item.unitCode}) · {request.project?.name || "Project"}
+          </p>
+        </div>
+
+        {error && <Alert tone="error">{error}</Alert>}
+
+        {!item.materialId && (
+          <label className="block">
+            <span className="text-xs font-bold text-slate-700">Link to catalogue material (Optional)</span>
+            <select
+              value={materialId}
+              onChange={(e) => setMaterialId(e.target.value)}
+              className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+            >
+              <option value="">Auto-create &ldquo;{item.description}&rdquo; in catalogue</option>
+              {materials.map((m: any) => (
+                <option key={m.id} value={m.id}>
+                  {m.name} ({m.unitCode})
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+
+        <div className="grid grid-cols-2 gap-3">
+          <label className="block">
+            <span className="text-xs font-bold text-slate-700">Delivered Qty ({item.unitCode}) *</span>
+            <input
+              type="number"
+              min={0.01}
+              step="any"
+              required
+              value={quantity}
+              onChange={(e) => setQuantity(e.target.value)}
+              placeholder="e.g. 45"
+              className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm tabular-nums"
+            />
+          </label>
+          <label className="block">
+            <span className="text-xs font-bold text-slate-700">Store / Site Yard</span>
+            <select
+              value={storeId}
+              onChange={(e) => setStoreId(e.target.value)}
+              className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+            >
+              <option value="">Site Default Store</option>
+              {stores.map((s: any) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+
+        <label className="block">
+          <span className="text-xs font-bold text-slate-700">Supplier / Vendor (Optional)</span>
+          <select
+            value={vendorPartyId}
+            onChange={(e) => setVendorPartyId(e.target.value)}
+            className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+          >
+            <option value="">Direct Site Delivery / Local Purchase</option>
+            {vendors.map((v: any) => (
+              <option key={v.id} value={v.id}>
+                {v.name}
+                {v.category ? ` · ${v.category}` : ""}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label className="block">
+          <span className="text-xs font-bold text-slate-700">Challan / Slip No. &amp; Note (Optional)</span>
+          <input
+            type="text"
+            value={challanNumber}
+            onChange={(e) => setChallanNumber(e.target.value)}
+            placeholder="e.g. Challan #CH-204 (Optional)"
+            className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+          />
+          <textarea
+            rows={2}
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            placeholder="Optional delivery note..."
+            className="mt-2 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+          />
+        </label>
+
+        <p className="text-[11px] text-slate-500">
+          This marks the material request delivered and adds the received quantity directly to site store stock without placing a PO.
+        </p>
+
+        <div className="flex justify-end gap-2">
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-xl px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100"
+          >
+            Cancel
+          </button>
+          <button
+            disabled={saving}
+            className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-bold text-white hover:bg-emerald-700 disabled:opacity-50"
+          >
+            {saving && <Loader2 className="h-4 w-4 animate-spin" />} Mark Delivered
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
 // ── Transfer Material Across Stores Modal ──────────────────────────────────
 
 function TransferMaterialModal({
@@ -1323,6 +1512,7 @@ function RequestCard({
   highlight,
   onChange,
   onOrder,
+  onDeliver,
   onTransfer,
   materials = [],
   stores = [],
@@ -1336,6 +1526,7 @@ function RequestCard({
   highlight: boolean;
   onChange: (r: any) => void;
   onOrder: (item: any) => void;
+  onDeliver?: (item: any) => void;
   onTransfer?: (target: { request: any; item: any }) => void;
   materials?: any[];
   stores?: any[];
@@ -1576,7 +1767,8 @@ function RequestCard({
                   </div>
                   {isDelivered ? (
                     <div className="inline-flex items-center gap-1.5 self-start rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-800 ring-1 ring-emerald-300">
-                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" /> Received & Billed
+                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />{" "}
+                      {po.orderNumber?.startsWith("DIR-") ? "Delivered (No PO)" : "Received & Billed"}
                     </div>
                   ) : (
                     <button
@@ -1588,7 +1780,7 @@ function RequestCard({
                   )}
                 </div>
               ) : (canReview || r.canManage || isAdmin) && ["APPROVED", "PARTLY_ORDERED"].includes(r.status) && (i.approvedQty ?? 0) > 0 ? (
-                <div className="flex justify-end border-t border-slate-200/70 pt-2">
+                <div className="flex flex-wrap justify-end gap-2 border-t border-slate-200/70 pt-2">
                   {isAvailableInStock && onTransfer ? (
                     <button
                       type="button"
@@ -1605,6 +1797,16 @@ function RequestCard({
                       className="rounded-lg bg-gradient-brand px-3 py-1.5 text-xs font-bold text-slate-950"
                     >
                       Order
+                    </button>
+                  )}
+                  {onDeliver && (
+                    <button
+                      type="button"
+                      onClick={() => onDeliver(i)}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 text-xs font-bold shadow-2xs transition"
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      <span>Delivered</span>
                     </button>
                   )}
                 </div>
@@ -1723,7 +1925,8 @@ function RequestCard({
                           </div>
                         ) : isDelivered ? (
                           <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-800 ring-1 ring-emerald-300">
-                            <CheckCircle2 className="h-3 w-3 text-emerald-600" /> Received & Billed
+                            <CheckCircle2 className="h-3 w-3 text-emerald-600" />{" "}
+                            {po.orderNumber?.startsWith("DIR-") ? "Delivered (No PO)" : "Received & Billed"}
                           </span>
                         ) : (
                           <div className="inline-flex items-center gap-1.5">
@@ -1748,26 +1951,39 @@ function RequestCard({
                         )}
                       </span>
                     ) : (canReview || r.canManage || isAdmin) && ["APPROVED", "PARTLY_ORDERED"].includes(r.status) && (i.approvedQty ?? 0) > 0 ? (
-                      isAvailableInStock && onTransfer ? (
-                        <button
-                          type="button"
-                          onClick={() => onTransfer({ request: r, item: i })}
-                          className="inline-flex items-center gap-1 rounded-md bg-sky-600 hover:bg-sky-700 active:bg-sky-800 text-white px-2.5 py-1 text-[11px] font-bold shadow-2xs transition cursor-pointer"
-                          title={`In Stock (${fmtQty(totalAvailableStock)} ${i.unitCode} available in Material & Stock). Click to transfer to site store.`}
-                        >
-                          <ArrowRightLeft className="h-3 w-3" />
-                          <span>Transfer Material</span>
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => onOrder(i)}
-                          className="rounded-md bg-gradient-brand px-2.5 py-1 text-[11px] font-bold text-slate-950 hover:opacity-90 transition shadow-2xs cursor-pointer"
-                          title="Out of stock in Material & Stock. Place purchase order with vendor"
-                        >
-                          Order
-                        </button>
-                      )
+                      <div className="inline-flex items-center justify-end gap-1.5">
+                        {isAvailableInStock && onTransfer ? (
+                          <button
+                            type="button"
+                            onClick={() => onTransfer({ request: r, item: i })}
+                            className="inline-flex items-center gap-1 rounded-md bg-sky-600 hover:bg-sky-700 active:bg-sky-800 text-white px-2.5 py-1 text-[11px] font-bold shadow-2xs transition cursor-pointer"
+                            title={`In Stock (${fmtQty(totalAvailableStock)} ${i.unitCode} available in Material & Stock). Click to transfer to site store.`}
+                          >
+                            <ArrowRightLeft className="h-3 w-3" />
+                            <span>Transfer Material</span>
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => onOrder(i)}
+                            className="rounded-md bg-gradient-brand px-2.5 py-1 text-[11px] font-bold text-slate-950 hover:opacity-90 transition shadow-2xs cursor-pointer"
+                            title="Out of stock in Material & Stock. Place purchase order with vendor"
+                          >
+                            Order
+                          </button>
+                        )}
+                        {onDeliver && (
+                          <button
+                            type="button"
+                            onClick={() => onDeliver(i)}
+                            className="inline-flex items-center gap-1 rounded-md bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white px-2.5 py-1 text-[11px] font-bold shadow-2xs transition cursor-pointer"
+                            title="Material delivered directly to site without placing an order"
+                          >
+                            <CheckCircle2 className="h-3 w-3" />
+                            <span>Delivered</span>
+                          </button>
+                        )}
+                      </div>
                     ) : (
                       <span className="text-xs text-slate-300">—</span>
                     )}
@@ -1916,6 +2132,7 @@ export default function MaterialOrderHistoryPage() {
 
   const [showNew, setShowNew] = useState(false);
   const [ordering, setOrdering] = useState<{ request: any; item: any } | null>(null);
+  const [delivering, setDelivering] = useState<{ request: any; item: any } | null>(null);
   const [transferring, setTransferring] = useState<{ request: any; item: any } | null>(null);
   const [receivingOrder, setReceivingOrder] = useState<{ order: any; item: any; request?: any } | null>(null);
   const [pendingDeleteOrder, setPendingDeleteOrder] = useState<any | null>(null);
@@ -2399,6 +2616,7 @@ export default function MaterialOrderHistoryPage() {
                     highlight={highlight === r.id}
                     onChange={replace}
                     onOrder={(item) => setOrdering({ request: r, item })}
+                    onDeliver={(item) => setDelivering({ request: r, item })}
                     onTransfer={(target) => setTransferring(target)}
                     materials={materials}
                     stores={stores}
@@ -2565,6 +2783,25 @@ export default function MaterialOrderHistoryPage() {
                 console.warn("Could not load PO details for notification dispatch", e);
               }
             }
+          }}
+        />
+      )}
+
+      {/* Direct Delivery Without Order Modal */}
+      {delivering && (
+        <DirectDeliverModal
+          request={delivering.request}
+          item={delivering.item}
+          vendors={vendors}
+          materials={materials}
+          stores={stores}
+          onClose={() => setDelivering(null)}
+          onDone={(updated: any) => {
+            setDelivering(null);
+            setNotice("Material marked delivered and stock updated at site store.");
+            replace(updated);
+            load();
+            api<any[]>("/api/materials").then(setMaterials).catch(() => {});
           }}
         />
       )}

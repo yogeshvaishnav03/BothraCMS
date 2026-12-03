@@ -5,6 +5,7 @@ import { createSessionToken, SESSION_COOKIE_NAME } from "@/lib/auth";
 import { GET as listRequestsHandler, POST as createRequestHandler } from "@/app/api/material-requests/route";
 import { POST as reviewRequestHandler } from "@/app/api/material-requests/[id]/review/route";
 import { POST as orderLineHandler } from "@/app/api/material-requests/[id]/order/route";
+import { POST as deliverLineHandler } from "@/app/api/material-requests/[id]/deliver/route";
 import { POST as cancelRequestHandler } from "@/app/api/material-requests/[id]/cancel/route";
 import { POST as approveOrderHandler } from "@/app/api/orders/[id]/approve/route";
 import { POST as rejectOrderHandler } from "@/app/api/orders/[id]/reject/route";
@@ -105,10 +106,13 @@ describe("Material Requests - Supervisor / Full Access Verification", () => {
   afterEach(async () => {
     if (org?.id) {
       await prisma.auditEvent.deleteMany({ where: { organizationId: org.id } });
+      await prisma.stockBalance.deleteMany({ where: { material: { organizationId: org.id } } });
+      await prisma.stockMovement.deleteMany({ where: { organizationId: org.id } });
       await prisma.purchaseOrder.deleteMany({ where: { organizationId: org.id } });
       await prisma.materialRequestItem.deleteMany({ where: { request: { organizationId: org.id } } });
       await prisma.materialRequest.deleteMany({ where: { organizationId: org.id } });
       await prisma.material.deleteMany({ where: { organizationId: org.id } });
+      await prisma.store.deleteMany({ where: { organizationId: org.id } });
       await prisma.party.deleteMany({ where: { organizationId: org.id } });
       await prisma.project.deleteMany({ where: { organizationId: org.id } });
       await prisma.site.deleteMany({ where: { organizationId: org.id } });
@@ -308,5 +312,51 @@ describe("Material Requests - Supervisor / Full Access Verification", () => {
     expect(reviewRes.status).toBe(200);
     expect(reviewData.data.status).toBe("APPROVED");
     expect(reviewData.data.items[0].approvedQty).toBe(12);
+  });
+
+  it("Allows marking an approved line Delivered directly without prior order and updates stock", async () => {
+    const createReq = makeJsonRequest("/api/material-requests", "POST", supervisorToken, {
+      projectId: project.id,
+      items: [{ materialId: material.id, quantity: 45, unitCode: "TON" }],
+    });
+    const createRes = await createRequestHandler(createReq);
+    const createdData = await createRes.json();
+    const requestId = createdData.data.id;
+    const itemId = createdData.data.items[0].id;
+
+    await reviewRequestHandler(
+      makeJsonRequest(`/api/material-requests/${requestId}/review`, "POST", supervisorToken, {
+        action: "APPROVE",
+        items: [{ id: itemId, approvedQty: 45 }],
+      }),
+      { params: { id: requestId } }
+    );
+
+    const deliverReq = makeJsonRequest(`/api/material-requests/${requestId}/deliver`, "POST", supervisorToken, {
+      itemId,
+      quantity: 45,
+      challanNumber: "CH-BAJARI-901",
+      notes: "Material arrived directly on site",
+    });
+    const deliverRes = await deliverLineHandler(deliverReq, { params: { id: requestId } });
+    const deliverData = await deliverRes.json();
+
+    expect(deliverRes.status).toBe(201);
+    expect(deliverData.success).toBe(true);
+    expect(deliverData.data.status).toBe("DELIVERED");
+    expect(deliverData.data.items[0].purchaseOrder?.status).toBe("DELIVERED");
+    expect(deliverData.data.items[0].purchaseOrder?.orderNumber).toMatch(/^DIR-/);
+
+    const movement = await prisma.stockMovement.findFirst({
+      where: { organizationId: org.id, materialId: material.id, referenceDoc: "CH-BAJARI-901" },
+    });
+    expect(movement).not.toBeNull();
+    expect(movement?.quantityDelta).toBe(45);
+    expect(movement?.movementType).toBe("RECEIPT");
+
+    const balance = await prisma.stockBalance.findFirst({
+      where: { materialId: material.id },
+    });
+    expect(balance?.quantityOnHand).toBe(45);
   });
 });

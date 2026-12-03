@@ -571,6 +571,251 @@ export class MaterialRequestService {
     return prisma.materialRequest.findUnique({ where: { id: request.id }, include: requestInclude });
   }
 
+  /** Mark one approved line as delivered directly to site without a prior purchase order. */
+  static async deliverItem(
+    user: UserContext,
+    requestId: string,
+    itemId: string,
+    input: {
+      quantity?: number | null;
+      storeId?: string | null;
+      vendorPartyId?: string | null;
+      materialId?: string | null;
+      unitRate?: number | null;
+      challanNumber?: string | null;
+      notes?: string | null;
+    }
+  ) {
+    const request = await prisma.materialRequest.findFirst({
+      where: { id: requestId, organizationId: user.organizationId },
+      include: { items: true, project: { select: { id: true, name: true, siteId: true } } },
+    });
+    if (!request) throw new MaterialRequestError("Request not found", 404, "NOT_FOUND");
+    if (!(await canManageRequest(user, request.projectId, request.notes))) {
+      throw new MaterialRequestError("Only admins, the project manager, assigned approver or the storekeeper can mark items delivered.", 403, "FORBIDDEN");
+    }
+    if (!["APPROVED", "PARTLY_ORDERED"].includes(request.status)) {
+      throw new MaterialRequestError("Approve the request before marking items delivered.", 409, "NOT_APPROVED");
+    }
+
+    const item = request.items.find((i) => i.id === itemId);
+    if (!item) throw new MaterialRequestError("Line not found", 404, "NOT_FOUND");
+    if (item.purchaseOrderId) throw new MaterialRequestError("This line already has an order or delivery.", 409, "ALREADY_ORDERED");
+
+    const deliveredQty =
+      typeof input.quantity === "number" && input.quantity > 0
+        ? input.quantity
+        : item.approvedQty ?? item.quantity;
+    if (!deliveredQty || deliveredQty <= 0) {
+      throw new MaterialRequestError("Enter a delivered quantity greater than zero.", 422, "INVALID_QUANTITY");
+    }
+
+    // Resolve catalogue material (prefer line's material, then input, then match/create by description)
+    let material = null;
+    const requestedMaterialId = item.materialId || input.materialId;
+    if (requestedMaterialId) {
+      material = await prisma.material.findFirst({
+        where: { id: requestedMaterialId, organizationId: user.organizationId },
+      });
+      if (!material) throw new MaterialRequestError("Material not found", 404, "NOT_FOUND");
+    } else {
+      const cleanName = (item.description || "Direct Site Material").trim();
+      material = await prisma.material.findFirst({
+        where: { organizationId: user.organizationId, name: cleanName, isArchived: false },
+      });
+      if (!material) {
+        const sku = `DIR-${Date.now().toString(36).toUpperCase()}`;
+        material = await prisma.material.create({
+          data: {
+            organizationId: user.organizationId,
+            sku,
+            name: cleanName,
+            unitCode: item.unitCode || "NOS",
+            status: "ACTIVE",
+          },
+        });
+      }
+    }
+
+    // Resolve vendor (optional: fall back to a shared Direct Site Delivery party)
+    let vendor = null;
+    if (input.vendorPartyId) {
+      vendor = await prisma.party.findFirst({
+        where: { id: input.vendorPartyId, organizationId: user.organizationId, isArchived: false },
+      });
+      if (!vendor) throw new MaterialRequestError("Vendor not found", 404, "NOT_FOUND");
+    } else {
+      const directVendorName = "Direct Site Delivery (Without PO)";
+      vendor = await prisma.party.findFirst({
+        where: { organizationId: user.organizationId, name: directVendorName, isArchived: false },
+      });
+      if (!vendor) {
+        vendor = await prisma.party.create({
+          data: {
+            organizationId: user.organizationId,
+            name: directVendorName,
+            partyType: "VENDOR",
+            notes: "System default supplier record for materials delivered directly at site without a purchase order.",
+          },
+        });
+      }
+    }
+
+    // Resolve target site store
+    let store = null;
+    if (input.storeId) {
+      store = await prisma.store.findFirst({
+        where: { id: input.storeId, organizationId: user.organizationId, isArchived: false },
+      });
+      if (!store) throw new MaterialRequestError("Store not found", 404, "NOT_FOUND");
+    } else {
+      store = await prisma.store.findFirst({
+        where: { organizationId: user.organizationId, siteId: request.project.siteId, isArchived: false, status: "ACTIVE" },
+      });
+      if (!store) {
+        store = await prisma.store.findFirst({
+          where: { organizationId: user.organizationId, isArchived: false, status: "ACTIVE" },
+        });
+      }
+      if (!store) {
+        const site = await prisma.site.findUnique({ where: { id: request.project.siteId }, select: { id: true, name: true } });
+        store = await prisma.store.create({
+          data: {
+            organizationId: user.organizationId,
+            siteId: request.project.siteId,
+            name: `${site?.name || "Site"} Site Store`,
+            status: "ACTIVE",
+          },
+        });
+      }
+    }
+
+    const unitRatePaise = input.unitRate && input.unitRate > 0 ? Math.round(input.unitRate * 100) : null;
+    const totalAmount = unitRatePaise ? Math.round(deliveredQty * unitRatePaise) : null;
+    const now = new Date();
+    const deliveryRef = `DIR-${now.toISOString().slice(0, 10).replace(/-/g, "")}-${Math.floor(1000 + Math.random() * 9000)}`;
+    const challan = input.challanNumber?.trim() || deliveryRef;
+    const noteText = input.notes?.trim()
+      ? `${input.notes.trim()} (${request.requestNumber})`
+      : `Delivered directly without prior order (${request.requestNumber})`;
+
+    await prisma.$transaction(async (tx) => {
+      const po = await tx.purchaseOrder.create({
+        data: {
+          organizationId: user.organizationId,
+          orderNumber: deliveryRef,
+          materialId: material.id,
+          vendorPartyId: vendor.id,
+          storeId: store.id,
+          siteId: request.project.siteId,
+          projectId: request.projectId,
+          quantity: deliveredQty,
+          unitCode: material.unitCode || item.unitCode || "NOS",
+          unitRate: unitRatePaise,
+          totalAmount,
+          status: "DELIVERED",
+          approvalQuery: `Direct site delivery for ${request.requestNumber} (${request.project.name})`,
+          approvedBy: `${user.name} (${user.role})`,
+          approvedAt: now,
+          expectedDeliveryDate: now,
+          notes: noteText,
+          createdBy: user.userId,
+        },
+      });
+
+      await tx.materialRequestItem.update({
+        where: { id: item.id },
+        data: {
+          purchaseOrderId: po.id,
+          materialId: material.id,
+          ...(item.approvedQty === null || item.approvedQty <= 0 ? { approvedQty: deliveredQty } : {}),
+        },
+      });
+
+      await tx.stockMovement.create({
+        data: {
+          organizationId: user.organizationId,
+          materialId: material.id,
+          storeId: store.id,
+          movementType: "RECEIPT",
+          quantityDelta: deliveredQty,
+          unitCode: material.unitCode || item.unitCode || "NOS",
+          unitRate: unitRatePaise ?? 0,
+          movementAt: now,
+          vendorPartyId: vendor.id,
+          projectId: request.projectId,
+          referenceDoc: challan,
+          notes: noteText,
+          createdBy: user.userId,
+        },
+      });
+
+      const existingBalance = await tx.stockBalance.findUnique({
+        where: { materialId_storeId: { materialId: material.id, storeId: store.id } },
+      });
+      if (existingBalance) {
+        await tx.stockBalance.update({
+          where: { id: existingBalance.id },
+          data: { quantityOnHand: Math.round((existingBalance.quantityOnHand + deliveredQty) * 1000) / 1000 },
+        });
+      } else {
+        await tx.stockBalance.create({
+          data: {
+            materialId: material.id,
+            storeId: store.id,
+            quantityOnHand: Math.round(deliveredQty * 1000) / 1000,
+          },
+        });
+      }
+
+      const items = await tx.materialRequestItem.findMany({
+        where: { requestId: request.id },
+        include: { purchaseOrder: { select: { status: true } } },
+      });
+      const live = items.filter((it) => (it.approvedQty ?? 0) > 0);
+      const allDelivered = live.length > 0 && live.every((it) => it.purchaseOrder?.status === "DELIVERED");
+      const nextReqStatus = allDelivered ? "DELIVERED" : nextStatus(items);
+
+      await tx.materialRequest.update({
+        where: { id: request.id },
+        data: { status: nextReqStatus },
+      });
+
+      await tx.auditEvent.create({
+        data: {
+          organizationId: user.organizationId,
+          actorUserId: user.userId,
+          action: "MATERIAL_REQUEST_DIRECT_DELIVERY",
+          entityType: "MATERIAL_REQUEST",
+          entityId: request.id,
+          afterJson: JSON.stringify({
+            deliveryRef,
+            material: material.name,
+            quantity: deliveredQty,
+            store: store.name,
+            vendor: vendor.name,
+            challan,
+          }),
+          reason: `Marked ${deliveredQty} ${material.unitCode} of ${material.name} delivered directly without order for ${request.requestNumber}`,
+        },
+      });
+    });
+
+    await notifyPeople({
+      organizationId: user.organizationId,
+      actorUserId: user.userId,
+      userIds: [request.requestedById],
+      type: "MATERIAL_REQUEST",
+      title: `${material.name} delivered at site`,
+      message: `${deliveredQty} ${material.unitCode || item.unitCode} marked delivered to ${store.name} for ${request.requestNumber} (${deliveryRef}).`,
+      entityType: "MATERIAL_REQUEST",
+      entityId: request.id,
+      href: `/material-requests?id=${request.id}`,
+    });
+
+    return prisma.materialRequest.findUnique({ where: { id: request.id }, include: requestInclude });
+  }
+
   static async cancel(user: UserContext, requestId: string) {
     const request = await prisma.materialRequest.findFirst({ where: { id: requestId, organizationId: user.organizationId } });
     if (!request) throw new MaterialRequestError("Request not found", 404, "NOT_FOUND");
