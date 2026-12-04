@@ -46,7 +46,7 @@ export async function GET(req: NextRequest) {
             // Sanitize sensitive password hash from user records
             if (modelKey.toLowerCase() === "user") {
               tables[modelKey] = records.map((u: any) => {
-                const { password, ...rest } = u;
+                const { passwordHash: _passwordHash, ...rest } = u;
                 return rest;
               });
             } else {

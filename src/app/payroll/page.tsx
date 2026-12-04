@@ -212,7 +212,6 @@ function AdvanceModal({ people, onClose, onSaved }: { people: any[]; onClose: ()
 }
 
 function SalaryMobileCard({ s, canEdit, onSaved }: { s: any; canEdit: boolean; onSaved: (staff: any[]) => void }) {
-  if (s.role === "SUPER_ADMIN" || s.name?.toLowerCase().includes("super admin")) return null;
   const [salary, setSalary] = useState(s.monthlySalary ? String(s.monthlySalary / 100) : "");
   const [pf, setPf] = useState<boolean>(s.pfApplicable);
   const [esi, setEsi] = useState<boolean>(s.esiApplicable);
@@ -223,6 +222,7 @@ function SalaryMobileCard({ s, canEdit, onSaved }: { s: any; canEdit: boolean; o
   const [pan, setPan] = useState(s.pan || "");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  if (s.role === "SUPER_ADMIN" || s.name?.toLowerCase().includes("super admin")) return null;
   const dirty =
     toPaise(salary) !== s.monthlySalary ||
     pf !== s.pfApplicable ||
@@ -434,7 +434,6 @@ function WorkerMobileCard({ w, canEdit, onSaved }: { w: any; canEdit: boolean; o
 }
 
 function SalaryRow({ s, canEdit, onSaved }: { s: any; canEdit: boolean; onSaved: (staff: any[]) => void }) {
-  if (s.role === "SUPER_ADMIN" || s.name?.toLowerCase().includes("super admin")) return null;
   const [salary, setSalary] = useState(s.monthlySalary ? String(s.monthlySalary / 100) : "");
   const [pf, setPf] = useState<boolean>(s.pfApplicable);
   const [esi, setEsi] = useState<boolean>(s.esiApplicable);
@@ -445,6 +444,7 @@ function SalaryRow({ s, canEdit, onSaved }: { s: any; canEdit: boolean; onSaved:
   const [pan, setPan] = useState(s.pan || "");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  if (s.role === "SUPER_ADMIN" || s.name?.toLowerCase().includes("super admin")) return null;
   const dirty =
     toPaise(salary) !== s.monthlySalary ||
     pf !== s.pfApplicable ||

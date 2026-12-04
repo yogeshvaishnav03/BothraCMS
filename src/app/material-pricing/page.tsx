@@ -25,7 +25,7 @@ import {
   Layers,
 } from "lucide-react";
 
-export const COMMON_MATERIAL_UNITS = [
+const COMMON_MATERIAL_UNITS = [
   { code: "BAG", label: "BAG (Bags — 50kg Cement, Putty, Adhesives)" },
   { code: "TON", label: "TON / MT (Metric Tonnes — TMT Steel, Rebar, Bulk)" },
   { code: "KG", label: "KG (Kilograms — Binding Wire, Nails, Hardware)" },
@@ -329,42 +329,36 @@ export default function MaterialPricingPage() {
         {/* Page Header */}
         <PageHeader
           title="Material Pricing & Vendor Comparison Sheet"
-          description="Compare multi-vendor rate sheets, landing costs (with GST & freight), and identify the lowest market rates."
-          breadcrumbs={[
-            { label: "Dashboard", href: "/" },
-            { label: "Materials", href: "/materials" },
-            { label: "Material Pricing" },
-          ]}
-          actions={
-            <div className="flex items-center gap-2">
-              <button
-                onClick={fetchQuotations}
-                disabled={loading}
-                className="inline-flex items-center gap-2 px-3 py-2 text-sm font-medium rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition-colors"
-                title="Refresh Pricing"
-              >
-                <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
-                <span className="hidden sm:inline">Refresh</span>
-              </button>
-              <button
-                onClick={() => setShowAddModal(true)}
-                className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition-colors"
-              >
-                <Plus className="w-4 h-4" />
-                Add Quotation
-              </button>
-            </div>
-          }
-        />
+          subtitle="Compare multi-vendor rate sheets, landing costs (with GST & freight), and identify the lowest market rates."
+        >
+          <div className="flex items-center gap-2">
+            <button
+              onClick={fetchQuotations}
+              disabled={loading}
+              className="inline-flex items-center gap-2 px-3 py-2 text-sm font-medium rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition-colors"
+              title="Refresh Pricing"
+            >
+              <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
+              <span className="hidden sm:inline">Refresh</span>
+            </button>
+            <button
+              onClick={() => setShowAddModal(true)}
+              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition-colors"
+            >
+              <Plus className="w-4 h-4" />
+              Add Quotation
+            </button>
+          </div>
+        </PageHeader>
 
         {error && (
-          <Alert variant="error" title="Notice" onClose={() => setError(null)}>
+          <Alert tone="error" title="Notice" onDismiss={() => setError(null)}>
             {error}
           </Alert>
         )}
 
         {successMsg && (
-          <Alert variant="success" title="Success" onClose={() => setSuccessMsg(null)}>
+          <Alert tone="success" title="Success" onDismiss={() => setSuccessMsg(null)}>
             {successMsg}
           </Alert>
         )}

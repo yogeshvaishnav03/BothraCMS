@@ -77,8 +77,8 @@ export async function notifyTaskAssigned(params: {
     id: string;
     title: string;
     priority: string;
-    taskType?: string;
-    project?: { name: string; code?: string; site?: { name: string; code?: string } | null } | null;
+    taskType?: string | null;
+    project?: { name: string; code?: string | null; site?: { name: string; code?: string | null } | null } | null;
   };
 }): Promise<number> {
   if (!params.assigneeUserId || params.assigneeUserId === params.actorUser.id) return 0;

@@ -46,7 +46,7 @@ export async function GET(req: NextRequest) {
             select: { partyId: true, amount: true },
           });
         } else {
-          allDamages = await prisma.$queryRawUnsafe(
+          allDamages = await prisma.$queryRawUnsafe<any[]>(
             `SELECT "partyId", "amount" FROM "LiquidatedDamage" WHERE "organizationId" = ? AND "status" = 'APPLIED'`,
             user.organizationId
           ).catch(() => []);

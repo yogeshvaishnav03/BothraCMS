@@ -33,8 +33,8 @@ export async function GET(
     const pureId = rawFileId.replace(/\.[^/.]+$/, "");
     const fileId = pureId;
 
-    // 1. Check Attachment model (by pureId, rawFileId, id, or diskFileName)
-    let attachment = await prisma.attachment.findFirst({
+    // 1. Check Attachment model (within caller's org, or globally for SUPER_ADMIN)
+    const attachment = await prisma.attachment.findFirst({
       where: {
         ...(user.role !== "SUPER_ADMIN" ? { organizationId: user.organizationId } : {}),
         OR: [
@@ -48,22 +48,6 @@ export async function GET(
       },
     });
 
-    // If not found in user's direct org, search globally if user is Admin or participant in chat
-    if (!attachment) {
-      attachment = await prisma.attachment.findFirst({
-        where: {
-          OR: [
-            { fileId: rawFileId },
-            { fileId: pureId },
-            { id: rawFileId },
-            { id: pureId },
-            { diskFileName: rawFileId },
-            { diskFileName: { contains: pureId } },
-          ],
-        },
-      });
-    }
-
     let diskFileName: string | null = null;
     let originalName: string = "document";
     let mimeType: string = "application/octet-stream";
@@ -71,37 +55,15 @@ export async function GET(
     let chatMsg: any = null;
 
     if (attachment) {
-      let isAllowedChatParticipant = false;
-      if (attachment.category.toUpperCase() === "CHAT" || attachment.entityType.toUpperCase() === "CHAT") {
-        const participant = await prisma.conversationParticipant.findFirst({
-          where: {
-            userId: user.userId,
-            conversation: {
-              OR: [
-                { id: attachment.entityId || "" },
-                { messages: { some: { OR: [
-                  { id: attachment.entityId || "" },
-                  { imageUrl: `/api/uploads/${rawFileId}` },
-                  { imageUrl: `/api/uploads/${pureId}` },
-                  { imageUrl: rawFileId },
-                  { imageUrl: pureId },
-                  { imageUrl: { contains: pureId } },
-                ] } } },
-              ],
-            },
-          },
-        });
-        isAllowedChatParticipant = Boolean(participant);
-      }
-
       const isSameOrg = attachment.organizationId === user.organizationId;
-      const isAdmin = user.role === "SUPER_ADMIN" || isOrgOwnerOrAdmin(user);
+      const isSuperAdmin = user.role === "SUPER_ADMIN";
+      const isSameOrgAdmin = isSameOrg && isOrgOwnerOrAdmin(user);
 
-      if (!isSameOrg && !isAdmin && !isAllowedChatParticipant) {
+      if (!isSameOrg && !isSuperAdmin) {
         return jsonError("Document not found or outside organization scope", "NOT_FOUND", 404);
       }
 
-      if (attachment.isArchived && user.role !== "SUPER_ADMIN" && !isOrgOwnerOrAdmin(user)) {
+      if (attachment.isArchived && !isSuperAdmin && !isSameOrgAdmin) {
         return jsonError("Document not found or outside organization scope", "NOT_FOUND", 404);
       }
 
@@ -125,10 +87,12 @@ export async function GET(
       }
 
       // Check financial permission if file is an invoice/bill/payment
-      // The person who uploaded the receipt or cash expense bill may always view their own upload.
+      // The person who uploaded an out-of-pocket cash expense receipt may view their own upload.
       if (FINANCIAL_CATEGORIES.has(attachment.category.toUpperCase())) {
-        const isOwner = attachment.uploadedById === user.userId;
-        if (!isOwner) {
+        const isSelfExpenseReceipt =
+          attachment.entityType.toUpperCase() === "EXPENSE" &&
+          attachment.uploadedById === user.userId;
+        if (!isSelfExpenseReceipt) {
           requireFinanceRead(user);
         }
         isConfidential = true;
@@ -156,7 +120,7 @@ export async function GET(
             },
           },
         });
-        if (!convParticipant && user.role !== "SUPER_ADMIN" && !isOrgOwnerOrAdmin(user)) {
+        if (!convParticipant && user.role !== "SUPER_ADMIN") {
           return jsonError("Access denied: You are not a participant in this conversation", "FORBIDDEN", 403);
         }
       }
@@ -230,9 +194,13 @@ export async function GET(
             (p: any) => p.userId === user.userId
           );
           const isSameOrg = chatMsg.conversation.organizationId === user.organizationId;
-          const isAdmin = user.role === "SUPER_ADMIN" || isOrgOwnerOrAdmin(user);
+          const isSuperAdmin = user.role === "SUPER_ADMIN";
 
-          if (!isParticipant && !isAdmin && !isSameOrg) {
+          if (!isSameOrg && !isSuperAdmin) {
+            return jsonError("Document not found or outside organization scope", "NOT_FOUND", 404);
+          }
+
+          if (!isParticipant && !isSuperAdmin) {
             return jsonError("Access denied: You are not a participant in this conversation", "FORBIDDEN", 403);
           }
 

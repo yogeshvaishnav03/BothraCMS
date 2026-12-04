@@ -9,6 +9,8 @@
     "start": "node scripts/prepare-db.js && next start",
     "clean": "node -e \"const fs=require('fs');['.next','out','build'].forEach(d=>{if(fs.existsSync(d))fs.rmSync(d,{recursive:true,force:true})});console.log('Cleaned build cache.');\"",
     "lint": "next lint",
+    "typecheck": "tsc --noEmit",
+    "health:check": "node scripts/health-check.js",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "prisma:push": "prisma db push",
@@ -19,6 +21,7 @@
     "test:e2e": "playwright test",
     "db:backup": "node scripts/db-backup.js",
     "db:restore": "node scripts/db-restore.js",
+    "db:restore:json": "node scripts/db-restore-json.js",
     "db:load-data": "node scripts/load-website-data.js",
     "db:seed:website": "node scripts/load-website-data.js",
     "admin:bootstrap": "tsx scripts/create-super-admin.ts"

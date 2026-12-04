@@ -840,13 +840,11 @@ export class WorkforceHeadcountService {
       }
 
       // 3. Fallback to latest historical WorkforceHeadcount snapshot for this contractor
-      const latestHeadcount = await prisma.workforceHeadcount.findFirst({
+      const qLower = query.toLowerCase();
+      const recentSnapshots = await prisma.workforceHeadcount.findMany({
         where: {
           organizationId,
-          contractorName: {
-            contains: query,
-            mode: "insensitive",
-          },
+          contractorName: { not: null },
           OR: [
             { skilledRate: { gt: 0 } },
             { maleRate: { gt: 0 } },
@@ -854,7 +852,11 @@ export class WorkforceHeadcountService {
           ],
         },
         orderBy: [{ date: "desc" }, { createdAt: "desc" }],
+        take: 100,
       });
+      const latestHeadcount = recentSnapshots.find((s) =>
+        (s.contractorName || "").toLowerCase().includes(qLower)
+      );
 
       if (latestHeadcount && (latestHeadcount.skilledRate > 0 || latestHeadcount.maleRate > 0 || latestHeadcount.femaleRate > 0)) {
         return {

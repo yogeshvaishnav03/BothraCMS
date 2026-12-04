@@ -56,7 +56,7 @@ export async function POST(
       referenceNumber: data.referenceNumber,
       deductionDate: data.deductionDate ? new Date(data.deductionDate) : new Date(),
       notes: data.notes,
-      userId: user.id,
+      userId: user.userId,
       role: user.role,
     });
 

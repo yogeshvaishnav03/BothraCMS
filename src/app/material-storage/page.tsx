@@ -9,7 +9,6 @@ import SearchableSelect from "@/components/ui/SearchableSelect";
 import { useActiveSite } from "@/hooks/useActiveSite";
 import { resolveInitialMenuDate, useActiveDateSync } from "@/hooks/useActiveDate";
 import { istDateKey } from "@/lib/ist-date";
-import { useAppSession } from "@/components/providers/AppSessionProvider";
 import { formatQuantity } from "@/lib/formatters";
 import { getMaterialStoreQty, pickBestDispatchStoreId, DispatchStockBalance } from "@/lib/dispatch-store";
 import {
@@ -109,7 +108,6 @@ interface UserOption {
 }
 
 export default function MaterialStoragePage() {
-  const { session } = useAppSession();
   const { activeSiteId } = useActiveSite();
 
   const [loading, setLoading] = useState(true);
@@ -545,61 +543,55 @@ export default function MaterialStoragePage() {
         {/* Header */}
         <PageHeader
           title="Material Storage & Contractor Dispatches"
-          description="Track warehouse storage levels, record materials provided to contractors, and manage site returns."
-          breadcrumbs={[
-            { label: "Dashboard", href: "/" },
-            { label: "Materials", href: "/materials" },
-            { label: "Material Storage" },
-          ]}
-          actions={
-            <div className="flex items-center gap-2">
-              <button
-                onClick={fetchMovements}
-                disabled={loading}
-                className="inline-flex items-center gap-2 px-3 py-2 text-sm font-medium rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition-colors"
-                title="Refresh Storage Records"
-              >
-                <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
-                <span className="hidden sm:inline">Refresh</span>
-              </button>
-              <button
-                onClick={() => {
-                  setReturnForm({
-                    issueId: "",
-                    materialId: "",
-                    storeId: "",
-                    projectId: "",
-                    quantity: "",
-                    returnedByName: "",
-                    notes: "",
-                    movementAt: todayStr,
-                  });
-                  setShowReturnModal(true);
-                }}
-                className="inline-flex items-center gap-2 px-3.5 py-2 text-sm font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition-colors"
-              >
-                <RotateCcw className="w-4 h-4" />
-                Return Material
-              </button>
-              <button
-                onClick={() => setShowIssueModal(true)}
-                className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-lg bg-amber-600 hover:bg-amber-700 text-white shadow-sm transition-colors"
-              >
-                <PackageMinus className="w-4 h-4" />
-                Provide to Contractor
-              </button>
-            </div>
-          }
-        />
+          subtitle="Track warehouse storage levels, record materials provided to contractors, and manage site returns."
+        >
+          <div className="flex items-center gap-2">
+            <button
+              onClick={fetchMovements}
+              disabled={loading}
+              className="inline-flex items-center gap-2 px-3 py-2 text-sm font-medium rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition-colors"
+              title="Refresh Storage Records"
+            >
+              <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
+              <span className="hidden sm:inline">Refresh</span>
+            </button>
+            <button
+              onClick={() => {
+                setReturnForm({
+                  issueId: "",
+                  materialId: "",
+                  storeId: "",
+                  projectId: "",
+                  quantity: "",
+                  returnedByName: "",
+                  notes: "",
+                  movementAt: todayStr,
+                });
+                setShowReturnModal(true);
+              }}
+              className="inline-flex items-center gap-2 px-3.5 py-2 text-sm font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition-colors"
+            >
+              <RotateCcw className="w-4 h-4" />
+              Return Material
+            </button>
+            <button
+              onClick={() => setShowIssueModal(true)}
+              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-lg bg-amber-600 hover:bg-amber-700 text-white shadow-sm transition-colors"
+            >
+              <PackageMinus className="w-4 h-4" />
+              Provide to Contractor
+            </button>
+          </div>
+        </PageHeader>
 
         {error && (
-          <Alert variant="error" title="Storage Operation Notice" onClose={() => setError(null)}>
+          <Alert tone="error" title="Storage Operation Notice" onDismiss={() => setError(null)}>
             {error}
           </Alert>
         )}
 
         {successMsg && (
-          <Alert variant="success" title="Success" onClose={() => setSuccessMsg(null)}>
+          <Alert tone="success" title="Success" onDismiss={() => setSuccessMsg(null)}>
             {successMsg}
           </Alert>
         )}

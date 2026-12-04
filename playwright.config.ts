@@ -45,5 +45,18 @@ export default defineConfig({
         isMobile: true,
       },
     },
+    {
+      name: "webkit",
+      use: {
+        ...devices["Desktop Safari"],
+        viewport: { width: 1280, height: 720 },
+      },
+    },
+    {
+      name: "mobile-safari",
+      use: {
+        ...devices["iPhone 14"],
+      },
+    },
   ],
 });

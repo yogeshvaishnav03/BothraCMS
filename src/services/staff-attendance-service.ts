@@ -109,7 +109,7 @@ export class StaffAttendanceService {
     if (existing.checkOutAt?.getTime() === now.getTime()) return existing;
     if (existing.checkOutAt) throw new StaffAttendanceError("You have already checked out today.");
     const hours = hoursBetween(existing.checkInAt, now) ?? 0;
-    let resolvedStatus: StaffStatus = existing.status;
+    let resolvedStatus: StaffStatus = existing.status as StaffStatus;
     // Calculate shift status:
     // < 3 hours -> ABSENT
     // >= 3 hours and < 7 hours -> HALF_DAY

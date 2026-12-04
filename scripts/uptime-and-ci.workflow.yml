@@ -1,0 +1,52 @@
+name: CI & Health Uptime Monitor
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    # Poll production /api/health every 15 minutes
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+jobs:
+  verify:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npx prisma generate
+      - run: npm run lint
+      - run: npx tsc --noEmit
+
+  uptime-poll:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    env:
+      APP_URL: ${{ vars.APP_URL || secrets.APP_URL }}
+      ERROR_ALERT_WEBHOOK_URL: ${{ secrets.ERROR_ALERT_WEBHOOK_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Poll /api/health
+        run: |
+          if [ -z "$APP_URL" ]; then
+            echo "APP_URL secret/variable is not set; skipping remote uptime probe."
+            exit 0
+          fi
+          if ! node scripts/health-check.js "$APP_URL"; then
+            if [ -n "$ERROR_ALERT_WEBHOOK_URL" ]; then
+              curl -fsS -X POST "$ERROR_ALERT_WEBHOOK_URL" \
+                -H "Content-Type: application/json" \
+                -d "{\"text\":\"[ALERT] Bothra CMS health check failed for $APP_URL/api/health\"}" || true
+            fi
+            exit 1
+          fi

@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { prisma } from "@/lib/db";
-import { parsePartyGst, parsePartyTax } from "@/app/parties/page";
+import { parsePartyGst, parsePartyTax } from "@/lib/party-tax";
 
 describe("Party Tax: Contractor TDS vs Vendor GST", () => {
   const testOrgId = `test-org-tax-${Date.now()}`;

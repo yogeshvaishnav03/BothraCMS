@@ -17,6 +17,7 @@ export type Permission =
   | "tasks:read"
   | "tasks:write"
   | "inventory:read"
+  | "inventory:write"
   | "inventory:receipt"
   | "inventory:issue"
   | "inventory:transfer"
@@ -43,6 +44,7 @@ export const ALL_PERMISSIONS: readonly Permission[] = [
   "tasks:read",
   "tasks:write",
   "inventory:read",
+  "inventory:write",
   "inventory:receipt",
   "inventory:issue",
   "inventory:transfer",

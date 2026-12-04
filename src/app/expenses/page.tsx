@@ -2016,7 +2016,7 @@ export default function ExpensesPage() {
                 <span>Delete Expense</span>
               </div>
               <p className="text-xs text-slate-600">
-                Are you sure you want to delete the expense <strong className="text-slate-900">"{cleanExpenseTitle(deletingExpense.title)}"</strong> for <strong className="text-slate-900">{formatCurrency(deletingExpense.amountPaise ?? (deletingExpense.amount ? Math.round(deletingExpense.amount * 100) : 0))}</strong>?
+                Are you sure you want to delete the expense <strong className="text-slate-900">&ldquo;{cleanExpenseTitle(deletingExpense.title)}&rdquo;</strong> for <strong className="text-slate-900">{formatCurrency(deletingExpense.amountPaise ?? (deletingExpense.amount ? Math.round(deletingExpense.amount * 100) : 0))}</strong>?
               </p>
               <p className="text-[11px] text-slate-400">
                 This record and its attached receipt photo will be permanently removed.

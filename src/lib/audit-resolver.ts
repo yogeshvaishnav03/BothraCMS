@@ -241,7 +241,7 @@ export async function resolveAuditEntities(
     }),
     prisma.workforceMember.findMany({
       where: { id: { in: candidateIds }, organizationId },
-      select: { id: true, name: true, trade: true },
+      select: { id: true, name: true, workerType: true },
     }),
     prisma.attachment.findMany({
       where: {
@@ -268,7 +268,7 @@ export async function resolveAuditEntities(
     }),
     prisma.dailySiteReport.findMany({
       where: { id: { in: candidateIds }, organizationId },
-      select: { id: true, reportDate: true, site: { select: { name: true } } },
+      select: { id: true, reportDate: true, project: { select: { name: true, site: { select: { name: true } } } } },
     }),
   ]);
 
@@ -353,7 +353,7 @@ export async function resolveAuditEntities(
       nameMap[w.id.toLowerCase()] = {
         name: w.name,
         type: "Worker",
-        subtext: w.trade || undefined,
+        subtext: w.workerType || undefined,
       };
     }
   }
@@ -414,7 +414,7 @@ export async function resolveAuditEntities(
       nameMap[r.id.toLowerCase()] = {
         name: `Daily Report: ${r.reportDate}`,
         type: "Daily Site Report",
-        subtext: r.site?.name || undefined,
+        subtext: r.project?.site?.name || r.project?.name || undefined,
       };
     }
   }

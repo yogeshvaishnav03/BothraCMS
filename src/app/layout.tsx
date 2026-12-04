@@ -4,6 +4,7 @@ import { LanguageProvider } from "@/lib/i18n";
 import { AppSessionProvider } from "@/components/providers/AppSessionProvider";
 import { ServiceWorkerRegister } from "@/components/pwa/ServiceWorkerRegister";
 import { GoogleFontsLoader } from "@/components/pwa/GoogleFontsLoader";
+import { ClientErrorTracker } from "@/components/providers/ClientErrorTracker";
 
 export const metadata: Metadata = {
   title: "Bothra CMS — Construction & Site Operations",
@@ -52,6 +53,7 @@ export default function RootLayout({
       </head>
       <body className="min-h-dvh flex flex-col">
         <GoogleFontsLoader />
+        <ClientErrorTracker />
         <AppSessionProvider>
           <LanguageProvider>
             <ServiceWorkerRegister />

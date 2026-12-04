@@ -364,7 +364,7 @@ export default function ApprovalsWidget({
           </div>
 
           <button
-            onClick={fetchApprovals}
+            onClick={() => fetchApprovals()}
             disabled={loading}
             className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
             title="Refresh Queue"
@@ -446,7 +446,7 @@ export default function ApprovalsWidget({
           <div className="text-rose-600 font-semibold">{loadError}</div>
           <button
             type="button"
-            onClick={fetchApprovals}
+            onClick={() => fetchApprovals()}
             className="px-3 py-1 bg-slate-900 text-white rounded-lg text-xs font-bold hover:bg-slate-800 transition cursor-pointer"
           >
             Retry

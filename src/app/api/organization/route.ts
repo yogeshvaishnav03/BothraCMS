@@ -89,7 +89,7 @@ export async function GET(req: NextRequest) {
     }
 
     const userRole = resolveCanonicalRole(user.role);
-    const isAdmin = userRole === "SUPER_ADMIN" || userRole === "ORG_ADMIN" || user.role === "ADMIN";
+    const isAdmin = userRole === "SUPER_ADMIN" || userRole === "ORG_ADMIN" || (user.role as string) === "ADMIN";
 
     // WhatsApp, SMS, Razorpay and VAPID push private keys stay on the server.
     const { messaging: _messaging, payments: _payments, push: _push, ...settings } = parsedSettings as any;
@@ -116,7 +116,7 @@ export async function PATCH(req: NextRequest) {
     if (!user) return jsonError("Unauthorized", "UNAUTHORIZED", 401);
 
     const userRole = resolveCanonicalRole(user.role);
-    const isAdmin = userRole === "SUPER_ADMIN" || userRole === "ORG_ADMIN" || user.role === "ADMIN";
+    const isAdmin = userRole === "SUPER_ADMIN" || userRole === "ORG_ADMIN" || (user.role as string) === "ADMIN";
     if (!isAdmin) {
       return jsonError("Forbidden: Only Company Admin or Super Admin can modify company details", "FORBIDDEN", 403);
     }

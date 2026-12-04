@@ -14,12 +14,10 @@ if (process.env.NODE_ENV === "production" && !isBuildPhase && !process.env.SESSI
 const nextConfig = {
   reactStrictMode: true,
   eslint: {
-    // Prevent unescaped character or lint formatting warnings from failing Vercel production deployment
-    ignoreDuringBuilds: true,
+    ignoreDuringBuilds: false,
   },
   typescript: {
-    // Prevent compile-time typecheck warnings from blocking production Vercel deployment
-    ignoreBuildErrors: true,
+    ignoreBuildErrors: false,
   },
   async rewrites() {
     return [

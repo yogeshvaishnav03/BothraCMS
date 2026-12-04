@@ -206,7 +206,7 @@ export async function DELETE(req: NextRequest) {
     const id = searchParams.get("id");
 
     if (!id) {
-      return jsonError("Quotation ID is required", 400);
+      return jsonError("Quotation ID is required", "BAD_REQUEST", 400);
     }
 
     const quotation = await prisma.materialQuotation.findFirst({
@@ -214,7 +214,7 @@ export async function DELETE(req: NextRequest) {
     });
 
     if (!quotation) {
-      return jsonError("Quotation not found", 404);
+      return jsonError("Quotation not found", "NOT_FOUND", 404);
     }
 
     await prisma.materialQuotation.update({

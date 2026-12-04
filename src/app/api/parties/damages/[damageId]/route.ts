@@ -25,7 +25,7 @@ export async function PATCH(
       organizationId: user.organizationId,
       id: params.damageId,
       waiveReason: data.waiveReason,
-      userId: user.id,
+      userId: user.userId,
       role: user.role,
     });
 
@@ -50,7 +50,7 @@ export async function DELETE(
       organizationId: user.organizationId,
       id: params.damageId,
       waiveReason,
-      userId: user.id,
+      userId: user.userId,
       role: user.role,
     });
 

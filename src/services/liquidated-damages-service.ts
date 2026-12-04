@@ -1,6 +1,5 @@
 import { prisma } from "@/lib/db";
 import { roundPaise } from "@/lib/financial-math";
-import { UserContext } from "@/lib/server-auth";
 
 export interface RecordDamageInput {
   organizationId: string;

@@ -631,7 +631,6 @@ export class MaterialRequestService {
             sku,
             name: cleanName,
             unitCode: item.unitCode || "NOS",
-            status: "ACTIVE",
           },
         });
       }

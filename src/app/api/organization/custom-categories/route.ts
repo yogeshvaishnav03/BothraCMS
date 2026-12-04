@@ -91,9 +91,9 @@ export async function POST(req: NextRequest) {
     const canonicalRole = resolveCanonicalRole(user.role);
     const hasAccess =
       ALLOWED_CREATE_ROLES.has(user.role) ||
-      ALLOWED_CREATE_ROLES.has(canonicalRole) ||
+      Boolean(canonicalRole && ALLOWED_CREATE_ROLES.has(canonicalRole)) ||
       canUser(user, "finance:write") ||
-      canUser(user, "settings:write");
+      canUser(user, "org:settings");
 
     if (!hasAccess) {
       return jsonError("You are not authorized to add custom categories", "FORBIDDEN", 403);
@@ -189,7 +189,7 @@ export async function DELETE(req: NextRequest) {
     const canonicalRole = resolveCanonicalRole(user.role);
     if (
       !["SUPER_ADMIN", "ORG_ADMIN", "ACCOUNTANT"].includes(user.role) &&
-      !["SUPER_ADMIN", "ORG_ADMIN", "ACCOUNTANT"].includes(canonicalRole)
+      (!canonicalRole || !["SUPER_ADMIN", "ORG_ADMIN", "ACCOUNTANT"].includes(canonicalRole))
     ) {
       return jsonError("Only Admin or Accountant can delete custom categories", "FORBIDDEN", 403);
     }
