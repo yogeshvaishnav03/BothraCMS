@@ -1241,24 +1241,45 @@ export default function DayBookPage() {
       .finally(() => setLoading(false));
   };
 
-  // Fetch unpaid bills when paymentPartyId changes
+  // Reset selected bill when switching party
   useEffect(() => {
-    if (paymentPartyId) {
-      fetch(`/api/finance/bills?partyId=${paymentPartyId}&status=PENDING_PAYMENT,PARTIALLY_PAID`)
-        .then((r) => r.json())
-        .then((res) => {
-          if (res.success && Array.isArray(res.data)) {
-            setPendingPartyBills(res.data.filter((b: any) => (b.outstandingAmount || b.totalAmount) > 0));
-          } else {
-            setPendingPartyBills([]);
-          }
-        })
-        .catch(() => setPendingPartyBills([]));
-    } else {
-      setPendingPartyBills([]);
-    }
     setSelectedPaymentBillId("");
   }, [paymentPartyId]);
+
+  // Fetch unpaid bills for selected party (refresh when party or Payment modal opens / dayData changes)
+  useEffect(() => {
+    if (!paymentPartyId) {
+      setPendingPartyBills([]);
+      return;
+    }
+
+    let cancelled = false;
+    fetch(`/api/finance/bills?partyId=${encodeURIComponent(paymentPartyId)}&status=POSTED,CHALLAN&_t=${Date.now()}`, {
+      cache: "no-store",
+    })
+      .then((r) => r.json())
+      .then((res) => {
+        if (cancelled) return;
+        if (res.success && Array.isArray(res.data)) {
+          setPendingPartyBills(
+            res.data.filter(
+              (b: any) =>
+                (b.status !== "CHALLAN" || (b.totalAmount && b.totalAmount > 0)) &&
+                (b.outstandingAmount ?? b.totalAmount) > 0
+            )
+          );
+        } else {
+          setPendingPartyBills([]);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setPendingPartyBills([]);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [paymentPartyId, showLogModal, modalMode, dayData]);
 
   useEffect(() => {
     setMounted(true);

@@ -70,7 +70,15 @@ export async function GET(req: NextRequest) {
       where.isArchived = false;
     }
     if (statusParam) {
-      where.status = statusParam;
+      const statuses = statusParam
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+      if (statuses.length > 1) {
+        where.status = { in: statuses };
+      } else if (statuses.length === 1) {
+        where.status = statuses[0];
+      }
     } else {
       where.status = { in: ["POSTED", "CHALLAN"] };
     }
