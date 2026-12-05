@@ -570,8 +570,8 @@ export default function ApprovalDetailModal({
                 )}
               </div>
 
-              <div className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
-                <table className="w-full text-left text-xs">
+              <div className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-x-auto compact-table">
+                <table className="w-full min-w-[520px] text-left text-xs">
                   <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-slate-500 font-semibold">
                     <tr>
                       <th className="p-2.5">Material Description</th>
@@ -664,8 +664,8 @@ export default function ApprovalDetailModal({
                 <span>Settled Vendor Invoices / Bills ({d.bills.length})</span>
               </h3>
 
-              <div className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
-                <table className="w-full text-left text-xs">
+              <div className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-x-auto compact-table">
+                <table className="w-full min-w-[520px] text-left text-xs">
                   <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-slate-500 font-semibold">
                     <tr>
                       <th className="p-2.5">Bill Number</th>

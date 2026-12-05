@@ -2351,12 +2351,12 @@ export default function WorkforcePage() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2 self-start sm:self-auto w-full sm:w-auto">
+          <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto w-full sm:w-auto">
             {canWrite && (
               <button
                 type="button"
                 onClick={openCreateWorkerModal}
-                className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3.5 h-9 bg-slate-900 hover:bg-slate-800 text-amber-400 font-bold rounded-xl text-xs shadow-sm transition transform active:scale-98 cursor-pointer whitespace-nowrap shrink-0"
+                className="flex-1 sm:flex-initial min-w-0 flex items-center justify-center gap-1.5 px-3 h-9 bg-slate-900 hover:bg-slate-800 text-amber-400 font-bold rounded-xl text-xs shadow-sm transition transform active:scale-98 cursor-pointer whitespace-nowrap"
                 title="Register a new skilled worker, artisan, or trade specialist"
               >
                 <UserPlus className="w-4 h-4 text-amber-400 shrink-0" />
@@ -2367,7 +2367,7 @@ export default function WorkforcePage() {
             {canWrite && (
               <button
                 onClick={() => openUploadModal()}
-                className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-4 h-9 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black rounded-xl text-xs shadow-sm transition transform active:scale-98 cursor-pointer whitespace-nowrap shrink-0"
+                className="flex-1 sm:flex-initial min-w-0 flex items-center justify-center gap-1.5 px-3.5 h-9 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black rounded-xl text-xs shadow-sm transition transform active:scale-98 cursor-pointer whitespace-nowrap"
                 title="Supervisor: Upload daily site worker count"
               >
                 <Plus className="w-4 h-4 shrink-0" />
@@ -2495,10 +2495,10 @@ export default function WorkforcePage() {
           </div>
 
           {/* Tab Switcher */}
-          <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-xl text-xs font-bold w-full xl:w-auto shrink-0 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-1 p-1 bg-slate-100 rounded-xl text-[11px] sm:text-xs font-bold w-full xl:w-auto shrink-0">
             <button
               onClick={() => setActiveTab("headcount")}
-              className={`flex-1 xl:flex-initial whitespace-nowrap shrink-0 px-3 py-1.5 rounded-lg transition text-center ${
+              className={`flex-1 xl:flex-initial whitespace-nowrap px-2.5 sm:px-3 py-1.5 rounded-lg transition text-center ${
                 activeTab === "headcount"
                   ? "bg-white text-slate-900 shadow-2xs"
                   : "text-slate-600 hover:text-slate-900"
@@ -2508,7 +2508,7 @@ export default function WorkforcePage() {
             </button>
             <button
               onClick={() => setActiveTab("roster")}
-              className={`flex-1 xl:flex-initial whitespace-nowrap shrink-0 px-3 py-1.5 rounded-lg transition text-center ${
+              className={`flex-1 xl:flex-initial whitespace-nowrap px-2.5 sm:px-3 py-1.5 rounded-lg transition text-center ${
                 activeTab === "roster"
                   ? "bg-white text-slate-900 shadow-2xs"
                   : "text-slate-600 hover:text-slate-900"
@@ -3014,16 +3014,6 @@ export default function WorkforcePage() {
                   Named trade specialists registered with wage rates and employee codes.
                 </p>
               </div>
-
-              {canWrite && (
-                <button
-                  onClick={openCreateWorkerModal}
-                  className="flex w-full sm:w-auto items-center justify-center gap-1.5 px-3.5 py-2.5 sm:py-2 bg-slate-900 hover:bg-slate-800 text-amber-400 font-bold rounded-xl text-xs transition"
-                >
-                  <UserPlus className="w-3.5 h-3.5 shrink-0" />
-                  <span>Register Worker</span>
-                </button>
-              )}
             </div>
 
             <ExcelTableToolbar
@@ -3131,47 +3121,45 @@ export default function WorkforcePage() {
                 excelWorkers.paginatedData.map((w) => (
                   <div key={`wk-card-${w.id}`} className="p-4 bg-white rounded-xl border border-slate-200/90 shadow-xs space-y-2.5">
                     <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <div className="font-bold text-slate-900 text-sm truncate">{w.name}</div>
-                        <div className="text-[11px] font-mono text-slate-400">{w.employeeCode}</div>
+                      <div className="min-w-0 flex-1">
+                        <div className="font-bold text-slate-900 text-sm break-words leading-snug">{w.name}</div>
+                        <div className="text-[11px] font-mono text-slate-400 mt-0.5">{w.employeeCode}</div>
                       </div>
-                      <div className="flex items-center gap-2 shrink-0">
-                        <div className="text-right">
-                          <span className="font-mono text-xs font-bold text-slate-800 whitespace-nowrap block">
-                            {w.dailyWageRate ? `₹${(w.dailyWageRate / 100).toLocaleString("en-IN")}/day` : "—"}
-                          </span>
-                          {(w.maleHelperWageRate || w.femaleHelperWageRate) && (
-                            <span className="font-mono text-[10px] text-slate-500 whitespace-nowrap block">
-                              {[
-                                w.maleHelperWageRate ? `M: ₹${(w.maleHelperWageRate / 100).toLocaleString("en-IN")}` : null,
-                                w.femaleHelperWageRate ? `F: ₹${(w.femaleHelperWageRate / 100).toLocaleString("en-IN")}` : null,
-                              ]
-                                .filter(Boolean)
-                                .join(" · ")}
-                            </span>
-                          )}
+                      {canWrite && (
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => openEditWorkerModal(w)}
+                            title={`Edit ${w.name}`}
+                            className="p-1.5 rounded-lg ring-1 ring-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-100 inline-flex items-center justify-center transition"
+                          >
+                            <Edit2 className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteWorker(w)}
+                            title={`Delete ${w.name}`}
+                            className="p-1.5 rounded-lg ring-1 ring-rose-200 text-rose-600 hover:text-rose-700 hover:bg-rose-50 inline-flex items-center justify-center transition"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
                         </div>
-                        {canWrite && (
-                          <div className="flex items-center gap-1.5 shrink-0">
-                            <button
-                              type="button"
-                              onClick={() => openEditWorkerModal(w)}
-                              title={`Edit ${w.name}`}
-                              className="p-1.5 rounded-lg ring-1 ring-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-100 inline-flex items-center justify-center transition"
-                            >
-                              <Edit2 className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteWorker(w)}
-                              title={`Delete ${w.name}`}
-                              className="p-1.5 rounded-lg ring-1 ring-rose-200 text-rose-600 hover:text-rose-700 hover:bg-rose-50 inline-flex items-center justify-center transition"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        )}
-                      </div>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                      <span className="font-mono font-bold text-slate-800 whitespace-nowrap">
+                        {w.dailyWageRate ? `₹${(w.dailyWageRate / 100).toLocaleString("en-IN")}/day` : "—"}
+                      </span>
+                      {(w.maleHelperWageRate || w.femaleHelperWageRate) && (
+                        <span className="font-mono text-[11px] text-slate-500 whitespace-nowrap">
+                          {[
+                            w.maleHelperWageRate ? `M: ₹${(w.maleHelperWageRate / 100).toLocaleString("en-IN")}` : null,
+                            w.femaleHelperWageRate ? `F: ₹${(w.femaleHelperWageRate / 100).toLocaleString("en-IN")}` : null,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </span>
+                      )}
                     </div>
                     <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs">
                       <div className="flex flex-wrap items-center gap-1.5 min-w-0">

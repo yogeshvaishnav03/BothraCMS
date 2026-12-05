@@ -333,29 +333,29 @@ export default function ApprovalsWidget({
   });
 
   return (
-    <div className={`bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-xs space-y-4 ${className}`}>
+    <div className={`bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-xs space-y-4 overflow-hidden ${className}`}>
       {showHeader && (
-        <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
-          <div className="flex items-center gap-2">
-            <div className="p-2 rounded-lg bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400">
+        <div className="flex items-start justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
+          <div className="flex items-start gap-2.5 min-w-0">
+            <div className="p-2 rounded-lg bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5">
               <ShieldCheck className="w-5 h-5" />
             </div>
-            <div>
-              <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2 flex-wrap">
+            <div className="min-w-0 space-y-1">
+              <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5 flex-wrap">
                 <span>{isApprover ? "Pending Approvals Queue" : "My Requests & Approval Status"}</span>
                 {pendingItems.length > 0 && (
-                  <span className="text-xs bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300 font-bold px-2 py-0.5 rounded-full">
+                  <span className="text-xs bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300 font-bold px-2 py-0.5 rounded-full whitespace-nowrap">
                     {pendingItems.length} Pending
                   </span>
                 )}
                 {rejectedItems.length > 0 && (
-                  <span className="text-xs bg-rose-100 text-rose-800 dark:bg-rose-900/50 dark:text-rose-300 font-bold px-2 py-0.5 rounded-full flex items-center gap-1">
-                    <XCircle className="w-3.5 h-3.5" />
+                  <span className="text-xs bg-rose-100 text-rose-800 dark:bg-rose-900/50 dark:text-rose-300 font-bold px-2 py-0.5 rounded-full inline-flex items-center gap-1 whitespace-nowrap">
+                    <XCircle className="w-3.5 h-3.5 shrink-0" />
                     {rejectedItems.length} Rejected
                   </span>
                 )}
               </h3>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-slate-500 leading-snug">
                 {isApprover
                   ? "Review and authorize expenditures, material orders, and change requests"
                   : "Real-time verification status, payment decisions, and audit feedback from leadership"}
@@ -366,7 +366,7 @@ export default function ApprovalsWidget({
           <button
             onClick={() => fetchApprovals()}
             disabled={loading}
-            className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0"
             title="Refresh Queue"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
@@ -490,14 +490,14 @@ export default function ApprovalsWidget({
                 }`}
                 title="Click to view full details"
               >
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="flex flex-col gap-2.5">
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-semibold text-sm text-slate-900 dark:text-slate-100 group-hover:text-amber-600 dark:group-hover:text-amber-400 transition-colors">
+                      <span className="font-semibold text-sm text-slate-900 dark:text-slate-100 group-hover:text-amber-600 dark:group-hover:text-amber-400 transition-colors break-words">
                         {item.title}
                       </span>
                       <span
-                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider ${
+                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider shrink-0 ${
                           item.type === "PAYMENT"
                             ? "bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300"
                             : item.type === "EXPENSE"
@@ -512,16 +512,16 @@ export default function ApprovalsWidget({
                         {item.type.replace(/_/g, " ")}
                       </span>
                       {item.amountRupees > 0 && (
-                        <span className="font-bold text-sm text-slate-900 dark:text-slate-100">
+                        <span className="font-bold text-sm text-slate-900 dark:text-slate-100 whitespace-nowrap">
                           ₹{item.amountRupees.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
                         </span>
                       )}
                     </div>
 
                     {Boolean(item.query && stripAssignedTag(item.query)) && (
-                      <div className="text-xs bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/60 p-2 rounded-lg text-amber-900 dark:text-amber-200 mt-1 flex items-start gap-1.5">
+                      <div className="text-xs bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/60 p-2 rounded-lg text-amber-900 dark:text-amber-200 mt-1 flex items-start gap-1.5 min-w-0">
                         <span className="font-semibold shrink-0">Note / Reason:</span>
-                        <span className="truncate">{stripAssignedTag(item.query)}</span>
+                        <span className="min-w-0 flex-1 break-words">{stripAssignedTag(item.query)}</span>
                       </div>
                     )}
 
@@ -540,7 +540,7 @@ export default function ApprovalsWidget({
                       </div>
                     )}
 
-                    <div className="text-xs text-slate-500 mt-1 flex items-center gap-2 flex-wrap">
+                    <div className="text-xs text-slate-500 mt-1 flex items-center gap-x-2 gap-y-0.5 flex-wrap">
                       <span>{item.siteName} &bull; {item.projectName}</span>
                       <span>&bull; By: {item.requestedBy} ({item.requestedByRole})</span>
                     </div>
@@ -548,7 +548,7 @@ export default function ApprovalsWidget({
 
                   {/* Status Badge or Approver Actions */}
                   <div
-                    className="flex items-center gap-2 shrink-0"
+                    className="flex flex-wrap items-center gap-1.5 w-full"
                     onClick={(e) => e.stopPropagation()}
                   >
                     <button
@@ -557,10 +557,10 @@ export default function ApprovalsWidget({
                         e.stopPropagation();
                         setSelectedItem(item);
                       }}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-amber-700 dark:text-amber-300 bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/50 dark:hover:bg-amber-900/60 rounded-lg border border-amber-200/80 dark:border-amber-800/70 transition-colors shadow-2xs cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-amber-700 dark:text-amber-300 bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/50 dark:hover:bg-amber-900/60 rounded-lg border border-amber-200/80 dark:border-amber-800/70 transition-colors shadow-2xs cursor-pointer whitespace-nowrap"
                       title="View full details"
                     >
-                      <Eye className="w-3.5 h-3.5 text-amber-500" />
+                      <Eye className="w-3.5 h-3.5 text-amber-500 shrink-0" />
                       <span>View Details</span>
                     </button>
 
@@ -575,14 +575,14 @@ export default function ApprovalsWidget({
                           setCommentText("");
                         }
                       }}
-                      className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg border transition-colors shadow-2xs cursor-pointer ${
+                      className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg border transition-colors shadow-2xs cursor-pointer whitespace-nowrap ${
                         commentingId === item.id
                           ? "bg-blue-600 text-white border-blue-600"
                           : "text-blue-700 dark:text-blue-300 bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/40 dark:hover:bg-blue-900/60 border-blue-200/80 dark:border-blue-800/70"
                       }`}
                       title="Ask a question or view comments"
                     >
-                      <MessageSquare className="w-3.5 h-3.5" />
+                      <MessageSquare className="w-3.5 h-3.5 shrink-0" />
                       <span>
                         {item.comments && item.comments.length > 0
                           ? `Comments (${item.comments.length})`
@@ -592,47 +592,48 @@ export default function ApprovalsWidget({
 
                     {isApprover && isPending ? (
                       rejectingId === item.id ? (
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex flex-wrap items-center gap-1.5 w-full pt-1">
                           <input
                             type="text"
                             placeholder="Reason for rejection..."
                             value={rejectReason}
                             onChange={(e) => setRejectReason(e.target.value)}
-                            className="px-2 py-1 text-xs rounded border border-rose-300 dark:border-rose-800 bg-white dark:bg-slate-800"
+                            className="flex-1 min-w-[140px] px-2.5 py-1.5 text-xs rounded-lg border border-rose-300 dark:border-rose-800 bg-white dark:bg-slate-800"
                           />
                           <button
                             onClick={() => handleAction(item, "REJECT", rejectReason)}
                             disabled={actionLoading === item.id}
-                            className="px-2.5 py-1 text-xs font-bold rounded bg-rose-600 text-white hover:bg-rose-700 cursor-pointer"
+                            className="px-2.5 py-1.5 text-xs font-bold rounded-lg bg-rose-600 text-white hover:bg-rose-700 cursor-pointer whitespace-nowrap shrink-0"
                           >
                             Confirm
                           </button>
                           <button
                             onClick={() => setRejectingId(null)}
-                            className="p-1 text-slate-400 hover:text-slate-600 cursor-pointer"
+                            className="p-1.5 text-slate-400 hover:text-slate-600 cursor-pointer shrink-0"
+                            aria-label="Cancel rejection"
                           >
                             <X className="w-4 h-4" />
                           </button>
                         </div>
                       ) : (
-                        <div className="flex items-center gap-1.5">
+                        <>
                           <button
                             onClick={() => handleAction(item, "APPROVE")}
                             disabled={actionLoading === item.id}
-                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-2xs transition-colors disabled:opacity-50 cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-2xs transition-colors disabled:opacity-50 cursor-pointer whitespace-nowrap"
                           >
-                            <Check className="w-3.5 h-3.5" />
-                            Approve
+                            <Check className="w-3.5 h-3.5 shrink-0" />
+                            <span>Approve</span>
                           </button>
                           <button
                             onClick={() => setRejectingId(item.id)}
                             disabled={actionLoading === item.id}
-                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer whitespace-nowrap"
                           >
-                            <X className="w-3.5 h-3.5" />
-                            Reject
+                            <X className="w-3.5 h-3.5 shrink-0" />
+                            <span>Reject</span>
                           </button>
-                        </div>
+                        </>
                       )
                     ) : (
                       <div className="flex items-center gap-2 flex-wrap">
@@ -784,7 +785,7 @@ export default function ApprovalsWidget({
                         if (!commentText.trim() || commentSubmittingId === item.id) return;
                         void handleAddComment(item, commentText).catch(() => {});
                       }}
-                      className="flex items-center gap-2"
+                      className="flex items-center gap-2 min-w-0 w-full"
                     >
                       <input
                         type="text"
@@ -796,14 +797,14 @@ export default function ApprovalsWidget({
                             : "Reply to Super Admin / clarification..."
                         }
                         disabled={commentSubmittingId === item.id}
-                        className="flex-1 px-2.5 py-1.5 text-xs rounded-lg border border-blue-200 dark:border-blue-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        className="flex-1 min-w-0 w-full px-2.5 py-1.5 text-xs rounded-lg border border-blue-200 dark:border-blue-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
                       />
                       <button
                         type="submit"
                         disabled={commentSubmittingId === item.id || !commentText.trim()}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-bold rounded-lg bg-blue-600 hover:bg-blue-700 text-white disabled:opacity-50 cursor-pointer shrink-0"
+                        className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-bold rounded-lg bg-blue-600 hover:bg-blue-700 text-white disabled:opacity-50 cursor-pointer shrink-0 whitespace-nowrap"
                       >
-                        <Send className="w-3.5 h-3.5" />
+                        <Send className="w-3.5 h-3.5 shrink-0" />
                         <span>{commentSubmittingId === item.id ? "Sending..." : "Send"}</span>
                       </button>
                     </form>

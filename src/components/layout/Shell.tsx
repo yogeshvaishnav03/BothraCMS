@@ -4,6 +4,7 @@ import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { PushToggle } from "@/components/layout/PushToggle";
 import { NotificationBanner } from "@/components/layout/NotificationBanner";
+import { StickyTableScroller } from "@/components/ui/StickyTableScroller";
 import { unsubscribeCurrentDevicePush } from "@/lib/push-client";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -1004,6 +1005,7 @@ export default function Shell({ children }: ShellProps) {
 
       {/* Main Content Area */}
       <main
+        id="app-main-content"
         className={`app-main flex-1 min-w-0 ${
           isChatPage
             ? "flex flex-col min-h-0 overflow-hidden pb-[calc(5.25rem+env(safe-area-inset-bottom,0px))] lg:pb-6"
@@ -1552,6 +1554,7 @@ export default function Shell({ children }: ShellProps) {
 
       {/* Global Interactive Quick Action Launcher (Speed Dial FAB & Keyboard Shortcut Alt+Q) */}
       <div className="print:hidden no-print">
+        <StickyTableScroller />
         <QuickActionLauncher
           currentUser={user}
           activeSiteId={activeSiteId}

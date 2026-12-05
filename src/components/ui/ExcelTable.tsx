@@ -2665,7 +2665,7 @@ export default function ExcelTable<T = any>({
   const isDark = theme === "darkHeader";
 
   return (
-    <div className={`bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs md:min-h-[400px] ${className}`}>
+    <div className={`bg-white rounded-2xl border border-slate-200 overflow-x-clip shadow-xs md:min-h-[400px] ${className}`}>
       {/* Top Excel Toolbar */}
       {showToolbar && (
         <ExcelTableToolbar

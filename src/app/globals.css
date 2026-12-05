@@ -37,7 +37,7 @@
     background-image:
       radial-gradient(1200px 600px at 100% -10%, rgb(245 158 11 / 0.07), transparent 60%),
       radial-gradient(900px 500px at -10% 10%, rgb(99 102 241 / 0.05), transparent 60%);
-    overflow-x: hidden;
+    overflow-x: clip;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
 
@@ -58,6 +58,10 @@
   textarea {
     border-color: var(--hairline-strong);
     transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+  }
+  select {
+    max-width: 100%;
+    min-width: 0;
   }
   input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):hover,
   select:hover,
@@ -174,10 +178,16 @@
     background: rgb(245 158 11 / 0.25);
   }
 
-  /* Slim, quiet scrollbars */
-  * {
-    scrollbar-width: thin;
-    scrollbar-color: #c7cede transparent;
+  /* Slim, quiet scrollbars (standard properties scoped to browsers without ::-webkit-scrollbar so Chromium/Safari keep custom track sizing) */
+  @supports not selector(::-webkit-scrollbar) {
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: #c7cede transparent;
+    }
+    .overflow-x-auto:has(table) {
+      scrollbar-width: auto;
+      scrollbar-color: #94a3b8 #f1f5f9;
+    }
   }
   *::-webkit-scrollbar {
     width: 8px;
@@ -191,6 +201,30 @@
   }
   *::-webkit-scrollbar-track {
     background: transparent;
+  }
+
+  /* Data table horizontal scrollers must always display a clear, high-contrast draggable scrollbar */
+  .overflow-x-auto:has(table) {
+    touch-action: pan-x pan-y;
+  }
+  .overflow-x-auto:has(table)::-webkit-scrollbar {
+    width: 12px;
+    height: 12px;
+  }
+  .overflow-x-auto:has(table)::-webkit-scrollbar-track {
+    background: #f1f5f9;
+    border-top: 1px solid #e2e8f0;
+  }
+  .overflow-x-auto:has(table)::-webkit-scrollbar-thumb {
+    background: #94a3b8;
+    border-radius: 999px;
+    border: 2px solid #f1f5f9;
+  }
+  .overflow-x-auto:has(table)::-webkit-scrollbar-thumb:hover {
+    background: #64748b;
+  }
+  .overflow-x-auto:has(table)::-webkit-scrollbar-thumb:active {
+    background: #475569;
   }
 }
 
