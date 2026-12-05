@@ -2356,7 +2356,7 @@ export default function WorkforcePage() {
               <button
                 type="button"
                 onClick={openCreateWorkerModal}
-                className="flex-1 sm:flex-initial min-w-0 flex items-center justify-center gap-1.5 px-3 h-9 bg-slate-900 hover:bg-slate-800 text-amber-400 font-bold rounded-xl text-xs shadow-sm transition transform active:scale-98 cursor-pointer whitespace-nowrap"
+                className="flex-none flex items-center justify-center gap-1.5 px-3 h-9 bg-slate-900 hover:bg-slate-800 text-amber-400 font-bold rounded-xl text-xs shadow-sm transition transform active:scale-98 cursor-pointer whitespace-nowrap"
                 title="Register a new skilled worker, artisan, or trade specialist"
               >
                 <UserPlus className="w-4 h-4 text-amber-400 shrink-0" />
@@ -2367,7 +2367,7 @@ export default function WorkforcePage() {
             {canWrite && (
               <button
                 onClick={() => openUploadModal()}
-                className="flex-1 sm:flex-initial min-w-0 flex items-center justify-center gap-1.5 px-3.5 h-9 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black rounded-xl text-xs shadow-sm transition transform active:scale-98 cursor-pointer whitespace-nowrap"
+                className="flex-none flex items-center justify-center gap-1.5 px-3.5 h-9 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black rounded-xl text-xs shadow-sm transition transform active:scale-98 cursor-pointer whitespace-nowrap"
                 title="Supervisor: Upload daily site worker count"
               >
                 <Plus className="w-4 h-4 shrink-0" />

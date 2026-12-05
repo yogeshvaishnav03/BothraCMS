@@ -1193,54 +1193,77 @@ export default function ReportsPage() {
               onClick={(e) => e.stopPropagation()}
             >
               {/* Modal Header */}
-              <div className="px-5 py-4 border-b border-slate-200 bg-slate-50/80 flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="text-lg font-black text-slate-900 truncate">{activeParty.name}</h2>
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-200 text-slate-700">
-                      {activeParty.partyType}
-                    </span>
-                    {activeParty.category && (
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-800">
-                        {activeParty.category}
-                      </span>
-                    )}
-                    {activeParty.rating != null && (
-                      <span className="inline-flex items-center gap-0.5 text-[10px] font-bold px-2 py-0.5 rounded bg-yellow-50 text-amber-700 border border-amber-200">
-                        <Star className="w-3 h-3 fill-amber-500 text-amber-500" />
-                        {activeParty.rating}/5
-                      </span>
-                    )}
-                    {activeParty.active === false && (
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-rose-100 text-rose-700">
-                        INACTIVE
-                      </span>
-                    )}
+              <div className="px-4 sm:px-5 py-4 border-b border-slate-200 bg-slate-50/80 space-y-2">
+                <div className="flex items-start justify-between gap-2">
+                  <h2 className="text-base sm:text-lg font-black text-slate-900 leading-snug break-words min-w-0 flex-1">
+                    {activeParty.name}
+                  </h2>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    <Link
+                      href={`/parties/${activeParty.id}`}
+                      className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition-colors whitespace-nowrap"
+                    >
+                      <span>Open Statement</span>
+                      <ExternalLink className="w-3.5 h-3.5" />
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={closePartyDetails}
+                      aria-label="Close vendor details"
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 transition-colors"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
                   </div>
-                  {(activeParty.contactPerson || activeParty.city) && (
-                    <p className="text-xs text-slate-500 mt-1">
-                      {[activeParty.contactPerson, activeParty.city].filter(Boolean).join(" • ")}
-                    </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-200 text-slate-700 whitespace-nowrap">
+                    {activeParty.partyType}
+                  </span>
+                  {activeParty.category && (
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-800 whitespace-nowrap">
+                      {activeParty.category}
+                    </span>
+                  )}
+                  {activeParty.rating != null && (
+                    <span className="inline-flex items-center gap-0.5 text-[10px] font-bold px-2 py-0.5 rounded bg-yellow-50 text-amber-700 border border-amber-200 whitespace-nowrap">
+                      <Star className="w-3 h-3 fill-amber-500 text-amber-500" />
+                      {activeParty.rating}/5
+                    </span>
+                  )}
+                  {activeParty.active === false && (
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-rose-100 text-rose-700 whitespace-nowrap">
+                      INACTIVE
+                    </span>
                   )}
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
-                  <Link
-                    href={`/parties/${activeParty.id}`}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition-colors"
-                  >
-                    <span>Open Statement</span>
-                    <ExternalLink className="w-3.5 h-3.5" />
-                  </Link>
-                  <button
-                    type="button"
-                    onClick={closePartyDetails}
-                    aria-label="Close vendor details"
-                    className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 transition-colors"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
+                {(activeParty.contactPerson || activeParty.city) ? (
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-xs text-slate-500">
+                      {[activeParty.contactPerson, activeParty.city].filter(Boolean).join(" • ")}
+                    </p>
+                    <Link
+                      href={`/parties/${activeParty.id}`}
+                      className="sm:hidden inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold transition-colors whitespace-nowrap"
+                    >
+                      <span>Open Statement</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </Link>
+                  </div>
+                ) : (
+                  <div className="sm:hidden">
+                    <Link
+                      href={`/parties/${activeParty.id}`}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold transition-colors whitespace-nowrap"
+                    >
+                      <span>Open Statement</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </Link>
+                  </div>
+                )}
               </div>
 
               {/* Modal Body */}
@@ -1582,53 +1605,67 @@ export default function ReportsPage() {
               onClick={(e) => e.stopPropagation()}
             >
               {/* Modal Header */}
-              <div className="px-5 py-4 border-b border-slate-200 bg-slate-50/80 flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="text-lg font-black text-slate-900 truncate">{activeMat.name}</h2>
-                    <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-slate-200 text-slate-800">
-                      {activeMat.sku}
-                    </span>
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200">
-                      {activeMat.category?.name || "General"}
-                    </span>
-                    {isLow ? (
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-800">
-                        LOW STOCK
-                      </span>
-                    ) : (
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">
-                        OK
-                      </span>
-                    )}
-                    {activeMat.active === false && (
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-rose-100 text-rose-700">
-                        INACTIVE
-                      </span>
-                    )}
+              {/* Modal Header */}
+              <div className="px-4 sm:px-5 py-4 border-b border-slate-200 bg-slate-50/80 space-y-2">
+                <div className="flex items-start justify-between gap-2">
+                  <h2 className="text-base sm:text-lg font-black text-slate-900 leading-snug break-words min-w-0 flex-1">
+                    {activeMat.name}
+                  </h2>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    <Link
+                      href="/materials"
+                      className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition-colors whitespace-nowrap"
+                    >
+                      <span>Materials Page</span>
+                      <ExternalLink className="w-3.5 h-3.5" />
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={closeMaterialDetails}
+                      aria-label="Close material details"
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 transition-colors"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
                   </div>
-                  <p className="text-xs text-slate-500 mt-1">
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-slate-200 text-slate-800 whitespace-nowrap">
+                    {activeMat.sku}
+                  </span>
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200 whitespace-nowrap">
+                    {activeMat.category?.name || "General"}
+                  </span>
+                  {isLow ? (
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-800 whitespace-nowrap">
+                      LOW STOCK
+                    </span>
+                  ) : (
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 whitespace-nowrap">
+                      OK
+                    </span>
+                  )}
+                  {activeMat.active === false && (
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-rose-100 text-rose-700 whitespace-nowrap">
+                      INACTIVE
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs text-slate-500">
                     Unit: <strong className="text-slate-700">{activeMat.unitCode}</strong>
                     {activeMat.updatedAt ? ` • Updated ${formatDate(activeMat.updatedAt)}` : ""}
                   </p>
-                </div>
-
-                <div className="flex items-center gap-2 shrink-0">
                   <Link
                     href="/materials"
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition-colors"
+                    className="sm:hidden inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold transition-colors whitespace-nowrap"
                   >
                     <span>Materials Page</span>
-                    <ExternalLink className="w-3.5 h-3.5" />
+                    <ExternalLink className="w-3 h-3" />
                   </Link>
-                  <button
-                    type="button"
-                    onClick={closeMaterialDetails}
-                    aria-label="Close material details"
-                    className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 transition-colors"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
                 </div>
               </div>
 
@@ -1909,45 +1946,58 @@ export default function ReportsPage() {
               onClick={(e) => e.stopPropagation()}
             >
               {/* Modal Header */}
-              <div className="px-5 py-4 border-b border-slate-200 bg-slate-50/80 flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="text-lg font-black text-slate-900 truncate">
-                      {selectedAttendanceEmployee.name}
-                    </h2>
+              <div className="px-4 sm:px-5 py-4 border-b border-slate-200 bg-slate-50/80 space-y-2">
+                <div className="flex items-start justify-between gap-2">
+                  <h2 className="text-base sm:text-lg font-black text-slate-900 leading-snug break-words min-w-0 flex-1">
+                    {selectedAttendanceEmployee.name}
+                  </h2>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    <Link
+                      href="/attendance"
+                      className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition-colors whitespace-nowrap"
+                    >
+                      <span>Attendance Page</span>
+                      <ExternalLink className="w-3.5 h-3.5" />
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={closeEmployeeAttendance}
+                      aria-label="Close employee monthly attendance"
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 transition-colors"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+
+                {(selectedAttendanceEmployee.workerType || selectedAttendanceEmployee.employeeCode) && (
+                  <div className="flex flex-wrap items-center gap-1.5">
                     {selectedAttendanceEmployee.workerType && (
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-200 text-slate-700">
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-200 text-slate-700 whitespace-nowrap">
                         {selectedAttendanceEmployee.workerType}
                       </span>
                     )}
                     {selectedAttendanceEmployee.employeeCode && (
-                      <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-800">
+                      <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-800 whitespace-nowrap">
                         {selectedAttendanceEmployee.employeeCode}
                       </span>
                     )}
                   </div>
-                  <p className="text-xs text-slate-500 mt-1">
+                )}
+
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs text-slate-500">
                     1-Month Employee Attendance • <strong className="text-slate-700">{monthLabel}</strong>
                     {selectedAttendanceEmployee.phone ? ` • ${selectedAttendanceEmployee.phone}` : ""}
                   </p>
-                </div>
-
-                <div className="flex items-center gap-2 shrink-0">
                   <Link
                     href="/attendance"
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition-colors"
+                    className="sm:hidden inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold transition-colors whitespace-nowrap"
                   >
                     <span>Attendance Page</span>
-                    <ExternalLink className="w-3.5 h-3.5" />
+                    <ExternalLink className="w-3 h-3" />
                   </Link>
-                  <button
-                    type="button"
-                    onClick={closeEmployeeAttendance}
-                    aria-label="Close employee monthly attendance"
-                    className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 transition-colors"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
                 </div>
               </div>
 
