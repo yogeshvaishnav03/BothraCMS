@@ -270,7 +270,7 @@ describe("Priority 4: Photo & Document Attachments for Materials and Attendance"
     expect(entry!.attachments[1].url).toBe("/api/uploads/goods-photo-01");
   });
 
-  it("4.5 Computes inwardStock, outwardStock, and net totalStock per material in getAuthoritativeStockSummary", async () => {
+  it("4.5 Computes inwardStock (RECEIPT + RETURN only) and outwardStock (PROVIDED/ISSUE only) in getAuthoritativeStockSummary", async () => {
     await InventoryService.receiveGoods({
       organizationId: orgId,
       storeId,
@@ -290,26 +290,54 @@ describe("Priority 4: Photo & Document Attachments for Materials and Attendance"
       role: "SITE_SUPERVISOR",
     });
 
+    // Simulate contractor return (RETURN -> counts toward inwardStock)
+    await prisma.stockMovement.create({
+      data: {
+        organizationId: orgId,
+        materialId,
+        storeId,
+        movementType: "RETURN",
+        quantityDelta: 5,
+        unitCode: "BAG",
+        createdBy: userId,
+      },
+    });
+
+    // Simulate adjustment (ADJUSTMENT -> excluded from Receipt/Return/Provided inward/outward totals)
+    await InventoryService.adjustStock({
+      organizationId: orgId,
+      storeId,
+      materialId,
+      quantityDelta: 10,
+      reason: "Physical count surplus reconciliation",
+      userId,
+      role: "ORG_ADMIN",
+    });
+
     const summary = await InventoryService.getAuthoritativeStockSummary(orgId);
     const matRow = summary.find((m: any) => m.id === materialId);
 
     expect(matRow).toBeDefined();
-    expect(matRow!.inwardStock).toBe(40);
+    expect(matRow!.receiptStock).toBe(40);
+    expect(matRow!.returnStock).toBe(5);
+    expect(matRow!.inwardStock).toBe(45);
     expect(matRow!.outwardStock).toBe(15);
-    expect(matRow!.totalStock).toBe(25);
-    expect(matRow!.totalInwardCompany).toBe(40);
+    expect(matRow!.totalStock).toBe(40);
+    expect(matRow!.totalInwardCompany).toBe(45);
     expect(matRow!.totalOutwardCompany).toBe(15);
 
     const siteRow = matRow!.siteBreakdown.find((sb: any) => sb.siteId === siteId);
     expect(siteRow).toBeDefined();
-    expect(siteRow!.inward).toBe(40);
+    expect(siteRow!.receipt).toBe(40);
+    expect(siteRow!.returned).toBe(5);
+    expect(siteRow!.inward).toBe(45);
     expect(siteRow!.outward).toBe(15);
-    expect(siteRow!.stock).toBe(25);
+    expect(siteRow!.stock).toBe(40);
 
     const siteFiltered = await InventoryService.getAuthoritativeStockSummary(orgId, siteId);
     const filteredMat = siteFiltered.find((m: any) => m.id === materialId);
-    expect(filteredMat!.inwardStock).toBe(40);
+    expect(filteredMat!.inwardStock).toBe(45);
     expect(filteredMat!.outwardStock).toBe(15);
-    expect(filteredMat!.totalStock).toBe(25);
+    expect(filteredMat!.totalStock).toBe(40);
   });
 });

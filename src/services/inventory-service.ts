@@ -897,7 +897,7 @@ export class InventoryService {
     organizationId: string,
     siteId?: string
   ) {
-    const [allOrgStores, materials, allOrgSites, allActivePOs, groupedMovements, groupedInward, groupedOutward] = await Promise.all([
+    const [allOrgStores, materials, allOrgSites, allActivePOs, groupedMovements, groupedInOut] = await Promise.all([
       prisma.store.findMany({
         where: { organizationId },
         select: { id: true, siteId: true, name: true },
@@ -941,13 +941,12 @@ export class InventoryService {
         _sum: { quantityDelta: true },
       }),
       prisma.stockMovement.groupBy({
-        by: ["materialId", "storeId"],
-        where: { organizationId, isArchived: false, quantityDelta: { gt: 0 } },
-        _sum: { quantityDelta: true },
-      }),
-      prisma.stockMovement.groupBy({
-        by: ["materialId", "storeId"],
-        where: { organizationId, isArchived: false, quantityDelta: { lt: 0 } },
+        by: ["materialId", "storeId", "movementType"],
+        where: {
+          organizationId,
+          isArchived: false,
+          movementType: { in: ["RECEIPT", "RETURN", "ISSUE"] },
+        },
         _sum: { quantityDelta: true },
       }),
     ]);
@@ -969,27 +968,55 @@ export class InventoryService {
       }
     }
 
+    const storeReceiptMap = new Map<string, number>();
+    const storeReturnMap = new Map<string, number>();
     const storeInwardMap = new Map<string, number>();
-    const orgInwardMap = new Map<string, number>();
-    const siteInwardMap = new Map<string, number>();
-    for (const row of groupedInward) {
-      const qty = Math.max(0, row._sum.quantityDelta || 0);
-      storeInwardMap.set(`${row.materialId}::${row.storeId}`, roundQuantity(qty));
-      orgInwardMap.set(row.materialId, (orgInwardMap.get(row.materialId) || 0) + qty);
-      if (siteStoreSet && siteStoreSet.has(row.storeId)) {
-        siteInwardMap.set(row.materialId, (siteInwardMap.get(row.materialId) || 0) + qty);
-      }
-    }
-
     const storeOutwardMap = new Map<string, number>();
+
+    const orgReceiptMap = new Map<string, number>();
+    const orgReturnMap = new Map<string, number>();
+    const orgInwardMap = new Map<string, number>();
     const orgOutwardMap = new Map<string, number>();
+
+    const siteReceiptMap = new Map<string, number>();
+    const siteReturnMap = new Map<string, number>();
+    const siteInwardMap = new Map<string, number>();
     const siteOutwardMap = new Map<string, number>();
-    for (const row of groupedOutward) {
-      const qty = Math.abs(row._sum.quantityDelta || 0);
-      storeOutwardMap.set(`${row.materialId}::${row.storeId}`, roundQuantity(qty));
-      orgOutwardMap.set(row.materialId, (orgOutwardMap.get(row.materialId) || 0) + qty);
-      if (siteStoreSet && siteStoreSet.has(row.storeId)) {
-        siteOutwardMap.set(row.materialId, (siteOutwardMap.get(row.materialId) || 0) + qty);
+
+    const addTo = (map: Map<string, number>, key: string, qty: number) => {
+      map.set(key, roundQuantity((map.get(key) || 0) + qty));
+    };
+
+    for (const row of groupedInOut) {
+      const raw = row._sum.quantityDelta || 0;
+      const storeKey = `${row.materialId}::${row.storeId}`;
+      const inSite = Boolean(siteStoreSet && siteStoreSet.has(row.storeId));
+
+      if (row.movementType === "RECEIPT" && raw > 0) {
+        addTo(storeReceiptMap, storeKey, raw);
+        addTo(storeInwardMap, storeKey, raw);
+        addTo(orgReceiptMap, row.materialId, raw);
+        addTo(orgInwardMap, row.materialId, raw);
+        if (inSite) {
+          addTo(siteReceiptMap, row.materialId, raw);
+          addTo(siteInwardMap, row.materialId, raw);
+        }
+      } else if (row.movementType === "RETURN" && raw > 0) {
+        addTo(storeReturnMap, storeKey, raw);
+        addTo(storeInwardMap, storeKey, raw);
+        addTo(orgReturnMap, row.materialId, raw);
+        addTo(orgInwardMap, row.materialId, raw);
+        if (inSite) {
+          addTo(siteReturnMap, row.materialId, raw);
+          addTo(siteInwardMap, row.materialId, raw);
+        }
+      } else if (row.movementType === "ISSUE" && raw < 0) {
+        const qty = Math.abs(raw);
+        addTo(storeOutwardMap, storeKey, qty);
+        addTo(orgOutwardMap, row.materialId, qty);
+        if (inSite) {
+          addTo(siteOutwardMap, row.materialId, qty);
+        }
       }
     }
 
@@ -1010,21 +1037,29 @@ export class InventoryService {
 
     for (const m of materials) {
       let availableStock = 0;
+      let receiptStock = 0;
+      let returnStock = 0;
       let inwardStock = 0;
       let outwardStock = 0;
 
       if (siteId) {
         if (!siteStoreSet || siteStoreSet.size === 0) {
           availableStock = 0;
+          receiptStock = 0;
+          returnStock = 0;
           inwardStock = 0;
           outwardStock = 0;
         } else {
           availableStock = roundQuantity(siteRawTotalMap.get(m.id) || 0);
+          receiptStock = roundQuantity(siteReceiptMap.get(m.id) || 0);
+          returnStock = roundQuantity(siteReturnMap.get(m.id) || 0);
           inwardStock = roundQuantity(siteInwardMap.get(m.id) || 0);
           outwardStock = roundQuantity(siteOutwardMap.get(m.id) || 0);
         }
       } else {
         availableStock = roundQuantity(orgRawTotalMap.get(m.id) || 0);
+        receiptStock = roundQuantity(orgReceiptMap.get(m.id) || 0);
+        returnStock = roundQuantity(orgReturnMap.get(m.id) || 0);
         inwardStock = roundQuantity(orgInwardMap.get(m.id) || 0);
         outwardStock = roundQuantity(orgOutwardMap.get(m.id) || 0);
       }
@@ -1077,10 +1112,12 @@ export class InventoryService {
         siteName: string;
         siteCode: string;
         stock: number;
+        receipt: number;
+        returned: number;
         inward: number;
         outward: number;
         ordered: number;
-        stores: { storeId: string; storeName: string; stock: number; inward: number; outward: number }[];
+        stores: { storeId: string; storeName: string; stock: number; receipt: number; returned: number; inward: number; outward: number }[];
       }>();
 
       for (const s of allOrgSites) {
@@ -1089,6 +1126,8 @@ export class InventoryService {
           siteName: s.name,
           siteCode: s.code || "",
           stock: 0,
+          receipt: 0,
+          returned: 0,
           inward: 0,
           outward: 0,
           ordered: 0,
@@ -1106,6 +1145,8 @@ export class InventoryService {
             siteName: sb.store?.site?.name || "Site",
             siteCode: sb.store?.site?.code || "",
             stock: 0,
+            receipt: 0,
+            returned: 0,
             inward: 0,
             outward: 0,
             ordered: 0,
@@ -1114,15 +1155,21 @@ export class InventoryService {
           siteMap.set(sId, siteEntry);
         }
         const qty = roundQuantity(sb.quantityOnHand || 0);
+        const stReceipt = storeReceiptMap.get(`${m.id}::${sb.storeId}`) ?? 0;
+        const stReturn = storeReturnMap.get(`${m.id}::${sb.storeId}`) ?? 0;
         const stInward = storeInwardMap.get(`${m.id}::${sb.storeId}`) ?? 0;
         const stOutward = storeOutwardMap.get(`${m.id}::${sb.storeId}`) ?? 0;
         siteEntry.stock = roundQuantity(siteEntry.stock + qty);
+        siteEntry.receipt = roundQuantity(siteEntry.receipt + stReceipt);
+        siteEntry.returned = roundQuantity(siteEntry.returned + stReturn);
         siteEntry.inward = roundQuantity(siteEntry.inward + stInward);
         siteEntry.outward = roundQuantity(siteEntry.outward + stOutward);
         siteEntry.stores.push({
           storeId: sb.storeId,
           storeName: sb.store?.name || "Store",
           stock: qty,
+          receipt: stReceipt,
+          returned: stReturn,
           inward: stInward,
           outward: stOutward,
         });
@@ -1139,6 +1186,8 @@ export class InventoryService {
             siteName: foundSite?.name || "Site",
             siteCode: foundSite?.code || "",
             stock: 0,
+            receipt: 0,
+            returned: 0,
             inward: 0,
             outward: 0,
             ordered: 0,
@@ -1169,6 +1218,8 @@ export class InventoryService {
         unitPrice: m.unitPrice ?? 0,
         preferredVendorId: (m as any).quotations?.[0]?.vendorPartyId || null,
         preferredVendorName: (m as any).quotations?.[0]?.vendor?.name || null,
+        receiptStock,
+        returnStock,
         inwardStock,
         outwardStock,
         totalInwardCompany,

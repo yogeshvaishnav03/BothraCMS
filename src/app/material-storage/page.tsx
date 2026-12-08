@@ -79,6 +79,8 @@ interface MaterialOption {
   unitCode: string;
   categoryName?: string;
   quantityOnHand?: number;
+  receiptStock: number;
+  returnStock: number;
   inwardStock: number;
   outwardStock: number;
   totalInwardCompany?: number;
@@ -238,6 +240,8 @@ export default function MaterialStoragePage() {
           unitCode: m.unitCode || "UNIT",
           categoryName: m.category?.name || m.categoryName || "General",
           quantityOnHand: Number(m.totalStock ?? m.quantityOnHand ?? 0) || 0,
+          receiptStock: Number(m.receiptStock ?? 0) || 0,
+          returnStock: Number(m.returnStock ?? 0) || 0,
           inwardStock: Number(m.inwardStock ?? 0) || 0,
           outwardStock: Number(m.outwardStock ?? 0) || 0,
           totalInwardCompany: Number(m.totalInwardCompany ?? m.inwardStock ?? 0) || 0,
@@ -816,7 +820,7 @@ export default function MaterialStoragePage() {
                 <span>All Materials — Inward &amp; Outward Stock</span>
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
-                Cumulative inward stock received/returned vs outward stock provided/transferred and live remaining store balance for every material.
+                Inward stock (Receipt &amp; Return) vs Outward stock (Provided) and live remaining store balance for every material.
               </p>
             </div>
             <span className="self-start sm:self-auto text-xs font-mono font-bold bg-slate-200/80 dark:bg-slate-800 text-slate-800 dark:text-slate-200 px-2.5 py-1 rounded whitespace-nowrap shrink-0">
@@ -877,6 +881,20 @@ export default function MaterialStoragePage() {
                                   : formatQuantity(0, m.unitCode)}
                               </span>
                             </span>
+                            {(m.receiptStock > 0 || m.returnStock > 0) && (
+                              <div className="mt-0.5 flex items-center justify-end gap-1 flex-wrap text-[10px] font-semibold">
+                                {m.receiptStock > 0 && (
+                                  <span className="px-1.5 py-0.2 rounded bg-emerald-50 text-emerald-800 border border-emerald-200/70">
+                                    Receipt +{formatQuantity(m.receiptStock)}
+                                  </span>
+                                )}
+                                {m.returnStock > 0 && (
+                                  <span className="px-1.5 py-0.2 rounded bg-purple-50 text-purple-800 border border-purple-200/70">
+                                    Return +{formatQuantity(m.returnStock)}
+                                  </span>
+                                )}
+                              </div>
+                            )}
                           </td>
                           <td className="py-3 px-4 text-right whitespace-nowrap">
                             <span className="inline-flex items-center justify-end gap-1 font-bold text-amber-700 dark:text-amber-400 tabular-nums">
@@ -887,6 +905,13 @@ export default function MaterialStoragePage() {
                                   : formatQuantity(0, m.unitCode)}
                               </span>
                             </span>
+                            {m.outwardStock > 0 && (
+                              <div className="mt-0.5 flex justify-end text-[10px] font-semibold">
+                                <span className="px-1.5 py-0.2 rounded bg-amber-50 text-amber-800 border border-amber-200/70">
+                                  Provided -{formatQuantity(m.outwardStock)}
+                                </span>
+                              </div>
+                            )}
                           </td>
                           <td className="py-3 px-4 text-right whitespace-nowrap">
                             <div className="font-black text-slate-900 dark:text-slate-100 tabular-nums">
@@ -995,6 +1020,13 @@ export default function MaterialStoragePage() {
                               ? `+${formatQuantity(m.inwardStock, m.unitCode)}`
                               : formatQuantity(0, m.unitCode)}
                           </div>
+                          {(m.receiptStock > 0 || m.returnStock > 0) && (
+                            <div className="text-[9px] text-slate-500 mt-0.5 leading-tight">
+                              {m.receiptStock > 0 ? `Rcv +${formatQuantity(m.receiptStock)}` : ""}
+                              {m.receiptStock > 0 && m.returnStock > 0 ? " • " : ""}
+                              {m.returnStock > 0 ? `Ret +${formatQuantity(m.returnStock)}` : ""}
+                            </div>
+                          )}
                         </div>
                         <div className="border-x border-slate-200 dark:border-slate-700 px-1">
                           <div className="text-[10px] font-bold uppercase text-amber-700 dark:text-amber-400">
@@ -1005,6 +1037,11 @@ export default function MaterialStoragePage() {
                               ? `-${formatQuantity(m.outwardStock, m.unitCode)}`
                               : formatQuantity(0, m.unitCode)}
                           </div>
+                          {m.outwardStock > 0 && (
+                            <div className="text-[9px] text-amber-700/80 mt-0.5 leading-tight">
+                              Provided
+                            </div>
+                          )}
                         </div>
                         <div>
                           <div className="text-[10px] font-bold uppercase text-slate-500">Remaining</div>
