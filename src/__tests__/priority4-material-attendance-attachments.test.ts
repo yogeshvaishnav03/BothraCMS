@@ -212,4 +212,61 @@ describe("Priority 4: Photo & Document Attachments for Materials and Attendance"
     expect(attendanceRecords[0].attachments.length).toBe(1);
     expect(attendanceRecords[0].attachments[0].fileName).toBe("worker_checkin_ramesh.jpg");
   });
+
+  it("4.4 Returns receipt/challan and material attachments in getMaterialLedger ordered 1st receipt, 2nd material", async () => {
+    const materialPhoto = await prisma.attachment.create({
+      data: {
+        organizationId: orgId,
+        fileId: "goods-photo-01",
+        fileName: "cement_bags.jpg",
+        fileSize: 1024 * 250,
+        mimeType: "image/jpeg",
+        category: "MATERIAL_PHOTO",
+        diskFileName: `${orgId}_goods-photo-01.jpg`,
+        entityType: "STOCK_MOVEMENT",
+        entityId: "temp-movement-id",
+        notes: "Material photo: DV-2323",
+        uploadedById: userId,
+      },
+    });
+
+    const receiptPhoto = await prisma.attachment.create({
+      data: {
+        organizationId: orgId,
+        fileId: "receipt-bill-01",
+        fileName: "challan_2323.jpg",
+        fileSize: 1024 * 300,
+        mimeType: "image/jpeg",
+        category: "DELIVERY_CHALLAN",
+        diskFileName: `${orgId}_receipt-bill-01.jpg`,
+        entityType: "STOCK_MOVEMENT",
+        entityId: "temp-movement-id",
+        notes: "Receipt / Bill / Challan: DV-2323",
+        uploadedById: userId,
+      },
+    });
+
+    const receiptRes = await InventoryService.receiveGoods({
+      organizationId: orgId,
+      storeId,
+      projectId,
+      referenceDoc: "DV-2323",
+      items: [{ materialId, quantity: 10, unitRate: 39000 }],
+      attachmentIds: [materialPhoto.id, receiptPhoto.id],
+      userId,
+      role: "SITE_SUPERVISOR",
+    });
+
+    const movementId = receiptRes.movements[0].id;
+    const ledger = await InventoryService.getMaterialLedger(orgId, materialId);
+    const entry = ledger.entries.find((e: any) => e.id === movementId);
+
+    expect(entry).toBeDefined();
+    expect(entry!.attachments).toBeDefined();
+    expect(entry!.attachments.length).toBe(2);
+    expect(entry!.attachments[0].fileName).toBe("challan_2323.jpg");
+    expect(entry!.attachments[0].url).toBe("/api/uploads/receipt-bill-01");
+    expect(entry!.attachments[1].fileName).toBe("cement_bags.jpg");
+    expect(entry!.attachments[1].url).toBe("/api/uploads/goods-photo-01");
+  });
 });

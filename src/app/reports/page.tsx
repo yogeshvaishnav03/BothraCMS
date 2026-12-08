@@ -31,6 +31,10 @@ import {
 } from "lucide-react";
 import { istDateKey } from "@/lib/ist-date";
 import { useActiveDateSync } from "@/hooks/useActiveDate";
+import {
+  StockAttachmentThumbnails,
+  StockAttachmentViewerModal,
+} from "@/components/materials/StockMovementAttachments";
 
 export default function ReportsPage() {
   const { activeSiteId } = useActiveSite();
@@ -40,6 +44,7 @@ export default function ReportsPage() {
   const [reportType, setReportType] = useState<"STOCK" | "PAYABLES" | "ATTENDANCE">("STOCK");
   const [materials, setMaterials] = useState<any[]>([]);
   const [parties, setParties] = useState<any[]>([]);
+  const [stockAttachmentViewer, setStockAttachmentViewer] = useState<{ entry: any; index: number } | null>(null);
 
   useEffect(() => {
     if (currentUser && !canReadFinance && reportType === "PAYABLES") {
@@ -1798,6 +1803,17 @@ export default function ReportsPage() {
                                   {entry.notes && (
                                     <div className="text-[11px] text-slate-600">{entry.notes}</div>
                                   )}
+                                  {Array.isArray(entry.attachments) && entry.attachments.length > 0 && (
+                                    <div className="pt-1.5">
+                                      <StockAttachmentThumbnails
+                                        compact
+                                        attachments={entry.attachments}
+                                        onOpen={(idx) =>
+                                          setStockAttachmentViewer({ entry, index: idx })
+                                        }
+                                      />
+                                    </div>
+                                  )}
                                 </div>
                                 <div className="text-right shrink-0 tabular-nums">
                                   <div className={`font-black ${isIn ? "text-emerald-700" : "text-rose-600"}`}>
@@ -2174,6 +2190,33 @@ export default function ReportsPage() {
           </div>
         );
       })()}
+      <StockAttachmentViewerModal
+        isOpen={!!stockAttachmentViewer}
+        onClose={() => setStockAttachmentViewer(null)}
+        attachments={stockAttachmentViewer?.entry?.attachments}
+        activeIndex={stockAttachmentViewer?.index ?? 0}
+        onSelectIndex={(idx) =>
+          setStockAttachmentViewer((prev) => (prev ? { ...prev, index: idx } : null))
+        }
+        title={(selectedMaterialDetail || selectedMaterialSummary)?.name}
+        subtitle={
+          stockAttachmentViewer?.entry
+            ? [
+                stockAttachmentViewer.entry.type,
+                stockAttachmentViewer.entry.date
+                  ? formatDate(stockAttachmentViewer.entry.date)
+                  : null,
+                stockAttachmentViewer.entry.storeName,
+                stockAttachmentViewer.entry.vendorName,
+                stockAttachmentViewer.entry.referenceDoc
+                  ? `Ref: ${stockAttachmentViewer.entry.referenceDoc}`
+                  : null,
+              ]
+                .filter(Boolean)
+                .join(" • ")
+            : undefined
+        }
+      />
     </div>
   </Shell>
   );

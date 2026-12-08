@@ -592,6 +592,20 @@ export class InventoryService {
         project: true,
         task: true,
         creator: { select: { id: true, name: true, email: true } },
+        attachments: {
+          where: { isArchived: false },
+          orderBy: { createdAt: "asc" },
+          select: {
+            id: true,
+            fileId: true,
+            fileName: true,
+            mimeType: true,
+            fileSize: true,
+            category: true,
+            notes: true,
+            createdAt: true,
+          },
+        },
       },
       orderBy: [{ movementAt: "asc" }, { createdAt: "asc" }],
     });
@@ -600,10 +614,42 @@ export class InventoryService {
     let totalReceived = 0;
     let totalIssued = 0;
 
+    const getAttachmentSortRank = (a: any): number => {
+      const cat = String(a?.category || "").toUpperCase();
+      const note = String(a?.notes || "").toLowerCase();
+      if (
+        cat === "MATERIAL_PHOTO" ||
+        cat === "GOODS_PHOTO" ||
+        cat === "MATERIAL" ||
+        note.startsWith("material photo")
+      ) {
+        return 1;
+      }
+      return 0;
+    };
+
     const ledgerEntries = movements.map((m: any) => {
       runningBalance += m.quantityDelta;
       if (m.quantityDelta > 0) totalReceived += m.quantityDelta;
       if (m.quantityDelta < 0) totalIssued += Math.abs(m.quantityDelta);
+
+      const orderedAttachments = [...(m.attachments || [])]
+        .sort((a: any, b: any) => {
+          const rankDiff = getAttachmentSortRank(a) - getAttachmentSortRank(b);
+          if (rankDiff !== 0) return rankDiff;
+          return new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime();
+        })
+        .map((a: any) => ({
+          id: a.id,
+          fileId: a.fileId,
+          fileName: a.fileName,
+          mimeType: a.mimeType,
+          fileSize: a.fileSize,
+          category: a.category,
+          notes: a.notes,
+          createdAt: a.createdAt,
+          url: `/api/uploads/${a.fileId}`,
+        }));
 
       return {
         id: m.id,
@@ -620,6 +666,7 @@ export class InventoryService {
         referenceDoc: m.referenceDoc,
         notes: m.notes,
         createdByName: m.creator.name,
+        attachments: orderedAttachments,
       };
     });
 

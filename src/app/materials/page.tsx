@@ -37,6 +37,8 @@ import {
   Upload,
   Loader2,
   Pencil,
+  Receipt,
+  Package,
 } from "lucide-react";
 import { canUser } from "@/lib/permissions";
 import { parseBillText, matchMaterial, matchVendor } from "@/lib/bill-ocr";
@@ -379,16 +381,20 @@ export default function MaterialsPage() {
   }, [parties]);
 
   // Goods Receipt File Upload states
+  type ReceiveAttachmentKind = "RECEIPT" | "MATERIAL";
   interface GoodsReceiptFile {
     file: File;
     previewUrl: string;
     name: string;
     size: number;
     isImage: boolean;
+    kind: ReceiveAttachmentKind;
   }
   const [receiveFiles, setReceiveFiles] = useState<GoodsReceiptFile[]>([]);
   const receiveFileInputRef = useRef<HTMLInputElement>(null);
   const receiveCameraInputRef = useRef<HTMLInputElement>(null);
+  const materialFileInputRef = useRef<HTMLInputElement>(null);
+  const materialCameraInputRef = useRef<HTMLInputElement>(null);
   const billScanInputRef = useRef<HTMLInputElement>(null);
 
   // Bill Auto-Fetch / OCR Scanning states
@@ -526,7 +532,10 @@ export default function MaterialsPage() {
     }
   };
 
-  const handleReceiveFilesSelected = (files: FileList | null) => {
+  const handleReceiveFilesSelected = (
+    files: FileList | null,
+    kind: ReceiveAttachmentKind = "RECEIPT"
+  ) => {
     if (!files || files.length === 0) return;
     const newItems: GoodsReceiptFile[] = [];
     for (let i = 0; i < files.length; i++) {
@@ -538,12 +547,17 @@ export default function MaterialsPage() {
         name: f.name,
         size: f.size,
         isImage: isImg,
+        kind,
       });
     }
-    setReceiveFiles((prev) => [...prev, ...newItems].slice(0, 5));
+    setReceiveFiles((prev) =>
+      [...prev, ...newItems]
+        .sort((a, b) => (a.kind === b.kind ? 0 : a.kind === "RECEIPT" ? -1 : 1))
+        .slice(0, 5)
+    );
 
-    // Auto-fetch if enabled
-    if (autoFetchOnUpload && newItems.length > 0) {
+    // Auto-fetch if enabled and a receipt/bill/challan image was added
+    if (autoFetchOnUpload && kind === "RECEIPT" && newItems.length > 0) {
       const firstImage = newItems.find((item) => item.isImage)?.file;
       if (firstImage) {
         processBillImage(firstImage);
@@ -832,20 +846,34 @@ export default function MaterialsPage() {
     }
 
     try {
-      // 1. Upload any attached delivery challan or goods photos to /api/attachments
+      // 1. Upload Receipt/Bill/Challan (1st) and Material photos (2nd) to /api/attachments
       const attachmentIds: string[] = [];
-      if (receiveFiles.length > 0) {
-        for (const item of receiveFiles) {
+      const orderedReceiveFiles = [...receiveFiles].sort((a, b) =>
+        a.kind === b.kind ? 0 : a.kind === "RECEIPT" ? -1 : 1
+      );
+      if (orderedReceiveFiles.length > 0) {
+        for (const item of orderedReceiveFiles) {
           try {
+            const isMaterialPhoto = item.kind === "MATERIAL";
             const processedFile = item.isImage
-              ? await compressImageFile(item.file, { preset: "receipt" })
+              ? await compressImageFile(item.file, {
+                  preset: isMaterialPhoto ? "photo" : "receipt",
+                })
               : item.file;
             const formData = new FormData();
             formData.append("file", processedFile, processedFile.name);
-            formData.append("category", "DELIVERY_CHALLAN");
+            formData.append(
+              "category",
+              isMaterialPhoto ? "MATERIAL_PHOTO" : "DELIVERY_CHALLAN"
+            );
             formData.append("entityType", "STOCK_MOVEMENT");
             if (projectId) formData.append("projectId", projectId);
-            formData.append("notes", `Challan / Goods receipt: ${referenceDoc || item.name}`);
+            formData.append(
+              "notes",
+              isMaterialPhoto
+                ? `Material photo: ${referenceDoc || item.name}`
+                : `Receipt / Bill / Challan: ${referenceDoc || item.name}`
+            );
 
             const upRes = await fetch("/api/attachments", {
               method: "POST",
@@ -2025,15 +2053,15 @@ export default function MaterialsPage() {
                   />
                 </div>
 
-                {/* Upload Delivery Challan / Invoice / Goods Photos */}
-                <div>
-                  <div className="flex items-center justify-between mb-1.5">
+                {/* Upload 1st: Receipt/Bill/Challan & 2nd: Material Photo */}
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
                     <label className="block text-xs font-semibold text-slate-700 uppercase flex items-center gap-1.5">
                       <Camera className="w-3.5 h-3.5 text-emerald-600" />
-                      <span>Delivery Challan / Bill / Goods Photo</span>
+                      <span>Receipt / Bill / Challan &amp; Material Photos</span>
                     </label>
                     <span className="text-[11px] text-slate-400 font-medium">
-                      {receiveFiles.length > 0 ? `${receiveFiles.length} photo${receiveFiles.length > 1 ? "s" : ""} selected` : "Optional • Max 5"}
+                      {receiveFiles.length > 0 ? `${receiveFiles.length} file${receiveFiles.length > 1 ? "s" : ""} selected` : "Optional • Max 5"}
                     </span>
                   </div>
 
@@ -2045,7 +2073,7 @@ export default function MaterialsPage() {
                     accept="image/*,application/pdf"
                     className="hidden"
                     onChange={(e) => {
-                      handleReceiveFilesSelected(e.target.files);
+                      handleReceiveFilesSelected(e.target.files, "RECEIPT");
                       if (e.target) e.target.value = "";
                     }}
                   />
@@ -2056,33 +2084,97 @@ export default function MaterialsPage() {
                     capture="environment"
                     className="hidden"
                     onChange={(e) => {
-                      handleReceiveFilesSelected(e.target.files);
+                      handleReceiveFilesSelected(e.target.files, "RECEIPT");
+                      if (e.target) e.target.value = "";
+                    }}
+                  />
+                  <input
+                    ref={materialFileInputRef}
+                    type="file"
+                    multiple
+                    accept="image/*,application/pdf"
+                    className="hidden"
+                    onChange={(e) => {
+                      handleReceiveFilesSelected(e.target.files, "MATERIAL");
+                      if (e.target) e.target.value = "";
+                    }}
+                  />
+                  <input
+                    ref={materialCameraInputRef}
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    className="hidden"
+                    onChange={(e) => {
+                      handleReceiveFilesSelected(e.target.files, "MATERIAL");
                       if (e.target) e.target.value = "";
                     }}
                   />
 
-                  {/* Action buttons */}
-                  <div className="grid grid-cols-2 gap-2">
-                    <button
-                      type="button"
-                      onClick={() => receiveCameraInputRef.current?.click()}
-                      className="flex items-center justify-center gap-2 py-2 px-3 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded-xl border border-emerald-200 text-xs font-bold transition shadow-2xs active:scale-[0.98] cursor-pointer"
-                    >
-                      <Camera className="w-4 h-4 text-emerald-600" />
-                      <span>Take Photo</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => receiveFileInputRef.current?.click()}
-                      className="flex items-center justify-center gap-2 py-2 px-3 bg-slate-50 hover:bg-slate-100 text-slate-700 rounded-xl border border-slate-200 text-xs font-bold transition shadow-2xs active:scale-[0.98] cursor-pointer"
-                    >
-                      <Paperclip className="w-4 h-4 text-slate-500" />
-                      <span>Upload File / PDF</span>
-                    </button>
+                  {/* 1st Slot: Receipt / Bill / Challan */}
+                  <div className="p-2.5 rounded-xl border border-emerald-200/80 bg-emerald-50/40 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-900">
+                        <Receipt className="w-3.5 h-3.5 text-emerald-600" />
+                        <span>1. Receipt / Bill / Challan</span>
+                      </span>
+                      <span className="text-[10px] font-semibold text-emerald-700">
+                        {receiveFiles.filter((f) => f.kind === "RECEIPT").length > 0 ? "Added" : "Optional"}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => receiveCameraInputRef.current?.click()}
+                        className="flex items-center justify-center gap-2 py-2 px-3 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded-xl border border-emerald-200 text-xs font-bold transition shadow-2xs active:scale-[0.98] cursor-pointer"
+                      >
+                        <Camera className="w-4 h-4 text-emerald-600 shrink-0" />
+                        <span>Take Photo</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => receiveFileInputRef.current?.click()}
+                        className="flex items-center justify-center gap-2 py-2 px-3 bg-white hover:bg-slate-50 text-slate-700 rounded-xl border border-slate-200 text-xs font-bold transition shadow-2xs active:scale-[0.98] cursor-pointer"
+                      >
+                        <Paperclip className="w-4 h-4 text-slate-500 shrink-0" />
+                        <span>Upload File / PDF</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* 2nd Slot: Material Photo */}
+                  <div className="p-2.5 rounded-xl border border-amber-200/80 bg-amber-50/40 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-amber-950">
+                        <Package className="w-3.5 h-3.5 text-amber-600" />
+                        <span>2. Material Photo (Goods)</span>
+                      </span>
+                      <span className="text-[10px] font-semibold text-amber-700">
+                        {receiveFiles.filter((f) => f.kind === "MATERIAL").length > 0 ? "Added" : "Optional"}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => materialCameraInputRef.current?.click()}
+                        className="flex items-center justify-center gap-2 py-2 px-3 bg-amber-50 hover:bg-amber-100 text-amber-800 rounded-xl border border-amber-200 text-xs font-bold transition shadow-2xs active:scale-[0.98] cursor-pointer"
+                      >
+                        <Camera className="w-4 h-4 text-amber-600 shrink-0" />
+                        <span>Take Photo</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => materialFileInputRef.current?.click()}
+                        className="flex items-center justify-center gap-2 py-2 px-3 bg-white hover:bg-slate-50 text-slate-700 rounded-xl border border-slate-200 text-xs font-bold transition shadow-2xs active:scale-[0.98] cursor-pointer"
+                      >
+                        <Paperclip className="w-4 h-4 text-slate-500 shrink-0" />
+                        <span>Upload Photo</span>
+                      </button>
+                    </div>
                   </div>
 
                   {/* Auto-fetch on upload toggle */}
-                  <div className="flex items-center gap-2 mt-2 pt-1 border-t border-slate-100">
+                  <div className="flex items-center gap-2 pt-1 border-t border-slate-100">
                     <label className="flex items-center gap-2 text-[11px] text-slate-600 cursor-pointer select-none">
                       <input
                         type="checkbox"
@@ -2096,7 +2188,7 @@ export default function MaterialsPage() {
 
                   {/* Previews */}
                   {receiveFiles.length > 0 && (
-                    <div className="mt-2.5 space-y-1.5 max-h-40 overflow-y-auto pr-0.5">
+                    <div className="mt-2.5 space-y-1.5 max-h-48 overflow-y-auto pr-0.5">
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         {receiveFiles.map((item, idx) => (
                           <div
@@ -2115,6 +2207,15 @@ export default function MaterialsPage() {
                               </div>
                             )}
                             <div className="min-w-0 flex-1">
+                              <span
+                                className={`inline-block text-[9px] font-bold px-1.5 py-0.2 rounded mb-0.5 ${
+                                  item.kind === "MATERIAL"
+                                    ? "bg-amber-100 text-amber-800"
+                                    : "bg-emerald-100 text-emerald-800"
+                                }`}
+                              >
+                                {item.kind === "MATERIAL" ? "2. Material" : "1. Receipt / Bill"}
+                              </span>
                               <p className="text-xs font-semibold text-slate-800 truncate" title={item.name}>
                                 {item.name}
                               </p>
@@ -2122,7 +2223,7 @@ export default function MaterialsPage() {
                                 {(item.size / 1024).toFixed(0)} KB &bull; {item.isImage ? "Photo" : "Document"}
                               </p>
                             </div>
-                            {item.isImage && (
+                            {item.isImage && item.kind === "RECEIPT" && (
                               <button
                                 type="button"
                                 disabled={isScanningBill}

@@ -36,6 +36,10 @@ import {
   Sparkles,
 } from "lucide-react";
 import { canUser } from "@/lib/permissions";
+import {
+  StockAttachmentThumbnails,
+  StockAttachmentViewerModal,
+} from "@/components/materials/StockMovementAttachments";
 
 export default function MaterialDetailPage() {
   const params = useParams();
@@ -52,6 +56,7 @@ export default function MaterialDetailPage() {
   const [orderDialog, setOrderDialog] = useState<{ type: "approve" | "reject"; order: any } | null>(null);
   const [orderRejectReason, setOrderRejectReason] = useState("Purchase order declined by administrator");
   const [orderFeedback, setOrderFeedback] = useState<{ tone: "success" | "error"; text: string } | null>(null);
+  const [attachmentViewer, setAttachmentViewer] = useState<{ entry: any; index: number } | null>(null);
 
   // Edit Material Modal State
   const [showEditModal, setShowEditModal] = useState(false);
@@ -288,14 +293,23 @@ export default function MaterialDetailPage() {
     () => [
       { key: "date", label: "Date / Time", accessor: (m) => formatDateTime(m.date), type: "date" },
       { key: "type", label: "Type", accessor: (m) => m.type, type: "text" },
-      { key: "store", label: "Store", accessor: (m) => m.store?.name || "Site Store", type: "text" },
-      { key: "vendorRef", label: "Vendor / Ref", accessor: (m) => m.referenceNumber || m.party?.name || "—", type: "text" },
+      { key: "store", label: "Store", accessor: (m) => m.storeName || "Site Store", type: "text" },
+      { key: "vendorRef", label: "Vendor / Ref", accessor: (m) => [m.vendorName, m.referenceDoc].filter(Boolean).join(" ") || "—", type: "text" },
+      {
+        key: "attachments",
+        label: "Receipt & Material",
+        accessor: (m) =>
+          Array.isArray(m.attachments) && m.attachments.length > 0
+            ? m.attachments.map((a: any) => a.fileName).join(", ")
+            : "—",
+        type: "text",
+      },
       { key: "received", label: "Received", accessor: (m) => m.quantityDelta > 0 ? Number(m.quantityDelta) : 0, type: "number", align: "right" },
       { key: "issued", label: "Provided to Contractor", accessor: (m) => m.quantityDelta < 0 ? Math.abs(Number(m.quantityDelta)) : 0, type: "number", align: "right" },
-      { key: "unitRate", label: "Rate (₹)", accessor: (m) => (Number(m.unitCost) || 0) / 100, type: "currency", align: "right" },
+      { key: "unitRate", label: "Rate (₹)", accessor: (m) => (Number(m.unitRate) || 0) / 100, type: "currency", align: "right" },
       { key: "runningBalance", label: "Running Balance", accessor: (m) => Number(m.runningBalance) || 0, type: "number", align: "right" },
-      { key: "project", label: "Project / Task", accessor: (m) => m.project?.name || "—", type: "text" },
-      { key: "creator", label: "Logged By", accessor: (m) => m.creator?.name || "Supervisor", type: "text" },
+      { key: "project", label: "Project / Task", accessor: (m) => [m.projectName, m.taskTitle].filter(Boolean).join(" ") || "—", type: "text" },
+      { key: "creator", label: "Logged By", accessor: (m) => m.createdByName || "Supervisor", type: "text" },
     ],
     []
   );
@@ -768,6 +782,12 @@ export default function MaterialDetailPage() {
                             </div>
                           )}
                         </td>
+                        <td className="py-2.5 px-4">
+                          <StockAttachmentThumbnails
+                            attachments={m.attachments}
+                            onOpen={(idx) => setAttachmentViewer({ entry: m, index: idx })}
+                          />
+                        </td>
                         <td className="py-3 px-4 text-right font-bold text-emerald-600 tabular-nums">
                           {isPositive ? formatQuantity(m.quantityDelta, m.unitCode) : "—"}
                         </td>
@@ -1115,6 +1135,32 @@ export default function MaterialDetailPage() {
           </div>
         </div>
       )}
+
+      <StockAttachmentViewerModal
+        isOpen={!!attachmentViewer}
+        onClose={() => setAttachmentViewer(null)}
+        attachments={attachmentViewer?.entry?.attachments}
+        activeIndex={attachmentViewer?.index ?? 0}
+        onSelectIndex={(idx) =>
+          setAttachmentViewer((prev) => (prev ? { ...prev, index: idx } : null))
+        }
+        title={material?.name}
+        subtitle={
+          attachmentViewer?.entry
+            ? [
+                attachmentViewer.entry.type,
+                formatDateTime(attachmentViewer.entry.date),
+                attachmentViewer.entry.storeName,
+                attachmentViewer.entry.vendorName,
+                attachmentViewer.entry.referenceDoc
+                  ? `Ref: ${attachmentViewer.entry.referenceDoc}`
+                  : null,
+              ]
+                .filter(Boolean)
+                .join(" • ")
+            : undefined
+        }
+      />
     </Shell>
   );
 }
