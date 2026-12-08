@@ -1217,6 +1217,53 @@ export default function FinancePage() {
     }
   }, [bills, handleOpenPayForBill]);
 
+  const shortenBankName = (bankName: string) => {
+    const map: Array<[RegExp, string]> = [
+      [/state bank of india/i, "SBI"],
+      [/hdfc bank/i, "HDFC"],
+      [/icici bank/i, "ICICI"],
+      [/axis bank/i, "Axis"],
+      [/punjab national bank/i, "PNB"],
+      [/kotak mahindra bank/i, "Kotak"],
+      [/bank of baroda/i, "BOB"],
+      [/canara bank/i, "Canara"],
+      [/union bank of india/i, "UBI"],
+      [/indusind bank/i, "IndusInd"],
+      [/yes bank/i, "Yes"],
+    ];
+    for (const [re, short] of map) {
+      if (re.test(bankName)) return short;
+    }
+    return bankName.replace(/\s+(Operating|Project Escrow|CMS Current|Current|Savings)?\s*A\/C.*$/i, "").trim() || bankName;
+  };
+
+  const formatPayingAccountDisplay = (rawAccount?: string | null, fallback = "Supervisor Out-of-Pocket") => {
+    if (!rawAccount) return fallback;
+    const matched = configuredBankAccounts.find(
+      (acc: any) =>
+        (acc.accountLast4 && rawAccount.includes(acc.accountLast4)) ||
+        rawAccount === `${acc.bankName} - ${acc.accountHolder} (A/C: ...${acc.accountLast4})`
+    );
+    if (matched) {
+      const holder = matched.accountHolder?.trim();
+      const shortBank = shortenBankName(matched.bankName || "");
+      const last4 = matched.accountLast4 ? `••••${matched.accountLast4}` : "";
+      return [holder, shortBank, last4].filter(Boolean).join(" · ");
+    }
+    const last4Match = rawAccount.match(/(?:\.\.\.|A\/C:\s*\.\.\.|)(\d{4})\b/);
+    const dashParts = rawAccount.split(" - ");
+    if (dashParts.length >= 2 && last4Match) {
+      const shortBank = shortenBankName(dashParts[0].trim());
+      const holder = dashParts[1].replace(/\s*\(A\/C:.*$/i, "").trim();
+      return [holder, shortBank, `••••${last4Match[1]}`].filter(Boolean).join(" · ");
+    }
+    if (last4Match) {
+      const shortBank = shortenBankName(rawAccount);
+      return `${shortBank} · ••••${last4Match[1]}`;
+    }
+    return rawAccount;
+  };
+
   const renderPayingAccountOptions = (extraValue?: string) => {
     const defaultAccounts =
       configuredBankAccounts.length > 0
@@ -3181,7 +3228,7 @@ export default function FinancePage() {
                           <td className="py-3 px-4 text-xs">
                             <div className="flex items-center gap-1.5 font-semibold text-slate-800">
                               <Landmark className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                              <span>{p.payingAccount || "Company Primary Account"}</span>
+                              <span>{formatPayingAccountDisplay(p.payingAccount, "Company Primary Account")}</span>
                             </div>
                           </td>
                           <td className="py-3 px-4 text-xs">
@@ -3553,7 +3600,9 @@ export default function FinancePage() {
                             <div className="mt-2.5 flex items-center justify-between gap-1 text-[11px] bg-slate-50 p-2 rounded-lg border border-slate-100">
                               <div className="flex items-center gap-1.5 min-w-0 text-slate-700">
                                 <Landmark className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                                <span className="truncate font-medium">{p.payingAccount || "Supervisor Out-of-Pocket"}</span>
+                                <span className="truncate font-medium" title={p.payingAccount || "Supervisor Out-of-Pocket"}>
+                                  {formatPayingAccountDisplay(p.payingAccount, "Supervisor Out-of-Pocket")}
+                                </span>
                               </div>
                               <span className="shrink-0 font-mono text-[10px] px-1.5 py-0.5 rounded bg-slate-200/70 text-slate-800 font-bold uppercase">
                                 {p.method || "Direct Bank"}

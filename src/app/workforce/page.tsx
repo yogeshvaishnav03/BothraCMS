@@ -46,6 +46,8 @@ import {
   Download,
   Image as ImageIcon,
   FileText,
+  MessageSquare,
+  Send,
 } from "lucide-react";
 import { createPortal } from "react-dom";
 import { uploadClientMedia } from "@/lib/upload-client";
@@ -813,6 +815,67 @@ export default function WorkforcePage() {
     index: number;
   } | null>(null);
   const [isUploadingPhotos, setIsUploadingPhotos] = useState<boolean>(false);
+
+  const [commentModalRecord, setCommentModalRecord] = useState<any | null>(null);
+  const [headcountComments, setHeadcountComments] = useState<
+    Array<{ id: string; authorName: string; authorRole?: string | null; message: string; createdAt: string }>
+  >([]);
+  const [commentsLoading, setCommentsLoading] = useState(false);
+  const [newCommentText, setNewCommentText] = useState("");
+  const [commentSubmitting, setCommentSubmitting] = useState(false);
+  const [commentError, setCommentError] = useState<string | null>(null);
+
+  const openCommentsModal = useCallback(async (record: any) => {
+    setCommentModalRecord(record);
+    setHeadcountComments([]);
+    setNewCommentText("");
+    setCommentError(null);
+    setCommentsLoading(true);
+    try {
+      const res = await fetch(`/api/workforce/headcount/${record.id}/comments`);
+      const data = await res.json();
+      if (!res.ok) {
+        setCommentError(data?.error?.message || data?.error || "Failed to load comments");
+      } else {
+        setHeadcountComments(data?.data?.comments || data?.comments || []);
+      }
+    } catch {
+      setCommentError("Failed to load comments");
+    } finally {
+      setCommentsLoading(false);
+    }
+  }, []);
+
+  const handlePostComment = useCallback(
+    async (e: React.FormEvent) => {
+      e.preventDefault();
+      if (!commentModalRecord || !newCommentText.trim() || commentSubmitting) return;
+      setCommentSubmitting(true);
+      setCommentError(null);
+      try {
+        const res = await fetch(`/api/workforce/headcount/${commentModalRecord.id}/comments`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message: newCommentText.trim() }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          setCommentError(data?.error?.message || data?.error || "Failed to post comment");
+        } else {
+          const created = data?.data?.comment || data?.comment;
+          if (created) {
+            setHeadcountComments((prev) => [...prev, created]);
+          }
+          setNewCommentText("");
+        }
+      } catch {
+        setCommentError("Failed to post comment");
+      } finally {
+        setCommentSubmitting(false);
+      }
+    },
+    [commentModalRecord, newCommentText, commentSubmitting]
+  );
 
   const openPhotoGallery = useCallback(
     (items: Array<{ url: string; fileName?: string; mimeType?: string }>, startIndex = 0) => {
@@ -2841,6 +2904,13 @@ export default function WorkforcePage() {
                           {canWrite && (
                             <td className="py-3 px-2.5 whitespace-nowrap text-right">
                               <div className="flex items-center justify-end gap-1.5">
+                                <button
+                                  onClick={() => openCommentsModal(r)}
+                                  className="p-1.5 text-slate-500 hover:text-sky-600 hover:bg-sky-50 rounded-lg transition"
+                                  title="Comments"
+                                >
+                                  <MessageSquare className="w-3.5 h-3.5" />
+                                </button>
                                 <button
                                   onClick={() => openUploadModal(r)}
                                   className="p-1.5 text-slate-500 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition"
@@ -5292,6 +5362,102 @@ export default function WorkforcePage() {
             document.body
           );
         })()}
+        {commentModalRecord &&
+          createPortal(
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
+              <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-lg flex flex-col max-h-[85vh] overflow-hidden">
+                <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+                  <div className="min-w-0">
+                    <h3 className="text-sm font-black text-slate-900 flex items-center gap-2">
+                      <MessageSquare className="w-4 h-4 text-sky-600 shrink-0" />
+                      <span>Entry Comments</span>
+                    </h3>
+                    <p className="text-[11px] text-slate-500 truncate mt-0.5">
+                      {commentModalRecord.contractorName || "Direct / Self"} &bull; {commentModalRecord.date} &bull; {commentModalRecord.grandTotal} Workers
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setCommentModalRecord(null)}
+                    className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 rounded-lg transition"
+                    title="Close"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-slate-50/50 min-h-[200px]">
+                  {commentsLoading ? (
+                    <div className="py-10 flex flex-col items-center justify-center gap-2 text-xs text-slate-400">
+                      <Loader2 className="w-5 h-5 animate-spin text-sky-600" />
+                      <span>Loading comments...</span>
+                    </div>
+                  ) : headcountComments.length === 0 ? (
+                    <div className="py-10 text-center text-xs text-slate-400">
+                      No comments yet. Add a note or update below.
+                    </div>
+                  ) : (
+                    headcountComments.map((c) => (
+                      <div
+                        key={c.id}
+                        className="bg-white rounded-xl border border-slate-200/80 p-3 shadow-2xs space-y-1"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-xs font-bold text-slate-800">{c.authorName}</span>
+                            {c.authorRole && (
+                              <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
+                                {c.authorRole}
+                              </span>
+                            )}
+                          </div>
+                          <span className="text-[10px] text-slate-400">
+                            {new Date(c.createdAt).toLocaleString("en-IN", {
+                              day: "2-digit",
+                              month: "short",
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })}
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-700 whitespace-pre-wrap break-words">{c.message}</p>
+                      </div>
+                    ))
+                  )}
+                  {commentError && (
+                    <div className="text-xs text-rose-600 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2">
+                      {commentError}
+                    </div>
+                  )}
+                </div>
+
+                <form onSubmit={handlePostComment} className="p-3 border-t border-slate-200 bg-white flex items-center gap-2">
+                  <input
+                    type="text"
+                    value={newCommentText}
+                    onChange={(e) => setNewCommentText(e.target.value)}
+                    placeholder="Write a comment..."
+                    maxLength={1000}
+                    className="flex-1 px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500"
+                    disabled={commentSubmitting}
+                  />
+                  <button
+                    type="submit"
+                    disabled={commentSubmitting || !newCommentText.trim()}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white text-xs font-bold transition shrink-0"
+                  >
+                    {commentSubmitting ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Send className="w-3.5 h-3.5" />
+                    )}
+                    <span>Send</span>
+                  </button>
+                </form>
+              </div>
+            </div>,
+            document.body
+          )}
       </div>
     </Shell>
   );

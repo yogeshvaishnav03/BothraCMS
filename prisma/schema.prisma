@@ -1221,6 +1221,7 @@ model WorkforceHeadcount {
 
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   site           Site         @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  comments       WorkforceHeadcountComment[]
 
   @@index([organizationId])
   @@index([siteId])
@@ -1228,6 +1229,22 @@ model WorkforceHeadcount {
   @@index([organizationId, siteId, date, shift])
   @@index([contractorName])
   @@index([source])
+}
+
+model WorkforceHeadcountComment {
+  id             String   @id @default(uuid())
+  headcountId    String
+  organizationId String
+  authorId       String
+  authorName     String
+  authorRole     String?
+  message        String
+  createdAt      DateTime @default(now())
+
+  headcount      WorkforceHeadcount @relation(fields: [headcountId], references: [id], onDelete: Cascade)
+
+  @@index([headcountId])
+  @@index([organizationId])
 }
 
 // What an office or site employee did during one day, filed by the employee and reviewed by an admin.

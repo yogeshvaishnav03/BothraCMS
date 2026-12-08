@@ -528,7 +528,7 @@ export async function fetchDayBookData(
     ["PRESENT", "HALF_DAY", "OVERTIME", "CORRECTED"].includes(w.status)
   ).length;
 
-  const workersPresentCount = totalHeadcount > 0 ? totalHeadcount + totalWorkerSessions : totalWorkerSessions;
+  const workersPresentCount = totalHeadcount > 0 ? totalHeadcount : totalWorkerSessions;
 
   const displayDate = fromDate === toDate ? fromDate : `${fromDate} to ${toDate}`;
 
