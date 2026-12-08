@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useEffect, useState, useMemo } from "react";
+import React, { useEffect, useState, useMemo, useCallback } from "react";
+import Link from "next/link";
 import Shell from "@/components/layout/Shell";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Alert } from "@/components/ui/Alert";
@@ -31,6 +32,9 @@ import {
   Warehouse,
   AlertTriangle,
   RotateCcw,
+  ArrowDownLeft,
+  ArrowUpRight,
+  ArrowRight,
 } from "lucide-react";
 
 interface StorageMovement {
@@ -75,6 +79,27 @@ interface MaterialOption {
   unitCode: string;
   categoryName?: string;
   quantityOnHand?: number;
+  inwardStock: number;
+  outwardStock: number;
+  totalInwardCompany?: number;
+  totalOutwardCompany?: number;
+  isLowStock?: boolean;
+  isZeroStock?: boolean;
+  siteBreakdown?: Array<{
+    siteId: string;
+    siteName: string;
+    siteCode?: string;
+    stock: number;
+    inward?: number;
+    outward?: number;
+    stores?: Array<{
+      storeId: string;
+      storeName: string;
+      stock: number;
+      inward?: number;
+      outward?: number;
+    }>;
+  }>;
   stockBalances?: DispatchStockBalance[];
 }
 
@@ -195,31 +220,47 @@ export default function MaterialStoragePage() {
     }
   };
 
+  const fetchMaterialsSummary = useCallback(async (siteFilter?: string) => {
+    try {
+      const targetSite = siteFilter !== undefined ? siteFilter : activeSiteId;
+      const url = targetSite
+        ? `/api/materials?siteId=${encodeURIComponent(targetSite)}`
+        : "/api/materials";
+      const matRes = await fetch(url);
+      if (!matRes.ok) return;
+      const matJson = await matRes.json();
+      const rawMats = matJson.data || [];
+      setMaterials(
+        rawMats.map((m: any) => ({
+          id: m.id,
+          name: m.name,
+          sku: m.sku || "",
+          unitCode: m.unitCode || "UNIT",
+          categoryName: m.category?.name || m.categoryName || "General",
+          quantityOnHand: Number(m.totalStock ?? m.quantityOnHand ?? 0) || 0,
+          inwardStock: Number(m.inwardStock ?? 0) || 0,
+          outwardStock: Number(m.outwardStock ?? 0) || 0,
+          totalInwardCompany: Number(m.totalInwardCompany ?? m.inwardStock ?? 0) || 0,
+          totalOutwardCompany: Number(m.totalOutwardCompany ?? m.outwardStock ?? 0) || 0,
+          isLowStock: Boolean(m.isLowStock),
+          isZeroStock: Boolean(m.isZeroStock),
+          siteBreakdown: Array.isArray(m.siteBreakdown) ? m.siteBreakdown : [],
+          stockBalances: Array.isArray(m.stockBalances) ? m.stockBalances : [],
+        }))
+      );
+    } catch (e) {
+      console.warn("Failed loading materials inward/outward stock:", e);
+    }
+  }, [activeSiteId]);
+
   const fetchOptions = async () => {
     try {
-      const [matRes, storeRes, projRes, partyRes, userRes] = await Promise.all([
-        fetch("/api/materials?limit=200"),
+      const [storeRes, projRes, partyRes, userRes] = await Promise.all([
         fetch("/api/stores"),
         fetch("/api/projects?limit=200"),
         fetch("/api/parties?limit=300"),
         fetch("/api/users").catch(() => null),
       ]);
-
-      if (matRes.ok) {
-        const matJson = await matRes.json();
-        const rawMats = matJson.data || [];
-        setMaterials(
-          rawMats.map((m: any) => ({
-            id: m.id,
-            name: m.name,
-            sku: m.sku || "",
-            unitCode: m.unitCode || "UNIT",
-            categoryName: m.category?.name || "General",
-            quantityOnHand: m.totalStock || m.quantityOnHand || 0,
-            stockBalances: Array.isArray(m.stockBalances) ? m.stockBalances : [],
-          }))
-        );
-      }
 
       if (storeRes.ok) {
         const sJson = await storeRes.json();
@@ -326,6 +367,10 @@ export default function MaterialStoragePage() {
   }, []);
 
   useEffect(() => {
+    fetchMaterialsSummary(activeSiteId);
+  }, [activeSiteId, fetchMaterialsSummary]);
+
+  useEffect(() => {
     fetchMovements();
   }, [fromDate, toDate, datePreset, activeSiteId, selectedStatus]);
 
@@ -413,6 +458,7 @@ export default function MaterialStoragePage() {
       });
       setUploadedFile(null);
       fetchMovements();
+      fetchMaterialsSummary();
     } catch (err: any) {
       setError(err?.message || "Failed to provide material to contractor");
     } finally {
@@ -479,6 +525,7 @@ export default function MaterialStoragePage() {
         movementAt: todayStr,
       });
       fetchMovements();
+      fetchMaterialsSummary();
     } catch (err: any) {
       setError(err?.message || "Failed to return material to storage");
     } finally {
@@ -499,6 +546,23 @@ export default function MaterialStoragePage() {
     });
     setShowReturnModal(true);
   };
+
+  // Filtered materials for Inward / Outward stock summary
+  const filteredMaterials = useMemo(() => {
+    const q = searchTerm.toLowerCase().trim();
+    if (!q) return materials;
+    return materials.filter(
+      (m) =>
+        m.name.toLowerCase().includes(q) ||
+        m.sku.toLowerCase().includes(q) ||
+        (m.categoryName || "").toLowerCase().includes(q) ||
+        (m.siteBreakdown || []).some(
+          (sb) =>
+            sb.siteName.toLowerCase().includes(q) ||
+            (sb.stores || []).some((st) => st.storeName.toLowerCase().includes(q))
+        )
+    );
+  }, [materials, searchTerm]);
 
   // Filtered movements based on search query
   const filteredMovements = useMemo(() => {
@@ -547,7 +611,10 @@ export default function MaterialStoragePage() {
         >
           <div className="flex items-center gap-2">
             <button
-              onClick={fetchMovements}
+              onClick={() => {
+                fetchMovements();
+                fetchMaterialsSummary();
+              }}
               disabled={loading}
               className="inline-flex items-center gap-2 px-3 py-2 text-sm font-medium rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition-colors"
               title="Refresh Storage Records"
@@ -738,6 +805,261 @@ export default function MaterialStoragePage() {
               Reset Filters
             </button>
           </div>
+        </div>
+
+        {/* Every Material — Inward & Outward Stock Section */}
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-xs overflow-hidden">
+          <div className="px-4 py-3.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/40 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                <Boxes className="w-4 h-4 text-amber-500 shrink-0" />
+                <span>All Materials — Inward &amp; Outward Stock</span>
+              </h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Cumulative inward stock received/returned vs outward stock provided/transferred and live remaining store balance for every material.
+              </p>
+            </div>
+            <span className="self-start sm:self-auto text-xs font-mono font-bold bg-slate-200/80 dark:bg-slate-800 text-slate-800 dark:text-slate-200 px-2.5 py-1 rounded whitespace-nowrap shrink-0">
+              {filteredMaterials.length} Materials
+            </span>
+          </div>
+
+          {filteredMaterials.length === 0 ? (
+            <div className="p-8 text-center text-xs text-slate-500">
+              No materials match your search filter.
+            </div>
+          ) : (
+            <>
+              {/* Desktop Table */}
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full text-left text-sm border-collapse min-w-[760px]">
+                  <thead>
+                    <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-900 text-slate-200 font-semibold text-xs uppercase tracking-wider">
+                      <th className="py-3 px-4">Material &amp; Category</th>
+                      <th className="py-3 px-4">Unit</th>
+                      <th className="py-3 px-4 text-right">Inward Stock</th>
+                      <th className="py-3 px-4 text-right">Outward Stock</th>
+                      <th className="py-3 px-4 text-right">Remaining Stock</th>
+                      <th className="py-3 px-4">Site Stores</th>
+                      <th className="py-3 px-4 text-right">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {filteredMaterials.map((m) => {
+                      const activeSites = (m.siteBreakdown || []).filter(
+                        (sb) => (sb.inward || 0) > 0 || (sb.outward || 0) > 0 || sb.stock > 0
+                      );
+                      const remaining = Number(m.quantityOnHand ?? 0) || 0;
+                      return (
+                        <tr key={m.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors">
+                          <td className="py-3 px-4">
+                            <Link
+                              href={`/materials/${m.id}`}
+                              className="font-semibold text-slate-900 dark:text-slate-100 hover:text-amber-600 transition-colors block"
+                            >
+                              {m.name}
+                            </Link>
+                            <div className="text-xs text-slate-500 mt-0.5">
+                              {m.categoryName || "General"} &bull; <span className="font-mono">{m.sku}</span>
+                            </div>
+                          </td>
+                          <td className="py-3 px-4">
+                            <span className="font-mono text-xs font-semibold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                              {m.unitCode}
+                            </span>
+                          </td>
+                          <td className="py-3 px-4 text-right whitespace-nowrap">
+                            <span className="inline-flex items-center justify-end gap-1 font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">
+                              <ArrowDownLeft className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                              <span>
+                                {m.inwardStock > 0
+                                  ? `+${formatQuantity(m.inwardStock, m.unitCode)}`
+                                  : formatQuantity(0, m.unitCode)}
+                              </span>
+                            </span>
+                          </td>
+                          <td className="py-3 px-4 text-right whitespace-nowrap">
+                            <span className="inline-flex items-center justify-end gap-1 font-bold text-amber-700 dark:text-amber-400 tabular-nums">
+                              <ArrowUpRight className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                              <span>
+                                {m.outwardStock > 0
+                                  ? `-${formatQuantity(m.outwardStock, m.unitCode)}`
+                                  : formatQuantity(0, m.unitCode)}
+                              </span>
+                            </span>
+                          </td>
+                          <td className="py-3 px-4 text-right whitespace-nowrap">
+                            <div className="font-black text-slate-900 dark:text-slate-100 tabular-nums">
+                              {formatQuantity(remaining, m.unitCode)}
+                            </div>
+                            {m.isZeroStock ? (
+                              <span className="text-[10px] font-bold text-rose-600">Out of Stock</span>
+                            ) : m.isLowStock ? (
+                              <span className="text-[10px] font-bold text-amber-600">Low Stock</span>
+                            ) : null}
+                          </td>
+                          <td className="py-3 px-4">
+                            {activeSites.length === 0 ? (
+                              <span className="text-xs text-slate-400">—</span>
+                            ) : (
+                              <div className="flex flex-wrap gap-1.5 max-w-[260px]">
+                                {activeSites.slice(0, 3).map((sb) => (
+                                  <span
+                                    key={sb.siteId}
+                                    title={`${sb.siteName}: In +${sb.inward ?? 0} | Out -${sb.outward ?? 0} | Rem ${sb.stock} ${m.unitCode}`}
+                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] text-slate-700 dark:text-slate-300"
+                                  >
+                                    <span className="truncate max-w-[110px] font-medium">{sb.siteName}:</span>
+                                    <span className="font-mono font-bold text-slate-900 dark:text-slate-100">
+                                      {formatQuantity(sb.stock)}
+                                    </span>
+                                  </span>
+                                ))}
+                                {activeSites.length > 3 && (
+                                  <span className="text-[11px] text-slate-500 font-medium">
+                                    +{activeSites.length - 3} more
+                                  </span>
+                                )}
+                              </div>
+                            )}
+                          </td>
+                          <td className="py-3 px-4 text-right whitespace-nowrap">
+                            <div className="inline-flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const autoStoreId = pickBestDispatchStoreId(m, stores, activeSiteId);
+                                  setIssueForm({
+                                    ...issueForm,
+                                    materialId: m.id,
+                                    storeId: autoStoreId,
+                                  });
+                                  setShowIssueModal(true);
+                                }}
+                                className="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 text-xs font-bold transition cursor-pointer"
+                              >
+                                Provide
+                              </button>
+                              <Link
+                                href={`/materials/${m.id}`}
+                                className="inline-flex items-center gap-1 text-xs font-bold text-slate-600 hover:text-amber-600"
+                              >
+                                <span>History</span>
+                                <ArrowRight className="w-3.5 h-3.5" />
+                              </Link>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Mobile Cards */}
+              <div className="md:hidden divide-y divide-slate-100 dark:divide-slate-800 p-3 space-y-3 bg-slate-50/50 dark:bg-slate-950/30">
+                {filteredMaterials.map((m) => {
+                  const remaining = Number(m.quantityOnHand ?? 0) || 0;
+                  const activeSites = (m.siteBreakdown || []).filter(
+                    (sb) => (sb.inward || 0) > 0 || (sb.outward || 0) > 0 || sb.stock > 0
+                  );
+                  return (
+                    <div
+                      key={`mat-card-${m.id}`}
+                      className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3.5 space-y-2.5 shadow-2xs"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <Link
+                            href={`/materials/${m.id}`}
+                            className="font-bold text-slate-900 dark:text-slate-100 hover:text-amber-600 text-sm block"
+                          >
+                            {m.name}
+                          </Link>
+                          <div className="text-xs text-slate-500">
+                            {m.categoryName || "General"} &bull; <span className="font-mono">{m.sku}</span>
+                          </div>
+                        </div>
+                        <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 shrink-0">
+                          {m.unitCode}
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-2 bg-slate-50 dark:bg-slate-800/60 p-2.5 rounded-lg text-center border border-slate-200/70 dark:border-slate-700/60">
+                        <div>
+                          <div className="text-[10px] font-bold uppercase text-emerald-700 dark:text-emerald-400">
+                            Inward
+                          </div>
+                          <div className="text-xs font-black text-emerald-700 dark:text-emerald-400 tabular-nums mt-0.5">
+                            {m.inwardStock > 0
+                              ? `+${formatQuantity(m.inwardStock, m.unitCode)}`
+                              : formatQuantity(0, m.unitCode)}
+                          </div>
+                        </div>
+                        <div className="border-x border-slate-200 dark:border-slate-700 px-1">
+                          <div className="text-[10px] font-bold uppercase text-amber-700 dark:text-amber-400">
+                            Outward
+                          </div>
+                          <div className="text-xs font-black text-amber-700 dark:text-amber-400 tabular-nums mt-0.5">
+                            {m.outwardStock > 0
+                              ? `-${formatQuantity(m.outwardStock, m.unitCode)}`
+                              : formatQuantity(0, m.unitCode)}
+                          </div>
+                        </div>
+                        <div>
+                          <div className="text-[10px] font-bold uppercase text-slate-500">Remaining</div>
+                          <div className="text-xs font-black text-slate-900 dark:text-slate-100 tabular-nums mt-0.5">
+                            {formatQuantity(remaining, m.unitCode)}
+                          </div>
+                        </div>
+                      </div>
+
+                      {activeSites.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5">
+                          {activeSites.map((sb) => (
+                            <span
+                              key={sb.siteId}
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[11px] text-slate-700 dark:text-slate-300"
+                            >
+                              <span className="font-medium">{sb.siteName}:</span>
+                              <span className="text-emerald-700 font-semibold">+{formatQuantity(sb.inward ?? 0)}</span>
+                              <span className="text-slate-400">/</span>
+                              <span className="text-amber-700 font-semibold">-{formatQuantity(sb.outward ?? 0)}</span>
+                            </span>
+                          ))}
+                        </div>
+                      )}
+
+                      <div className="flex items-center justify-between pt-1 border-t border-slate-100 dark:border-slate-800">
+                        <Link
+                          href={`/materials/${m.id}`}
+                          className="inline-flex items-center gap-1 text-xs font-bold text-amber-600 hover:text-amber-700"
+                        >
+                          <span>Stock History</span>
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </Link>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const autoStoreId = pickBestDispatchStoreId(m, stores, activeSiteId);
+                            setIssueForm({
+                              ...issueForm,
+                              materialId: m.id,
+                              storeId: autoStoreId,
+                            });
+                            setShowIssueModal(true);
+                          }}
+                          className="px-3 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 text-xs font-bold"
+                        >
+                          Provide
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </>
+          )}
         </div>
 
         {/* Content Section: Desktop Table & Mobile Cards */}

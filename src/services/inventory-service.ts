@@ -897,13 +897,11 @@ export class InventoryService {
     organizationId: string,
     siteId?: string
   ) {
-    const [siteStores, materials, allOrgSites, allActivePOs, groupedMovements] = await Promise.all([
-      siteId
-        ? prisma.store.findMany({
-            where: { organizationId, siteId },
-            select: { id: true },
-          })
-        : Promise.resolve(null),
+    const [allOrgStores, materials, allOrgSites, allActivePOs, groupedMovements, groupedInward, groupedOutward] = await Promise.all([
+      prisma.store.findMany({
+        where: { organizationId },
+        select: { id: true, siteId: true, name: true },
+      }),
       prisma.material.findMany({
         where: { organizationId, active: true, isArchived: false },
         include: {
@@ -942,9 +940,21 @@ export class InventoryService {
         where: { organizationId, isArchived: false },
         _sum: { quantityDelta: true },
       }),
+      prisma.stockMovement.groupBy({
+        by: ["materialId", "storeId"],
+        where: { organizationId, isArchived: false, quantityDelta: { gt: 0 } },
+        _sum: { quantityDelta: true },
+      }),
+      prisma.stockMovement.groupBy({
+        by: ["materialId", "storeId"],
+        where: { organizationId, isArchived: false, quantityDelta: { lt: 0 } },
+        _sum: { quantityDelta: true },
+      }),
     ]);
 
-    const siteStoreSet = siteStores ? new Set<string>(siteStores.map((s) => s.id)) : null;
+    const siteStoreSet = siteId
+      ? new Set<string>(allOrgStores.filter((s) => s.siteId === siteId).map((s) => s.id))
+      : null;
 
     const storeStockMap = new Map<string, number>();
     const orgRawTotalMap = new Map<string, number>();
@@ -956,6 +966,30 @@ export class InventoryService {
       orgRawTotalMap.set(row.materialId, (orgRawTotalMap.get(row.materialId) || 0) + delta);
       if (siteStoreSet && siteStoreSet.has(row.storeId)) {
         siteRawTotalMap.set(row.materialId, (siteRawTotalMap.get(row.materialId) || 0) + delta);
+      }
+    }
+
+    const storeInwardMap = new Map<string, number>();
+    const orgInwardMap = new Map<string, number>();
+    const siteInwardMap = new Map<string, number>();
+    for (const row of groupedInward) {
+      const qty = Math.max(0, row._sum.quantityDelta || 0);
+      storeInwardMap.set(`${row.materialId}::${row.storeId}`, roundQuantity(qty));
+      orgInwardMap.set(row.materialId, (orgInwardMap.get(row.materialId) || 0) + qty);
+      if (siteStoreSet && siteStoreSet.has(row.storeId)) {
+        siteInwardMap.set(row.materialId, (siteInwardMap.get(row.materialId) || 0) + qty);
+      }
+    }
+
+    const storeOutwardMap = new Map<string, number>();
+    const orgOutwardMap = new Map<string, number>();
+    const siteOutwardMap = new Map<string, number>();
+    for (const row of groupedOutward) {
+      const qty = Math.abs(row._sum.quantityDelta || 0);
+      storeOutwardMap.set(`${row.materialId}::${row.storeId}`, roundQuantity(qty));
+      orgOutwardMap.set(row.materialId, (orgOutwardMap.get(row.materialId) || 0) + qty);
+      if (siteStoreSet && siteStoreSet.has(row.storeId)) {
+        siteOutwardMap.set(row.materialId, (siteOutwardMap.get(row.materialId) || 0) + qty);
       }
     }
 
@@ -976,16 +1010,27 @@ export class InventoryService {
 
     for (const m of materials) {
       let availableStock = 0;
+      let inwardStock = 0;
+      let outwardStock = 0;
 
       if (siteId) {
         if (!siteStoreSet || siteStoreSet.size === 0) {
           availableStock = 0;
+          inwardStock = 0;
+          outwardStock = 0;
         } else {
           availableStock = roundQuantity(siteRawTotalMap.get(m.id) || 0);
+          inwardStock = roundQuantity(siteInwardMap.get(m.id) || 0);
+          outwardStock = roundQuantity(siteOutwardMap.get(m.id) || 0);
         }
       } else {
         availableStock = roundQuantity(orgRawTotalMap.get(m.id) || 0);
+        inwardStock = roundQuantity(orgInwardMap.get(m.id) || 0);
+        outwardStock = roundQuantity(orgOutwardMap.get(m.id) || 0);
       }
+
+      const totalInwardCompany = roundQuantity(orgInwardMap.get(m.id) || 0);
+      const totalOutwardCompany = roundQuantity(orgOutwardMap.get(m.id) || 0);
 
       // Queue StockBalance healing only for rows whose persisted balance drifted from the ledger
       for (const sb of m.stockBalances) {
@@ -1032,8 +1077,10 @@ export class InventoryService {
         siteName: string;
         siteCode: string;
         stock: number;
+        inward: number;
+        outward: number;
         ordered: number;
-        stores: { storeId: string; storeName: string; stock: number }[];
+        stores: { storeId: string; storeName: string; stock: number; inward: number; outward: number }[];
       }>();
 
       for (const s of allOrgSites) {
@@ -1042,6 +1089,8 @@ export class InventoryService {
           siteName: s.name,
           siteCode: s.code || "",
           stock: 0,
+          inward: 0,
+          outward: 0,
           ordered: 0,
           stores: [],
         });
@@ -1057,17 +1106,25 @@ export class InventoryService {
             siteName: sb.store?.site?.name || "Site",
             siteCode: sb.store?.site?.code || "",
             stock: 0,
+            inward: 0,
+            outward: 0,
             ordered: 0,
             stores: [],
           };
           siteMap.set(sId, siteEntry);
         }
         const qty = roundQuantity(sb.quantityOnHand || 0);
+        const stInward = storeInwardMap.get(`${m.id}::${sb.storeId}`) ?? 0;
+        const stOutward = storeOutwardMap.get(`${m.id}::${sb.storeId}`) ?? 0;
         siteEntry.stock = roundQuantity(siteEntry.stock + qty);
+        siteEntry.inward = roundQuantity(siteEntry.inward + stInward);
+        siteEntry.outward = roundQuantity(siteEntry.outward + stOutward);
         siteEntry.stores.push({
           storeId: sb.storeId,
           storeName: sb.store?.name || "Store",
           stock: qty,
+          inward: stInward,
+          outward: stOutward,
         });
       }
 
@@ -1082,6 +1139,8 @@ export class InventoryService {
             siteName: foundSite?.name || "Site",
             siteCode: foundSite?.code || "",
             stock: 0,
+            inward: 0,
+            outward: 0,
             ordered: 0,
             stores: [],
           };
@@ -1091,8 +1150,8 @@ export class InventoryService {
       }
 
       const siteBreakdown = Array.from(siteMap.values()).sort((a, b) => {
-        const aActive = a.stock > 0 || a.ordered > 0 ? 1 : 0;
-        const bActive = b.stock > 0 || b.ordered > 0 ? 1 : 0;
+        const aActive = a.stock > 0 || a.inward > 0 || a.outward > 0 || a.ordered > 0 ? 1 : 0;
+        const bActive = b.stock > 0 || b.inward > 0 || b.outward > 0 || b.ordered > 0 ? 1 : 0;
         if (bActive !== aActive) return bActive - aActive;
         return a.siteName.localeCompare(b.siteName);
       });
@@ -1110,6 +1169,10 @@ export class InventoryService {
         unitPrice: m.unitPrice ?? 0,
         preferredVendorId: (m as any).quotations?.[0]?.vendorPartyId || null,
         preferredVendorName: (m as any).quotations?.[0]?.vendor?.name || null,
+        inwardStock,
+        outwardStock,
+        totalInwardCompany,
+        totalOutwardCompany,
         totalStock: availableStock,
         totalStockCompany: roundQuantity(companyStock),
         siteBreakdown,

@@ -269,4 +269,47 @@ describe("Priority 4: Photo & Document Attachments for Materials and Attendance"
     expect(entry!.attachments[1].fileName).toBe("cement_bags.jpg");
     expect(entry!.attachments[1].url).toBe("/api/uploads/goods-photo-01");
   });
+
+  it("4.5 Computes inwardStock, outwardStock, and net totalStock per material in getAuthoritativeStockSummary", async () => {
+    await InventoryService.receiveGoods({
+      organizationId: orgId,
+      storeId,
+      projectId,
+      items: [{ materialId, quantity: 40 }],
+      userId,
+      role: "SITE_SUPERVISOR",
+    });
+
+    await InventoryService.issueGoods({
+      organizationId: orgId,
+      storeId,
+      projectId,
+      materialId,
+      quantity: 15,
+      userId,
+      role: "SITE_SUPERVISOR",
+    });
+
+    const summary = await InventoryService.getAuthoritativeStockSummary(orgId);
+    const matRow = summary.find((m: any) => m.id === materialId);
+
+    expect(matRow).toBeDefined();
+    expect(matRow!.inwardStock).toBe(40);
+    expect(matRow!.outwardStock).toBe(15);
+    expect(matRow!.totalStock).toBe(25);
+    expect(matRow!.totalInwardCompany).toBe(40);
+    expect(matRow!.totalOutwardCompany).toBe(15);
+
+    const siteRow = matRow!.siteBreakdown.find((sb: any) => sb.siteId === siteId);
+    expect(siteRow).toBeDefined();
+    expect(siteRow!.inward).toBe(40);
+    expect(siteRow!.outward).toBe(15);
+    expect(siteRow!.stock).toBe(25);
+
+    const siteFiltered = await InventoryService.getAuthoritativeStockSummary(orgId, siteId);
+    const filteredMat = siteFiltered.find((m: any) => m.id === materialId);
+    expect(filteredMat!.inwardStock).toBe(40);
+    expect(filteredMat!.outwardStock).toBe(15);
+    expect(filteredMat!.totalStock).toBe(25);
+  });
 });
