@@ -33,6 +33,7 @@ export interface TimelineEntry {
   amount?: number;
   actor?: string;
   href: string;
+  details?: Record<string, any>;
 }
 
 function shiftDate(date: string, days: number): string {
@@ -397,9 +398,30 @@ export class CommandCenterService {
         amount: p.amount || 0,
         actor: p.creator?.name,
         href: "/finance",
+        details: {
+          recipientName: p.party?.name || p.recipientName || "Payee",
+          recipientType: p.recipientType || p.party?.partyType || null,
+          status: p.status || null,
+          method: p.method || p.paymentMethod || null,
+          payingAccount: p.payingAccount || null,
+          referenceNumber: p.referenceNumber || null,
+          costHead: p.costHead || null,
+          projectName: p.project?.name || null,
+          paymentDate: p.paymentDate || null,
+          tdsAmount: p.tdsAmount || 0,
+          tdsRate: p.tdsRate || 0,
+          tdsSection: p.tdsSection || null,
+          notes: p.approvalQuery || p.notes || null,
+          rejectionReason: p.rejectionReason || null,
+          allocations: (p.allocations || []).map((al: any) => ({
+            billNumber: al.bill?.billNumber || null,
+            amount: al.amount || 0,
+          })),
+          attachments: p.attachments || [],
+        },
       });
     }
-    for (const r of (dayBook?.moneyIn || [])) {
+    for (const r of (dayBook?.moneyIn || []) as any[]) {
       timeline.push({
         id: `in-${r.id}`,
         kind: "MONEY_IN",
@@ -409,6 +431,18 @@ export class CommandCenterService {
         amount: r.amount || 0,
         actor: r.creator?.name,
         href: `/day-book?from=${r.date}&to=${r.date}`,
+        details: {
+          customerName: r.booking?.customerName || "Customer",
+          receiptNumber: r.receiptNumber || null,
+          bookingNumber: r.booking?.bookingNumber || null,
+          unitNumber: r.booking?.unit?.unitNumber || null,
+          installmentLabel: r.installment?.label || null,
+          projectName: r.booking?.unit?.project?.name || null,
+          paymentMode: r.mode || r.paymentMode || null,
+          reference: r.reference || null,
+          date: r.date || null,
+          notes: r.notes || null,
+        },
       });
     }
     for (const b of (dayBook?.bills || []) as any[]) {
@@ -420,6 +454,19 @@ export class CommandCenterService {
         detail: b.project?.name || "General",
         amount: b.totalAmount || 0,
         href: "/finance",
+        details: {
+          billNumber: b.billNumber || null,
+          partyName: b.party?.name || null,
+          partyType: b.party?.partyType || null,
+          projectName: b.project?.name || null,
+          status: b.status || null,
+          costHead: b.costHead || null,
+          billDate: b.billDate || null,
+          dueDate: b.dueDate || null,
+          taxAmount: b.taxAmount || 0,
+          notes: b.notes || null,
+          attachments: b.attachments || [],
+        },
       });
     }
     for (const m of (dayBook?.receipts || []) as any[]) {
@@ -431,6 +478,23 @@ export class CommandCenterService {
         detail: m.store?.name || "Store",
         actor: m.creator?.name,
         href: m.material?.id ? `/materials/${m.material.id}` : "/materials",
+        details: {
+          materialId: m.material?.id || null,
+          materialName: m.material?.name || "Material",
+          materialSku: m.material?.sku || null,
+          unitCode: m.material?.unitCode || m.unitCode || "",
+          quantity: Math.abs(m.quantityDelta ?? 0),
+          unitRate: m.unitRate ?? null,
+          storeName: m.store?.name || null,
+          vendorName: m.vendor?.name || null,
+          projectName: m.project?.name || null,
+          referenceDoc: m.referenceDoc || null,
+          notes: m.notes || null,
+          attachments: (m.attachments || []).map((att: any) => ({
+            ...att,
+            url: att.url || `/api/uploads/${att.fileId}`,
+          })),
+        },
       });
     }
     for (const m of (dayBook?.issues || []) as any[]) {
@@ -442,6 +506,23 @@ export class CommandCenterService {
         detail: m.store?.name || "Store",
         actor: m.creator?.name,
         href: m.material?.id ? `/materials/${m.material.id}` : "/materials",
+        details: {
+          materialId: m.material?.id || null,
+          materialName: m.material?.name || "Material",
+          materialSku: m.material?.sku || null,
+          unitCode: m.material?.unitCode || m.unitCode || "",
+          quantity: Math.abs(m.quantityDelta ?? 0),
+          unitRate: m.unitRate ?? null,
+          storeName: m.store?.name || null,
+          issuedToName: m.issuedToName || null,
+          projectName: m.project?.name || null,
+          referenceDoc: m.referenceDoc || null,
+          notes: m.notes || null,
+          attachments: (m.attachments || []).map((att: any) => ({
+            ...att,
+            url: att.url || `/api/uploads/${att.fileId}`,
+          })),
+        },
       });
     }
     for (const a of (dayBook?.attendance || []) as any[]) {
@@ -454,6 +535,20 @@ export class CommandCenterService {
         title: `${displayName} checked in`,
         detail: [displaySite, a.checkOutAt ? "checked out" : "on site"].filter(Boolean).join(" · "),
         href: "/attendance",
+        details: {
+          name: displayName,
+          employeeCode: a.employeeCode || a.workforceMember?.employeeCode || null,
+          role: a.role || a.workforceMember?.workerType || null,
+          status: a.status || null,
+          siteName: displaySite,
+          workDate: a.workDate || null,
+          checkInAt: a.checkInAt || null,
+          checkOutAt: a.checkOutAt || null,
+          checkInFlag: a.checkInFlag || null,
+          checkInDistanceM: a.checkInDistanceM ?? null,
+          checkInNote: a.checkInNote || null,
+          checkInSelfie: a.checkInSelfie || null,
+        },
       });
     }
     for (const h of (dayBook?.headcount || []) as any[]) {
@@ -484,6 +579,25 @@ export class CommandCenterService {
         detail: [h.contractorName, h.shift].filter(Boolean).join(" · "),
         actor: h.supervisorName || undefined,
         href: "/workforce",
+        details: {
+          siteName: h.siteName || null,
+          projectName: h.projectName || null,
+          date: hDate,
+          shift: h.shift || null,
+          source: h.source || null,
+          contractorName: h.contractorName || null,
+          contractorTrade: h.contractorTrade || null,
+          artisanCount: h.artisanCount ?? h.artisanTotal ?? 0,
+          craftsmanCount: h.craftsmanCount ?? h.craftsmanTotal ?? 0,
+          laborerMale: h.laborerMale ?? h.maleCount ?? 0,
+          laborerFemale: h.laborerFemale ?? h.femaleCount ?? 0,
+          laborerTotal: h.laborerTotal || 0,
+          grandTotal: h.grandTotal || 0,
+          totalExpense: h.totalExpense || 0,
+          supervisorName: h.supervisorName || null,
+          notes: h.notes || null,
+          attachments: h.attachments || [],
+        },
       });
     }
     for (const r of (dayBook?.dailyReports || []) as any[]) {
@@ -495,6 +609,16 @@ export class CommandCenterService {
         detail: r.blockers ? `${r.progress} · Blocker: ${r.blockers}` : r.progress,
         actor: r.creator?.name,
         href: "/day-book",
+        details: {
+          projectName: r.project?.name || null,
+          siteName: r.project?.site?.name || null,
+          reportDate: r.reportDate || null,
+          progress: r.progress || null,
+          blockers: r.blockers || null,
+          weather: r.weather || null,
+          notes: r.notes || null,
+          attachments: r.attachments || [],
+        },
       });
     }
     timeline.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));

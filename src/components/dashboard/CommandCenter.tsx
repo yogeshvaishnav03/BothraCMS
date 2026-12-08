@@ -42,6 +42,7 @@ import {
 } from "lucide-react";
 import ApprovalsWidget from "@/components/dashboard/ApprovalsWidget";
 import TaskTimeline from "@/components/tasks/TaskTimeline";
+import DayBookEntryModal from "@/components/dashboard/DayBookEntryModal";
 import { ContactActions } from "@/components/ui/ContactActions";
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/cn";
@@ -60,6 +61,7 @@ interface TimelineEntry {
   amount?: number;
   actor?: string;
   href: string;
+  details?: Record<string, any>;
 }
 
 interface Overview {
@@ -463,6 +465,7 @@ export default function CommandCenter({
     status: string;
     projectId?: string | null;
   } | null>(null);
+  const [selectedTimelineEntry, setSelectedTimelineEntry] = useState<TimelineEntry | null>(null);
   const isToday = date === todayIst();
 
   const totalPendingPaise = useMemo(() => {
@@ -543,9 +546,10 @@ export default function CommandCenter({
         setShowPendingModal(false);
         setShowApprovalsModal(false);
         setSelectedTimelineTask(null);
+        setSelectedTimelineEntry(null);
       }
     };
-    if (showPaidModal || showPendingModal || showApprovalsModal || selectedTimelineTask) {
+    if (showPaidModal || showPendingModal || showApprovalsModal || selectedTimelineTask || selectedTimelineEntry) {
       document.body.style.overflow = "hidden";
       window.addEventListener("keydown", handleKeyDown);
       return () => {
@@ -553,7 +557,7 @@ export default function CommandCenter({
         window.removeEventListener("keydown", handleKeyDown);
       };
     }
-  }, [showPaidModal, showPendingModal, showApprovalsModal, selectedTimelineTask]);
+  }, [showPaidModal, showPendingModal, showApprovalsModal, selectedTimelineTask, selectedTimelineEntry]);
 
   const myTasks = useMemo(() => {
     const list = data?.dueTasks || [];
@@ -1218,9 +1222,10 @@ export default function CommandCenter({
                       <span className={cn("absolute left-0 top-0 w-9 h-9 rounded-xl flex items-center justify-center ring-1", m.chip)}>
                         <m.Icon className="w-4 h-4" aria-hidden />
                       </span>
-                      <Link
-                        href={e.href}
-                        className="block rounded-xl px-3 py-2 -mx-1 hover:bg-slate-50 transition-colors"
+                      <button
+                        type="button"
+                        onClick={() => setSelectedTimelineEntry(e)}
+                        className="w-full text-left block rounded-xl px-3 py-2 -mx-1 hover:bg-slate-50 transition-colors cursor-pointer"
                       >
                         <div className="flex items-start justify-between gap-3">
                           <div className="min-w-0">
@@ -1257,7 +1262,7 @@ export default function CommandCenter({
                             <div className="text-[11px] text-slate-400 tabular-nums mt-0.5">{timeOf(e.at)}</div>
                           </div>
                         </div>
-                      </Link>
+                      </button>
                     </li>
                   );
                 })}
@@ -2034,6 +2039,13 @@ export default function CommandCenter({
           }}
         />
       )}
+
+      {/* ── Day Book Timeline Entry Detail Popup ── */}
+      <DayBookEntryModal
+        entry={selectedTimelineEntry}
+        onClose={() => setSelectedTimelineEntry(null)}
+        hi={hi}
+      />
     </section>
   );
 }

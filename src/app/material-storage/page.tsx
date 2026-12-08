@@ -13,6 +13,11 @@ import { istDateKey } from "@/lib/ist-date";
 import { formatQuantity } from "@/lib/formatters";
 import { getMaterialStoreQty, pickBestDispatchStoreId, DispatchStockBalance } from "@/lib/dispatch-store";
 import {
+  MaterialThumbnail,
+  ReceiptImagesBadge,
+  useMaterialStockImages,
+} from "@/components/materials/MaterialStockImages";
+import {
   Boxes,
   PackageMinus,
   Search,
@@ -148,6 +153,8 @@ export default function MaterialStoragePage() {
   const [projects, setProjects] = useState<ProjectOption[]>([]);
   const [parties, setParties] = useState<PartyOption[]>([]);
   const [users, setUsers] = useState<UserOption[]>([]);
+  // Material photos + receipt attachments for the stock table (reloads when stock reloads)
+  const { getImages: getMaterialImages } = useMaterialStockImages(activeSiteId, materials);
 
   // Filters (Default to Today or active Dashboard date)
   const todayStr = useMemo(() => istDateKey(), []);
@@ -857,14 +864,19 @@ export default function MaterialStoragePage() {
                       return (
                         <tr key={m.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors">
                           <td className="py-3 px-4">
-                            <Link
-                              href={`/materials/${m.id}`}
-                              className="font-semibold text-slate-900 dark:text-slate-100 hover:text-amber-600 transition-colors block"
-                            >
-                              {m.name}
-                            </Link>
-                            <div className="text-xs text-slate-500 mt-0.5">
-                              {m.categoryName || "General"} &bull; <span className="font-mono">{m.sku}</span>
+                            <div className="flex items-center gap-3">
+                              <MaterialThumbnail name={m.name} images={getMaterialImages(m.id)} />
+                              <div className="min-w-0">
+                                <Link
+                                  href={`/materials/${m.id}`}
+                                  className="font-semibold text-slate-900 dark:text-slate-100 hover:text-amber-600 transition-colors block"
+                                >
+                                  {m.name}
+                                </Link>
+                                <div className="text-xs text-slate-500 mt-0.5">
+                                  {m.categoryName || "General"} &bull; <span className="font-mono">{m.sku}</span>
+                                </div>
+                              </div>
                             </div>
                           </td>
                           <td className="py-3 px-4">
@@ -884,9 +896,14 @@ export default function MaterialStoragePage() {
                             {(m.receiptStock > 0 || m.returnStock > 0) && (
                               <div className="mt-0.5 flex items-center justify-end gap-1 flex-wrap text-[10px] font-semibold">
                                 {m.receiptStock > 0 && (
-                                  <span className="px-1.5 py-0.2 rounded bg-emerald-50 text-emerald-800 border border-emerald-200/70">
+                                  <ReceiptImagesBadge
+                                    name={m.name}
+                                    unitCode={m.unitCode}
+                                    images={getMaterialImages(m.id)}
+                                    className="px-1.5 py-0.2 rounded bg-emerald-50 text-emerald-800 border border-emerald-200/70"
+                                  >
                                     Receipt +{formatQuantity(m.receiptStock)}
-                                  </span>
+                                  </ReceiptImagesBadge>
                                 )}
                                 {m.returnStock > 0 && (
                                   <span className="px-1.5 py-0.2 rounded bg-purple-50 text-purple-800 border border-purple-200/70">
@@ -994,15 +1011,18 @@ export default function MaterialStoragePage() {
                       className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3.5 space-y-2.5 shadow-2xs"
                     >
                       <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <Link
-                            href={`/materials/${m.id}`}
-                            className="font-bold text-slate-900 dark:text-slate-100 hover:text-amber-600 text-sm block"
-                          >
-                            {m.name}
-                          </Link>
-                          <div className="text-xs text-slate-500">
-                            {m.categoryName || "General"} &bull; <span className="font-mono">{m.sku}</span>
+                        <div className="min-w-0 flex items-center gap-2.5">
+                          <MaterialThumbnail name={m.name} images={getMaterialImages(m.id)} size="sm" />
+                          <div className="min-w-0">
+                            <Link
+                              href={`/materials/${m.id}`}
+                              className="font-bold text-slate-900 dark:text-slate-100 hover:text-amber-600 text-sm block"
+                            >
+                              {m.name}
+                            </Link>
+                            <div className="text-xs text-slate-500">
+                              {m.categoryName || "General"} &bull; <span className="font-mono">{m.sku}</span>
+                            </div>
                           </div>
                         </div>
                         <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 shrink-0">
@@ -1025,6 +1045,19 @@ export default function MaterialStoragePage() {
                               {m.receiptStock > 0 ? `Rcv +${formatQuantity(m.receiptStock)}` : ""}
                               {m.receiptStock > 0 && m.returnStock > 0 ? " • " : ""}
                               {m.returnStock > 0 ? `Ret +${formatQuantity(m.returnStock)}` : ""}
+                            </div>
+                          )}
+                          {m.receiptStock > 0 && getMaterialImages(m.id).receipts.length > 0 && (
+                            <div className="mt-1 flex justify-center text-[10px] font-semibold">
+                              <ReceiptImagesBadge
+                                name={m.name}
+                                unitCode={m.unitCode}
+                                images={getMaterialImages(m.id)}
+                                className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200/70"
+                                hideWhenEmpty
+                              >
+                                Receipts
+                              </ReceiptImagesBadge>
                             </div>
                           )}
                         </div>
