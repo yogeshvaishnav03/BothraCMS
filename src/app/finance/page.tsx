@@ -3556,8 +3556,13 @@ export default function FinancePage() {
                                     {rType === "OUT_OF_POCKET" ? "CASH EXPENSE" : rType}
                                   </span>
                                 </div>
-                                <div className="text-[10px] text-slate-400 font-mono mt-0.5">
-                                  By: {p.creator?.name || p.approvedBy || "Admin"}
+                                <div className="text-[10px] text-slate-400 font-mono mt-0.5 flex items-center gap-1.5 flex-wrap">
+                                  <span>By: {p.creator?.name || p.approvedBy || "Admin"}</span>
+                                  {p.project?.name && (
+                                    <span className="inline-block px-1.5 py-0.2 rounded text-[9px] font-bold bg-amber-50 text-amber-900 border border-amber-200 font-sans">
+                                      {p.project.name}
+                                    </span>
+                                  )}
                                 </div>
                                 {extractPaidTo(p.notes) && (
                                   <div className="text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-200/80 rounded px-1.5 py-0.5 mt-1 inline-block">
@@ -4079,6 +4084,13 @@ export default function FinancePage() {
                           <Link href={`/parties/${b.partyId}`} className="hover:text-amber-600 hover:underline">
                             {b.party?.name}
                           </Link>
+                          {b.project?.name && (
+                            <div className="mt-0.5">
+                              <span className="inline-block px-1.5 py-0.2 rounded text-[9px] font-bold bg-amber-50 text-amber-900 border border-amber-200">
+                                {b.project.name}
+                              </span>
+                            </div>
+                          )}
                         </td>
                         <td className="py-3 px-4 text-xs text-slate-600">{formatDate(b.billDate)}</td>
                         <td className="py-3 px-4 text-right font-medium text-slate-900 tabular-nums">
@@ -4270,8 +4282,13 @@ export default function FinancePage() {
                               <span className="hidden sm:inline">{b.party?.name || "Vendor"}</span>
                             </Link>
                           </div>
-                          <div className="text-[11px] text-slate-400 font-mono mt-0.5">
-                            {formatDate(b.billDate)}
+                          <div className="text-[11px] text-slate-400 font-mono mt-0.5 flex items-center gap-1.5 flex-wrap">
+                            <span>{formatDate(b.billDate)}</span>
+                            {b.project?.name && (
+                              <span className="inline-block px-1.5 py-0.2 rounded text-[9px] font-bold bg-amber-50 text-amber-900 border border-amber-200 font-sans">
+                                {b.project.name}
+                              </span>
+                            )}
                           </div>
                         </div>
 

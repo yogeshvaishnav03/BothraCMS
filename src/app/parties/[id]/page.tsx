@@ -997,6 +997,181 @@ export default function PartyStatementPage() {
         </div>
         )}
 
+        {/* Party Ledger (Vendor / Contractor Statement of Account) */}
+        {canReadFinance && (() => {
+          type LedgerRow = {
+            id: string;
+            date: string;
+            timestamp: number;
+            particulars: string;
+            subtext?: string;
+            type: "BILL" | "PAYMENT" | "DEDUCTION";
+            credit: number;
+            debit: number;
+            balance: number;
+          };
+
+          const rawEntries: Omit<LedgerRow, "balance">[] = [];
+
+          (bills || []).forEach((b: any) => {
+            if (b.status === "CHALLAN" && (!b.totalAmount || b.totalAmount === 0)) return;
+            const d = b.billDate || b.createdAt;
+            rawEntries.push({
+              id: `bill-${b.id}`,
+              date: d,
+              timestamp: new Date(d).getTime() || 0,
+              particulars: `Bill #${b.billNumber || b.id}`,
+              subtext: b.project?.name || b.notes || undefined,
+              type: "BILL",
+              credit: Number(b.totalAmount || 0),
+              debit: 0,
+            });
+          });
+
+          (payments || []).forEach((p: any) => {
+            if (p.status === "REJECTED" || p.status === "REVERSED" || p.reversedAt) return;
+            const d = p.paymentDate || p.createdAt;
+            rawEntries.push({
+              id: `pay-${p.id}`,
+              date: d,
+              timestamp: new Date(d).getTime() || 0,
+              particulars: `Payment (${p.method || "BANK"}${p.referenceNumber ? ` · Ref: ${p.referenceNumber}` : ""})`,
+              subtext: p.payingAccount || undefined,
+              type: "PAYMENT",
+              credit: 0,
+              debit: Number(p.amount || 0),
+            });
+          });
+
+          (excelDamages?.filteredData || []).forEach((dmg: any) => {
+            const d = dmg.date || dmg.createdAt;
+            rawEntries.push({
+              id: `dmg-${dmg.id}`,
+              date: d,
+              timestamp: new Date(d).getTime() || 0,
+              particulars: `Damage / Deduction`,
+              subtext: dmg.reason || dmg.description || undefined,
+              type: "DEDUCTION",
+              credit: 0,
+              debit: Number(dmg.amount || 0),
+            });
+          });
+
+          rawEntries.sort((a, b) => a.timestamp - b.timestamp);
+
+          let running = 0;
+          const ledgerRows: LedgerRow[] = rawEntries.map((entry) => {
+            running += entry.credit - entry.debit;
+            return { ...entry, balance: running };
+          });
+
+          const totalCredit = ledgerRows.reduce((s, r) => s + r.credit, 0);
+          const totalDebit = ledgerRows.reduce((s, r) => s + r.debit, 0);
+
+          return (
+            <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+              <div className="p-4 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-bold text-slate-900 text-sm flex items-center gap-2">
+                  <FileText className="w-4 h-4 text-indigo-600" />
+                  <span>{isVendor ? "Vendor" : "Contractor"} Ledger (Statement of Account)</span>
+                </h2>
+                <div className="flex items-center gap-2 text-xs font-mono">
+                  <span className="bg-slate-200 text-slate-700 font-bold px-2 py-0.5 rounded">
+                    {ledgerRows.length} Entries
+                  </span>
+                  <span
+                    className={`font-bold px-2 py-0.5 rounded ${
+                      running > 0
+                        ? "bg-amber-100 text-amber-800"
+                        : running < 0
+                        ? "bg-emerald-100 text-emerald-800"
+                        : "bg-slate-100 text-slate-700"
+                    }`}
+                  >
+                    Net: {formatCurrency(Math.abs(running))} {running > 0 ? "Cr (Payable)" : running < 0 ? "Dr (Advance)" : "Settled"}
+                  </span>
+                </div>
+              </div>
+
+              {ledgerRows.length === 0 ? (
+                <div className="p-8 text-center text-slate-400 text-xs">
+                  No ledger entries recorded for this {isVendor ? "vendor" : "contractor"} yet.
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-sm">
+                    <thead className="bg-slate-900 text-slate-200 text-xs uppercase tracking-wider font-semibold">
+                      <tr>
+                        <th className="py-3 px-4">Date</th>
+                        <th className="py-3 px-4">Particulars</th>
+                        <th className="py-3 px-4 text-center">Type</th>
+                        <th className="py-3 px-4 text-right">Credit (Billed)</th>
+                        <th className="py-3 px-4 text-right">Debit (Paid)</th>
+                        <th className="py-3 px-4 text-right">Balance</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {ledgerRows.map((row) => (
+                        <tr key={row.id} className="hover:bg-slate-50/80 transition-colors">
+                          <td className="py-3 px-4 text-xs font-mono text-slate-600 whitespace-nowrap">
+                            {formatDate(row.date)}
+                          </td>
+                          <td className="py-3 px-4 text-xs">
+                            <div className="font-bold text-slate-900">{row.particulars}</div>
+                            {row.subtext && (
+                              <div className="text-[11px] text-slate-500 truncate max-w-xs">{row.subtext}</div>
+                            )}
+                          </td>
+                          <td className="py-3 px-4 text-center">
+                            <span
+                              className={`text-[10px] font-bold px-2 py-0.5 rounded uppercase ${
+                                row.type === "BILL"
+                                  ? "bg-amber-100 text-amber-800"
+                                  : row.type === "PAYMENT"
+                                  ? "bg-emerald-100 text-emerald-800"
+                                  : "bg-rose-100 text-rose-800"
+                              }`}
+                            >
+                              {row.type}
+                            </span>
+                          </td>
+                          <td className="py-3 px-4 text-right font-mono font-semibold text-slate-800 tabular-nums">
+                            {row.credit > 0 ? formatCurrency(row.credit) : "—"}
+                          </td>
+                          <td className="py-3 px-4 text-right font-mono font-semibold text-emerald-700 tabular-nums">
+                            {row.debit > 0 ? formatCurrency(row.debit) : "—"}
+                          </td>
+                          <td className="py-3 px-4 text-right font-mono font-black tabular-nums whitespace-nowrap">
+                            <span className={row.balance > 0 ? "text-amber-700" : row.balance < 0 ? "text-emerald-700" : "text-slate-600"}>
+                              {formatCurrency(Math.abs(row.balance))} {row.balance > 0 ? "Cr" : row.balance < 0 ? "Dr" : ""}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                    <tfoot className="bg-slate-50 border-t-2 border-slate-200 text-xs font-bold">
+                      <tr>
+                        <td colSpan={3} className="py-3 px-4 text-slate-700 uppercase">
+                          Total
+                        </td>
+                        <td className="py-3 px-4 text-right font-mono text-slate-900 tabular-nums">
+                          {formatCurrency(totalCredit)}
+                        </td>
+                        <td className="py-3 px-4 text-right font-mono text-emerald-700 tabular-nums">
+                          {formatCurrency(totalDebit)}
+                        </td>
+                        <td className="py-3 px-4 text-right font-mono text-slate-900 tabular-nums">
+                          {formatCurrency(Math.abs(running))} {running > 0 ? "Cr" : running < 0 ? "Dr" : ""}
+                        </td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+              )}
+            </div>
+          );
+        })()}
+
         {/* Purchase Orders to this Vendor */}
         {isVendor && (
           <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
