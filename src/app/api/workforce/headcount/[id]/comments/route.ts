@@ -6,6 +6,22 @@ import { jsonSuccess, jsonError, handleApiError } from "@/lib/api-response";
 
 export const dynamic = "force-dynamic";
 
+async function ensureCommentsTable() {
+  await prisma.$executeRawUnsafe(`
+    CREATE TABLE IF NOT EXISTS "WorkforceHeadcountComment" (
+      "id" TEXT NOT NULL PRIMARY KEY,
+      "headcountId" TEXT NOT NULL,
+      "organizationId" TEXT NOT NULL,
+      "authorId" TEXT NOT NULL,
+      "authorName" TEXT NOT NULL,
+      "authorRole" TEXT,
+      "message" TEXT NOT NULL,
+      "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      CONSTRAINT "WorkforceHeadcountComment_headcountId_fkey" FOREIGN KEY ("headcountId") REFERENCES "WorkforceHeadcount" ("id") ON DELETE CASCADE ON UPDATE CASCADE
+    )
+  `);
+}
+
 const createCommentSchema = z.object({
   message: z
     .string()
@@ -29,6 +45,8 @@ export async function GET(
     if (!headcount) {
       return jsonError("Headcount record not found", "NOT_FOUND", 404);
     }
+
+    await ensureCommentsTable();
 
     const comments = await prisma.workforceHeadcountComment.findMany({
       where: { headcountId: id, organizationId: user.organizationId },
@@ -66,6 +84,8 @@ export async function POST(
         400
       );
     }
+
+    await ensureCommentsTable();
 
     const comment = await prisma.workforceHeadcountComment.create({
       data: {
