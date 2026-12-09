@@ -16,7 +16,7 @@ async function ensureCommentsTable() {
       "authorName" TEXT NOT NULL,
       "authorRole" TEXT,
       "message" TEXT NOT NULL,
-      "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      "createdAt" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
       CONSTRAINT "WorkforceHeadcountComment_headcountId_fkey" FOREIGN KEY ("headcountId") REFERENCES "WorkforceHeadcount" ("id") ON DELETE CASCADE ON UPDATE CASCADE
     )
   `);
