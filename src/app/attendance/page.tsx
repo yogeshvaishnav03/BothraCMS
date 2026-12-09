@@ -1855,10 +1855,16 @@ export default function AttendancePage() {
 
                         <td className="py-3 px-4 whitespace-nowrap text-slate-500">
                           {s.checkInLat != null && !isNaN(Number(s.checkInLat)) ? (
-                            <div className="inline-flex items-center gap-1 font-mono text-[11px] text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-lg">
+                            <a
+                              href={`https://www.google.com/maps/search/?api=1&query=${s.checkInLat},${s.checkInLng ?? ""}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              title="Open in Google Maps"
+                              className="inline-flex items-center gap-1 font-mono text-[11px] text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-2 py-0.5 rounded-lg transition cursor-pointer hover:underline"
+                            >
                               <MapPin className="w-3 h-3 text-emerald-600" />
                               <span>{safeGps(s.checkInLat, s.checkInLng)}</span>
-                            </div>
+                            </a>
                           ) : (
                             <span className="text-slate-400 italic">No GPS data</span>
                           )}
@@ -1960,9 +1966,15 @@ export default function AttendancePage() {
                     <div className="mt-2.5 pt-2 border-t border-slate-100 flex items-center justify-between text-xs">
                       <div className="flex items-center gap-1 text-[11px]">
                         {s.checkInLat != null && !isNaN(Number(s.checkInLat)) ? (
-                          <span className="text-emerald-700 font-semibold inline-flex items-center gap-1">
-                            <span className="text-emerald-600">✓</span> GPS Logged
-                          </span>
+                          <a
+                            href={`https://www.google.com/maps/search/?api=1&query=${s.checkInLat},${s.checkInLng ?? ""}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            title="Open in Google Maps"
+                            className="text-emerald-700 font-semibold inline-flex items-center gap-1 hover:underline cursor-pointer"
+                          >
+                            <span className="text-emerald-600">✓</span> GPS Logged ({safeGps(s.checkInLat, s.checkInLng)})
+                          </a>
                         ) : (
                           <span className="text-slate-400">No GPS captured</span>
                         )}
