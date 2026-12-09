@@ -3036,6 +3036,13 @@ export default function WorkforcePage() {
                           {canWrite && (
                             <div className="flex items-center gap-1">
                               <button
+                                onClick={() => openCommentsModal(r)}
+                                className="p-1.5 text-slate-600 hover:text-sky-600 hover:bg-sky-50 rounded-lg transition"
+                                title="Comments"
+                              >
+                                <MessageSquare className="w-3.5 h-3.5" />
+                              </button>
+                              <button
                                 onClick={() => openUploadModal(r)}
                                 className="p-1.5 text-slate-600 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition"
                                 title="Edit Headcount"
