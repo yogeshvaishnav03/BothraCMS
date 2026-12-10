@@ -441,7 +441,7 @@ export default function PartyStatementPage() {
                 ) : (
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                     {ledgerAttachments.map((att: any) => {
-                      const fileUrl = `/api/files/${att.fileId}`;
+                      const fileUrl = att.fileId?.startsWith("/api/") ? att.fileId : `/api/uploads/${att.fileId}`;
                       const isImage = att.mimeType?.startsWith("image/");
                       return (
                         <a
@@ -606,7 +606,7 @@ export default function PartyStatementPage() {
                 ) : (
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                     {ledgerAttachments.map((att: any) => {
-                      const fileUrl = `/api/files/${att.fileId}`;
+                      const fileUrl = att.fileId?.startsWith("/api/") ? att.fileId : `/api/uploads/${att.fileId}`;
                       const isImage = att.mimeType?.startsWith("image/");
                       return (
                         <a
@@ -1995,7 +1995,7 @@ export default function PartyStatementPage() {
                 ) : (
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                     {ledgerAttachments.map((att: any) => {
-                      const fileUrl = `/api/files/${att.fileId}`;
+                      const fileUrl = att.fileId?.startsWith("/api/") ? att.fileId : `/api/uploads/${att.fileId}`;
                       const isImage = att.mimeType?.startsWith("image/");
                       return (
                         <a
