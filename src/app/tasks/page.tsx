@@ -624,7 +624,25 @@ export default function TasksPage() {
     );
   });
 
-  const tasksPagination = useTablePagination(filteredTasks);
+  const groupedTasks = React.useMemo(() => {
+    const map = new Map<string, any>();
+    for (const t of filteredTasks) {
+      const dueDay = t.dueAt ? String(t.dueAt).slice(0, 10) : "";
+      const key = `${t.title}__${t.projectId || ""}__${t.createdByUserId || ""}__${t.priority || ""}__${dueDay}`;
+      const existing = map.get(key);
+      if (!existing) {
+        map.set(key, {
+          ...t,
+          groupedAssignees: t.assignee?.name ? [t.assignee.name] : [],
+        });
+      } else if (t.assignee?.name && !existing.groupedAssignees.includes(t.assignee.name)) {
+        existing.groupedAssignees.push(t.assignee.name);
+      }
+    }
+    return Array.from(map.values());
+  }, [filteredTasks]);
+
+  const tasksPagination = useTablePagination(groupedTasks);
 
   return (
     <Shell>
@@ -936,11 +954,13 @@ export default function TasksPage() {
                         </span>
                       )}
 
-                      {t.assignee ? (
+                      {(t.groupedAssignees?.length > 0 || t.assignee) ? (
                         <span className="flex items-center gap-1">
                           <User className="w-3.5 h-3.5 text-slate-400" />
                           <span className="text-slate-400">To:</span>
-                          <span className="font-semibold text-slate-800">{t.assignee.name}</span>
+                          <span className="font-semibold text-slate-800">
+                            {t.groupedAssignees?.length > 0 ? t.groupedAssignees.join(", ") : t.assignee?.name}
+                          </span>
                         </span>
                       ) : (
                         <span className="text-slate-400 italic">Unassigned</span>
