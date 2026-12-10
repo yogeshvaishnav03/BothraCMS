@@ -56,6 +56,30 @@ export default function PartyStatementPage() {
   // Liquidated Damages modal state
   const [showDamageModal, setShowDamageModal] = useState(false);
   const [activeTableTab, setActiveTableTab] = useState<"LEDGER" | "BILLS" | "MATERIALS" | "DAMAGES" | "PO">("LEDGER");
+  const [selectedLedgerEntry, setSelectedLedgerEntry] = useState<any | null>(null);
+  const [ledgerAttachments, setLedgerAttachments] = useState<any[]>([]);
+  const [ledgerAttachmentsLoading, setLedgerAttachmentsLoading] = useState(false);
+
+  const openLedgerEntryModal = async (row: any) => {
+    setSelectedLedgerEntry(row);
+    setLedgerAttachments([]);
+    const rawId = row?.raw?.id;
+    if (!rawId) return;
+    const entityType = row.type === "BILL" ? "BILL" : row.type === "PAYMENT" ? "PAYMENT" : null;
+    if (!entityType) return;
+    setLedgerAttachmentsLoading(true);
+    try {
+      const res = await fetch(`/api/attachments?entityType=${entityType}&entityId=${rawId}`);
+      const data = await res.json();
+      if (res.ok && data?.success) {
+        setLedgerAttachments(data.data?.attachments || data.data || []);
+      }
+    } catch {
+      // ignore
+    } finally {
+      setLedgerAttachmentsLoading(false);
+    }
+  };
   const [damageAmount, setDamageAmount] = useState("");
   const [damageType, setDamageType] = useState("DELAY");
   const [damageReason, setDamageReason] = useState("");
@@ -300,7 +324,159 @@ export default function PartyStatementPage() {
           </div>
           <div className="h-64 bg-slate-200 rounded-xl animate-pulse" />
         </div>
-      </Shell>
+        {/* Ledger Entry Details & Attachments Modal */}
+      {selectedLedgerEntry && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-xl max-h-[85vh] flex flex-col overflow-hidden">
+            <div className="px-5 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <span
+                    className={`text-[10px] font-bold px-2 py-0.5 rounded uppercase ${
+                      selectedLedgerEntry.type === "BILL"
+                        ? "bg-amber-100 text-amber-800"
+                        : selectedLedgerEntry.type === "PAYMENT"
+                        ? "bg-emerald-100 text-emerald-800"
+                        : "bg-rose-100 text-rose-800"
+                    }`}
+                  >
+                    {selectedLedgerEntry.type}
+                  </span>
+                  {selectedLedgerEntry.method && (
+                    <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-slate-200 text-slate-800 uppercase">
+                      {selectedLedgerEntry.method}
+                    </span>
+                  )}
+                </div>
+                <h3 className="text-sm font-black text-slate-900 mt-1 truncate">
+                  {selectedLedgerEntry.particulars}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedLedgerEntry(null)}
+                className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 rounded-lg transition"
+                title="Close"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 overflow-y-auto space-y-4 text-xs">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200/80">
+                <div>
+                  <div className="text-[10px] text-slate-400 uppercase font-bold">Date</div>
+                  <div className="font-mono font-bold text-slate-800 mt-0.5">
+                    {formatDate(selectedLedgerEntry.date)}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[10px] text-slate-400 uppercase font-bold">
+                    {selectedLedgerEntry.credit > 0 ? "Credit (Billed)" : "Debit (Paid)"}
+                  </div>
+                  <div
+                    className={`font-mono font-black mt-0.5 ${
+                      selectedLedgerEntry.credit > 0 ? "text-slate-900" : "text-emerald-700"
+                    }`}
+                  >
+                    {formatCurrency(selectedLedgerEntry.credit > 0 ? selectedLedgerEntry.credit : selectedLedgerEntry.debit)}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[10px] text-slate-400 uppercase font-bold">Running Balance</div>
+                  <div className="font-mono font-black text-slate-900 mt-0.5">
+                    {formatCurrency(Math.abs(selectedLedgerEntry.balance))}{" "}
+                    {selectedLedgerEntry.balance > 0 ? "Cr" : selectedLedgerEntry.balance < 0 ? "Dr" : ""}
+                  </div>
+                </div>
+              </div>
+
+              {/* Extra Details */}
+              <div className="space-y-2">
+                {selectedLedgerEntry.raw?.project?.name && (
+                  <div className="flex items-center justify-between py-1.5 border-b border-slate-100">
+                    <span className="text-slate-500 font-semibold">Site / Project</span>
+                    <span className="font-bold text-slate-800">{selectedLedgerEntry.raw.project.name}</span>
+                  </div>
+                )}
+                {selectedLedgerEntry.raw?.payingAccount && (
+                  <div className="flex items-center justify-between py-1.5 border-b border-slate-100">
+                    <span className="text-slate-500 font-semibold">Paying Account</span>
+                    <span className="font-bold text-slate-800">{selectedLedgerEntry.raw.payingAccount}</span>
+                  </div>
+                )}
+                {selectedLedgerEntry.raw?.referenceNumber && (
+                  <div className="flex items-center justify-between py-1.5 border-b border-slate-100">
+                    <span className="text-slate-500 font-semibold">Reference / UTR #</span>
+                    <span className="font-mono font-bold text-slate-800">{selectedLedgerEntry.raw.referenceNumber}</span>
+                  </div>
+                )}
+                {selectedLedgerEntry.raw?.status && (
+                  <div className="flex items-center justify-between py-1.5 border-b border-slate-100">
+                    <span className="text-slate-500 font-semibold">Status</span>
+                    <span className="font-bold text-slate-800 uppercase">{selectedLedgerEntry.raw.status}</span>
+                  </div>
+                )}
+                {(selectedLedgerEntry.raw?.notes || selectedLedgerEntry.raw?.reason || selectedLedgerEntry.subtext) && (
+                  <div className="py-1.5">
+                    <div className="text-slate-500 font-semibold mb-1">Notes / Purpose</div>
+                    <div className="bg-slate-50 border border-slate-200/80 rounded-lg p-2.5 text-slate-700 whitespace-pre-wrap">
+                      {selectedLedgerEntry.raw?.notes || selectedLedgerEntry.raw?.reason || selectedLedgerEntry.subtext}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Uploaded Images / Attachments */}
+              <div>
+                <div className="text-[11px] font-bold text-slate-700 uppercase mb-2">
+                  Uploaded Images &amp; Attachments
+                </div>
+                {ledgerAttachmentsLoading ? (
+                  <div className="py-6 text-center text-slate-400">Loading attachments...</div>
+                ) : ledgerAttachments.length === 0 ? (
+                  <div className="py-4 text-center text-slate-400 bg-slate-50 rounded-xl border border-slate-200/70">
+                    No images or attachments uploaded for this entry.
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                    {ledgerAttachments.map((att: any) => {
+                      const fileUrl = `/api/files/${att.fileId}`;
+                      const isImage = att.mimeType?.startsWith("image/");
+                      return (
+                        <a
+                          key={att.id}
+                          href={fileUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="group block rounded-xl border border-slate-200 overflow-hidden bg-slate-50 hover:border-amber-400 transition"
+                        >
+                          {isImage ? (
+                            <img
+                              src={fileUrl}
+                              alt={att.fileName || "Attachment"}
+                              className="w-full h-28 object-cover group-hover:scale-105 transition-transform"
+                            />
+                          ) : (
+                            <div className="w-full h-28 flex flex-col items-center justify-center p-2 text-center text-slate-600">
+                              <FileText className="w-6 h-6 text-amber-600 mb-1" />
+                              <span className="text-[10px] font-semibold truncate w-full">{att.fileName}</span>
+                            </div>
+                          )}
+                          <div className="px-2 py-1 text-[10px] font-medium text-slate-600 truncate border-t border-slate-200 bg-white">
+                            {att.fileName || "View File"}
+                          </div>
+                        </a>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </Shell>
     );
   }
 
@@ -313,7 +489,159 @@ export default function PartyStatementPage() {
             ← Back to Directory
           </Link>
         </div>
-      </Shell>
+        {/* Ledger Entry Details & Attachments Modal */}
+      {selectedLedgerEntry && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-xl max-h-[85vh] flex flex-col overflow-hidden">
+            <div className="px-5 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <span
+                    className={`text-[10px] font-bold px-2 py-0.5 rounded uppercase ${
+                      selectedLedgerEntry.type === "BILL"
+                        ? "bg-amber-100 text-amber-800"
+                        : selectedLedgerEntry.type === "PAYMENT"
+                        ? "bg-emerald-100 text-emerald-800"
+                        : "bg-rose-100 text-rose-800"
+                    }`}
+                  >
+                    {selectedLedgerEntry.type}
+                  </span>
+                  {selectedLedgerEntry.method && (
+                    <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-slate-200 text-slate-800 uppercase">
+                      {selectedLedgerEntry.method}
+                    </span>
+                  )}
+                </div>
+                <h3 className="text-sm font-black text-slate-900 mt-1 truncate">
+                  {selectedLedgerEntry.particulars}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedLedgerEntry(null)}
+                className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 rounded-lg transition"
+                title="Close"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 overflow-y-auto space-y-4 text-xs">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200/80">
+                <div>
+                  <div className="text-[10px] text-slate-400 uppercase font-bold">Date</div>
+                  <div className="font-mono font-bold text-slate-800 mt-0.5">
+                    {formatDate(selectedLedgerEntry.date)}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[10px] text-slate-400 uppercase font-bold">
+                    {selectedLedgerEntry.credit > 0 ? "Credit (Billed)" : "Debit (Paid)"}
+                  </div>
+                  <div
+                    className={`font-mono font-black mt-0.5 ${
+                      selectedLedgerEntry.credit > 0 ? "text-slate-900" : "text-emerald-700"
+                    }`}
+                  >
+                    {formatCurrency(selectedLedgerEntry.credit > 0 ? selectedLedgerEntry.credit : selectedLedgerEntry.debit)}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[10px] text-slate-400 uppercase font-bold">Running Balance</div>
+                  <div className="font-mono font-black text-slate-900 mt-0.5">
+                    {formatCurrency(Math.abs(selectedLedgerEntry.balance))}{" "}
+                    {selectedLedgerEntry.balance > 0 ? "Cr" : selectedLedgerEntry.balance < 0 ? "Dr" : ""}
+                  </div>
+                </div>
+              </div>
+
+              {/* Extra Details */}
+              <div className="space-y-2">
+                {selectedLedgerEntry.raw?.project?.name && (
+                  <div className="flex items-center justify-between py-1.5 border-b border-slate-100">
+                    <span className="text-slate-500 font-semibold">Site / Project</span>
+                    <span className="font-bold text-slate-800">{selectedLedgerEntry.raw.project.name}</span>
+                  </div>
+                )}
+                {selectedLedgerEntry.raw?.payingAccount && (
+                  <div className="flex items-center justify-between py-1.5 border-b border-slate-100">
+                    <span className="text-slate-500 font-semibold">Paying Account</span>
+                    <span className="font-bold text-slate-800">{selectedLedgerEntry.raw.payingAccount}</span>
+                  </div>
+                )}
+                {selectedLedgerEntry.raw?.referenceNumber && (
+                  <div className="flex items-center justify-between py-1.5 border-b border-slate-100">
+                    <span className="text-slate-500 font-semibold">Reference / UTR #</span>
+                    <span className="font-mono font-bold text-slate-800">{selectedLedgerEntry.raw.referenceNumber}</span>
+                  </div>
+                )}
+                {selectedLedgerEntry.raw?.status && (
+                  <div className="flex items-center justify-between py-1.5 border-b border-slate-100">
+                    <span className="text-slate-500 font-semibold">Status</span>
+                    <span className="font-bold text-slate-800 uppercase">{selectedLedgerEntry.raw.status}</span>
+                  </div>
+                )}
+                {(selectedLedgerEntry.raw?.notes || selectedLedgerEntry.raw?.reason || selectedLedgerEntry.subtext) && (
+                  <div className="py-1.5">
+                    <div className="text-slate-500 font-semibold mb-1">Notes / Purpose</div>
+                    <div className="bg-slate-50 border border-slate-200/80 rounded-lg p-2.5 text-slate-700 whitespace-pre-wrap">
+                      {selectedLedgerEntry.raw?.notes || selectedLedgerEntry.raw?.reason || selectedLedgerEntry.subtext}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Uploaded Images / Attachments */}
+              <div>
+                <div className="text-[11px] font-bold text-slate-700 uppercase mb-2">
+                  Uploaded Images &amp; Attachments
+                </div>
+                {ledgerAttachmentsLoading ? (
+                  <div className="py-6 text-center text-slate-400">Loading attachments...</div>
+                ) : ledgerAttachments.length === 0 ? (
+                  <div className="py-4 text-center text-slate-400 bg-slate-50 rounded-xl border border-slate-200/70">
+                    No images or attachments uploaded for this entry.
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                    {ledgerAttachments.map((att: any) => {
+                      const fileUrl = `/api/files/${att.fileId}`;
+                      const isImage = att.mimeType?.startsWith("image/");
+                      return (
+                        <a
+                          key={att.id}
+                          href={fileUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="group block rounded-xl border border-slate-200 overflow-hidden bg-slate-50 hover:border-amber-400 transition"
+                        >
+                          {isImage ? (
+                            <img
+                              src={fileUrl}
+                              alt={att.fileName || "Attachment"}
+                              className="w-full h-28 object-cover group-hover:scale-105 transition-transform"
+                            />
+                          ) : (
+                            <div className="w-full h-28 flex flex-col items-center justify-center p-2 text-center text-slate-600">
+                              <FileText className="w-6 h-6 text-amber-600 mb-1" />
+                              <span className="text-[10px] font-semibold truncate w-full">{att.fileName}</span>
+                            </div>
+                          )}
+                          <div className="px-2 py-1 text-[10px] font-medium text-slate-600 truncate border-t border-slate-200 bg-white">
+                            {att.fileName || "View File"}
+                          </div>
+                        </a>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </Shell>
     );
   }
 
@@ -970,9 +1298,11 @@ export default function PartyStatementPage() {
             particulars: string;
             subtext?: string;
             type: "BILL" | "PAYMENT" | "DEDUCTION";
+            method?: string;
             credit: number;
             debit: number;
             balance: number;
+            raw?: any;
           };
 
           const rawEntries: Omit<LedgerRow, "balance">[] = [];
@@ -989,6 +1319,7 @@ export default function PartyStatementPage() {
               type: "BILL",
               credit: Number(b.totalAmount || 0),
               debit: 0,
+              raw: b,
             });
           });
 
@@ -1002,8 +1333,10 @@ export default function PartyStatementPage() {
               particulars: `Payment (${p.method || "BANK"}${p.referenceNumber ? ` · Ref: ${p.referenceNumber}` : ""})`,
               subtext: p.payingAccount || undefined,
               type: "PAYMENT",
+              method: p.method || "BANK",
               credit: 0,
               debit: Number(p.amount || 0),
+              raw: p,
             });
           });
 
@@ -1018,6 +1351,7 @@ export default function PartyStatementPage() {
               type: "DEDUCTION",
               credit: 0,
               debit: Number(dmg.amount || 0),
+              raw: dmg,
             });
           });
 
@@ -1069,6 +1403,7 @@ export default function PartyStatementPage() {
                         <th className="py-3 px-4">Date</th>
                         <th className="py-3 px-4">Particulars</th>
                         <th className="py-3 px-4 text-center">Type</th>
+                        <th className="py-3 px-4 text-center">Mode</th>
                         <th className="py-3 px-4 text-right">Credit (Billed)</th>
                         <th className="py-3 px-4 text-right">Debit (Paid)</th>
                         <th className="py-3 px-4 text-right">Balance</th>
@@ -1076,7 +1411,12 @@ export default function PartyStatementPage() {
                     </thead>
                     <tbody className="divide-y divide-slate-100">
                       {ledgerRows.map((row) => (
-                        <tr key={row.id} className="hover:bg-slate-50/80 transition-colors">
+                        <tr
+                          key={row.id}
+                          onClick={() => openLedgerEntryModal(row)}
+                          className="hover:bg-amber-50/60 transition-colors cursor-pointer"
+                          title="Click to view full details & attachments"
+                        >
                           <td className="py-3 px-4 text-xs font-mono text-slate-600 whitespace-nowrap">
                             {formatDate(row.date)}
                           </td>
@@ -1099,6 +1439,15 @@ export default function PartyStatementPage() {
                               {row.type}
                             </span>
                           </td>
+                          <td className="py-3 px-4 text-center">
+                            {row.method ? (
+                              <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200 uppercase">
+                                {row.method}
+                              </span>
+                            ) : (
+                              <span className="text-slate-300">—</span>
+                            )}
+                          </td>
                           <td className="py-3 px-4 text-right font-mono font-semibold text-slate-800 tabular-nums">
                             {row.credit > 0 ? formatCurrency(row.credit) : "—"}
                           </td>
@@ -1115,7 +1464,7 @@ export default function PartyStatementPage() {
                     </tbody>
                     <tfoot className="bg-slate-50 border-t-2 border-slate-200 text-xs font-bold">
                       <tr>
-                        <td colSpan={3} className="py-3 px-4 text-slate-700 uppercase">
+                        <td colSpan={4} className="py-3 px-4 text-slate-700 uppercase">
                           Total
                         </td>
                         <td className="py-3 px-4 text-right font-mono text-slate-900 tabular-nums">
@@ -1526,6 +1875,158 @@ export default function PartyStatementPage() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+      {/* Ledger Entry Details & Attachments Modal */}
+      {selectedLedgerEntry && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-xl max-h-[85vh] flex flex-col overflow-hidden">
+            <div className="px-5 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <span
+                    className={`text-[10px] font-bold px-2 py-0.5 rounded uppercase ${
+                      selectedLedgerEntry.type === "BILL"
+                        ? "bg-amber-100 text-amber-800"
+                        : selectedLedgerEntry.type === "PAYMENT"
+                        ? "bg-emerald-100 text-emerald-800"
+                        : "bg-rose-100 text-rose-800"
+                    }`}
+                  >
+                    {selectedLedgerEntry.type}
+                  </span>
+                  {selectedLedgerEntry.method && (
+                    <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-slate-200 text-slate-800 uppercase">
+                      {selectedLedgerEntry.method}
+                    </span>
+                  )}
+                </div>
+                <h3 className="text-sm font-black text-slate-900 mt-1 truncate">
+                  {selectedLedgerEntry.particulars}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedLedgerEntry(null)}
+                className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 rounded-lg transition"
+                title="Close"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 overflow-y-auto space-y-4 text-xs">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200/80">
+                <div>
+                  <div className="text-[10px] text-slate-400 uppercase font-bold">Date</div>
+                  <div className="font-mono font-bold text-slate-800 mt-0.5">
+                    {formatDate(selectedLedgerEntry.date)}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[10px] text-slate-400 uppercase font-bold">
+                    {selectedLedgerEntry.credit > 0 ? "Credit (Billed)" : "Debit (Paid)"}
+                  </div>
+                  <div
+                    className={`font-mono font-black mt-0.5 ${
+                      selectedLedgerEntry.credit > 0 ? "text-slate-900" : "text-emerald-700"
+                    }`}
+                  >
+                    {formatCurrency(selectedLedgerEntry.credit > 0 ? selectedLedgerEntry.credit : selectedLedgerEntry.debit)}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[10px] text-slate-400 uppercase font-bold">Running Balance</div>
+                  <div className="font-mono font-black text-slate-900 mt-0.5">
+                    {formatCurrency(Math.abs(selectedLedgerEntry.balance))}{" "}
+                    {selectedLedgerEntry.balance > 0 ? "Cr" : selectedLedgerEntry.balance < 0 ? "Dr" : ""}
+                  </div>
+                </div>
+              </div>
+
+              {/* Extra Details */}
+              <div className="space-y-2">
+                {selectedLedgerEntry.raw?.project?.name && (
+                  <div className="flex items-center justify-between py-1.5 border-b border-slate-100">
+                    <span className="text-slate-500 font-semibold">Site / Project</span>
+                    <span className="font-bold text-slate-800">{selectedLedgerEntry.raw.project.name}</span>
+                  </div>
+                )}
+                {selectedLedgerEntry.raw?.payingAccount && (
+                  <div className="flex items-center justify-between py-1.5 border-b border-slate-100">
+                    <span className="text-slate-500 font-semibold">Paying Account</span>
+                    <span className="font-bold text-slate-800">{selectedLedgerEntry.raw.payingAccount}</span>
+                  </div>
+                )}
+                {selectedLedgerEntry.raw?.referenceNumber && (
+                  <div className="flex items-center justify-between py-1.5 border-b border-slate-100">
+                    <span className="text-slate-500 font-semibold">Reference / UTR #</span>
+                    <span className="font-mono font-bold text-slate-800">{selectedLedgerEntry.raw.referenceNumber}</span>
+                  </div>
+                )}
+                {selectedLedgerEntry.raw?.status && (
+                  <div className="flex items-center justify-between py-1.5 border-b border-slate-100">
+                    <span className="text-slate-500 font-semibold">Status</span>
+                    <span className="font-bold text-slate-800 uppercase">{selectedLedgerEntry.raw.status}</span>
+                  </div>
+                )}
+                {(selectedLedgerEntry.raw?.notes || selectedLedgerEntry.raw?.reason || selectedLedgerEntry.subtext) && (
+                  <div className="py-1.5">
+                    <div className="text-slate-500 font-semibold mb-1">Notes / Purpose</div>
+                    <div className="bg-slate-50 border border-slate-200/80 rounded-lg p-2.5 text-slate-700 whitespace-pre-wrap">
+                      {selectedLedgerEntry.raw?.notes || selectedLedgerEntry.raw?.reason || selectedLedgerEntry.subtext}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Uploaded Images / Attachments */}
+              <div>
+                <div className="text-[11px] font-bold text-slate-700 uppercase mb-2">
+                  Uploaded Images &amp; Attachments
+                </div>
+                {ledgerAttachmentsLoading ? (
+                  <div className="py-6 text-center text-slate-400">Loading attachments...</div>
+                ) : ledgerAttachments.length === 0 ? (
+                  <div className="py-4 text-center text-slate-400 bg-slate-50 rounded-xl border border-slate-200/70">
+                    No images or attachments uploaded for this entry.
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                    {ledgerAttachments.map((att: any) => {
+                      const fileUrl = `/api/files/${att.fileId}`;
+                      const isImage = att.mimeType?.startsWith("image/");
+                      return (
+                        <a
+                          key={att.id}
+                          href={fileUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="group block rounded-xl border border-slate-200 overflow-hidden bg-slate-50 hover:border-amber-400 transition"
+                        >
+                          {isImage ? (
+                            <img
+                              src={fileUrl}
+                              alt={att.fileName || "Attachment"}
+                              className="w-full h-28 object-cover group-hover:scale-105 transition-transform"
+                            />
+                          ) : (
+                            <div className="w-full h-28 flex flex-col items-center justify-center p-2 text-center text-slate-600">
+                              <FileText className="w-6 h-6 text-amber-600 mb-1" />
+                              <span className="text-[10px] font-semibold truncate w-full">{att.fileName}</span>
+                            </div>
+                          )}
+                          <div className="px-2 py-1 text-[10px] font-medium text-slate-600 truncate border-t border-slate-200 bg-white">
+                            {att.fileName || "View File"}
+                          </div>
+                        </a>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
         </div>
       )}
