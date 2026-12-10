@@ -8,6 +8,7 @@ import Shell from "@/components/layout/Shell";
 import { formatDate } from "@/lib/formatters";
 import {
   CheckSquare,
+  Camera,
   Plus,
   Search,
   Filter,
@@ -31,6 +32,7 @@ import {
   GitCommitHorizontal,
 } from "lucide-react";
 import AttachmentManager from "@/components/attachments/AttachmentManager";
+import { uploadClientMedia } from "@/lib/upload-client";
 import AuditHistoryModal from "@/components/audit/AuditHistoryModal";
 import TaskTimeline from "@/components/tasks/TaskTimeline";
 import SearchableSelect from "@/components/ui/SearchableSelect";
@@ -135,6 +137,7 @@ export default function TasksPage() {
   // Attachments Modal state
   const [showAttachmentsModal, setShowAttachmentsModal] = useState(false);
   const [activeTaskForAttachments, setActiveTaskForAttachments] = useState<any>(null);
+  const [createAttachments, setCreateAttachments] = useState<File[]>([]);
 
   // Audit History Modal state
   const [auditTarget, setAuditTarget] = useState<{ id: string; title: string } | null>(null);
@@ -390,6 +393,29 @@ export default function TasksPage() {
           const incoming = Array.isArray(data.data?.tasks) ? data.data.tasks : [data.data];
           allIncomingTasks.push(...incoming);
         }
+      }
+
+      if (createAttachments.length > 0 && allIncomingTasks.length > 0) {
+        for (const file of createAttachments) {
+          const uploaded = await uploadClientMedia(file);
+          for (const createdTask of allIncomingTasks) {
+            if (!createdTask?.id) continue;
+            await fetch("/api/attachments", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                entityType: "TASK",
+                entityId: createdTask.id,
+                fileId: uploaded.fileId,
+                fileName: uploaded.fileName || file.name,
+                mimeType: file.type || "application/octet-stream",
+                fileSize: file.size,
+                category: "OTHER",
+              }),
+            });
+          }
+        }
+        setCreateAttachments([]);
       }
 
       const msg = totalTasksCreated > 1
@@ -1235,25 +1261,25 @@ export default function TasksPage() {
                   </div>
                 )}
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
-                      Assign To Employee
-                    </label>
-                    <SearchableMultiSelect
-                      options={(Array.isArray(employees) ? employees : []).map((emp) => ({
-                        value: emp.id,
-                        label: emp.name,
-                        badge: emp.role,
-                      }))}
-                      values={assigneeUserIds}
-                      onChange={setAssigneeUserIds}
-                      placeholder="Select one or more employees..."
-                      searchPlaceholder="Search employee name or role..."
-                      unassignedLabel="Unassigned / Current User"
-                    />
-                  </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
+                    Assign To Employee(s) <span className="text-rose-500">*</span>
+                  </label>
+                  <SearchableMultiSelect
+                    options={(Array.isArray(employees) ? employees : []).map((emp) => ({
+                      value: emp.id,
+                      label: emp.name,
+                      badge: emp.role,
+                    }))}
+                    values={assigneeUserIds}
+                    onChange={setAssigneeUserIds}
+                    placeholder="Select one or more employees..."
+                    searchPlaceholder="Search employee name or role..."
+                    unassignedLabel="Select employee(s) (Required)"
+                  />
+                </div>
 
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
                       Priority
@@ -1291,6 +1317,52 @@ export default function TasksPage() {
                   </div>
                 </div>
 
+                {/* Attachments: Photo, Video, PDF */}
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
+                    Attachments (Photo, Video, PDF) — Optional
+                  </label>
+                  <label className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border border-dashed border-slate-300 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 cursor-pointer transition">
+                    <Camera className="w-4 h-4 text-amber-600 shrink-0" />
+                    <span>Upload Photo, Video or PDF</span>
+                    <input
+                      type="file"
+                      multiple
+                      accept="image/*,video/*,application/pdf"
+                      className="hidden"
+                      onChange={(e) => {
+                        const files = Array.from(e.target.files || []);
+                        if (files.length > 0) {
+                          setCreateAttachments((prev) => [...prev, ...files]);
+                        }
+                        e.target.value = "";
+                      }}
+                    />
+                  </label>
+                  {createAttachments.length > 0 && (
+                    <div className="mt-2 space-y-1">
+                      {createAttachments.map((file, idx) => (
+                        <div
+                          key={`${file.name}-${idx}`}
+                          className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs"
+                        >
+                          <span className="truncate text-slate-700 font-medium">{file.name}</span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setCreateAttachments((prev) => prev.filter((_, i) => i !== idx))
+                            }
+                            className="text-slate-400 hover:text-rose-600 shrink-0"
+                            title="Remove file"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
               </form>
 
               <div className="p-4 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-2 shrink-0 flex-wrap">
@@ -1303,7 +1375,7 @@ export default function TasksPage() {
                 </button>
                 <button
                   type="button"
-                  disabled={submitting || (isBulkTaskMode ? bulkTasks.every((t) => !t.title.trim()) : !title.trim())}
+                  disabled={submitting || (assigneeUserIds.length === 0 && !assigneeUserId) || (isBulkTaskMode ? bulkTasks.every((t) => !t.title.trim()) : !title.trim())}
                   onClick={() => handleCreateTask(undefined, true)}
                   className="px-3.5 py-2 bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-xs rounded-lg transition disabled:opacity-50 cursor-pointer shadow-2xs"
                   title="Creates this task and keeps project, assignees, and date pre-filled for your next task"
@@ -1313,7 +1385,7 @@ export default function TasksPage() {
                 <button
                   type="submit"
                   form="create-task-modal-form"
-                  disabled={submitting || (isBulkTaskMode ? bulkTasks.every((t) => !t.title.trim()) : !title.trim())}
+                  disabled={submitting || (assigneeUserIds.length === 0 && !assigneeUserId) || (isBulkTaskMode ? bulkTasks.every((t) => !t.title.trim()) : !title.trim())}
                   className="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-lg shadow-sm disabled:opacity-50 transition cursor-pointer"
                 >
                   {submitting
@@ -1464,6 +1536,52 @@ export default function TasksPage() {
                   )}
                 </div>
 
+                {/* Attachments: Photo, Video, PDF */}
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
+                    Attachments (Photo, Video, PDF) — Optional
+                  </label>
+                  <label className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border border-dashed border-slate-300 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 cursor-pointer transition">
+                    <Camera className="w-4 h-4 text-amber-600 shrink-0" />
+                    <span>Upload Photo, Video or PDF</span>
+                    <input
+                      type="file"
+                      multiple
+                      accept="image/*,video/*,application/pdf"
+                      className="hidden"
+                      onChange={(e) => {
+                        const files = Array.from(e.target.files || []);
+                        if (files.length > 0) {
+                          setCreateAttachments((prev) => [...prev, ...files]);
+                        }
+                        e.target.value = "";
+                      }}
+                    />
+                  </label>
+                  {createAttachments.length > 0 && (
+                    <div className="mt-2 space-y-1">
+                      {createAttachments.map((file, idx) => (
+                        <div
+                          key={`${file.name}-${idx}`}
+                          className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs"
+                        >
+                          <span className="truncate text-slate-700 font-medium">{file.name}</span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setCreateAttachments((prev) => prev.filter((_, i) => i !== idx))
+                            }
+                            className="text-slate-400 hover:text-rose-600 shrink-0"
+                            title="Remove file"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
               </form>
 
               <div className="p-4 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-2 shrink-0">
@@ -1555,6 +1673,52 @@ export default function TasksPage() {
                     {submitting ? "Updating..." : "Save Progress"}
                   </button>
                 </div>
+                {/* Attachments: Photo, Video, PDF */}
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
+                    Attachments (Photo, Video, PDF) — Optional
+                  </label>
+                  <label className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border border-dashed border-slate-300 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 cursor-pointer transition">
+                    <Camera className="w-4 h-4 text-amber-600 shrink-0" />
+                    <span>Upload Photo, Video or PDF</span>
+                    <input
+                      type="file"
+                      multiple
+                      accept="image/*,video/*,application/pdf"
+                      className="hidden"
+                      onChange={(e) => {
+                        const files = Array.from(e.target.files || []);
+                        if (files.length > 0) {
+                          setCreateAttachments((prev) => [...prev, ...files]);
+                        }
+                        e.target.value = "";
+                      }}
+                    />
+                  </label>
+                  {createAttachments.length > 0 && (
+                    <div className="mt-2 space-y-1">
+                      {createAttachments.map((file, idx) => (
+                        <div
+                          key={`${file.name}-${idx}`}
+                          className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs"
+                        >
+                          <span className="truncate text-slate-700 font-medium">{file.name}</span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setCreateAttachments((prev) => prev.filter((_, i) => i !== idx))
+                            }
+                            className="text-slate-400 hover:text-rose-600 shrink-0"
+                            title="Remove file"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
               </form>
             </div>
           </div>
@@ -1682,6 +1846,52 @@ export default function TasksPage() {
                     <span>Send</span>
                   </button>
                 </div>
+                {/* Attachments: Photo, Video, PDF */}
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
+                    Attachments (Photo, Video, PDF) — Optional
+                  </label>
+                  <label className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border border-dashed border-slate-300 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 cursor-pointer transition">
+                    <Camera className="w-4 h-4 text-amber-600 shrink-0" />
+                    <span>Upload Photo, Video or PDF</span>
+                    <input
+                      type="file"
+                      multiple
+                      accept="image/*,video/*,application/pdf"
+                      className="hidden"
+                      onChange={(e) => {
+                        const files = Array.from(e.target.files || []);
+                        if (files.length > 0) {
+                          setCreateAttachments((prev) => [...prev, ...files]);
+                        }
+                        e.target.value = "";
+                      }}
+                    />
+                  </label>
+                  {createAttachments.length > 0 && (
+                    <div className="mt-2 space-y-1">
+                      {createAttachments.map((file, idx) => (
+                        <div
+                          key={`${file.name}-${idx}`}
+                          className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs"
+                        >
+                          <span className="truncate text-slate-700 font-medium">{file.name}</span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setCreateAttachments((prev) => prev.filter((_, i) => i !== idx))
+                            }
+                            className="text-slate-400 hover:text-rose-600 shrink-0"
+                            title="Remove file"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
               </form>
             </div>
           </div>

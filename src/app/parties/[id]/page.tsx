@@ -55,6 +55,7 @@ export default function PartyStatementPage() {
 
   // Liquidated Damages modal state
   const [showDamageModal, setShowDamageModal] = useState(false);
+  const [activeTableTab, setActiveTableTab] = useState<"LEDGER" | "BILLS" | "MATERIALS" | "DAMAGES" | "PO">("LEDGER");
   const [damageAmount, setDamageAmount] = useState("");
   const [damageType, setDamageType] = useState("DELAY");
   const [damageReason, setDamageReason] = useState("");
@@ -559,8 +560,77 @@ export default function PartyStatementPage() {
           </div>
         )}
 
+        {/* Table Navigation Tabs */}
+        <div className="flex items-center gap-2 overflow-x-auto pb-1 border-b border-slate-200">
+          {canReadFinance && (
+            <button
+              type="button"
+              onClick={() => setActiveTableTab("LEDGER")}
+              className={`px-3.5 py-2 rounded-t-xl text-xs font-bold whitespace-nowrap transition cursor-pointer border-b-2 ${
+                activeTableTab === "LEDGER"
+                  ? "border-amber-500 text-slate-900 bg-white"
+                  : "border-transparent text-slate-500 hover:text-slate-800 hover:bg-slate-100/70"
+              }`}
+            >
+              {isVendor ? "Vendor" : "Contractor"} Ledger
+            </button>
+          )}
+          {canReadFinance && (
+            <button
+              type="button"
+              onClick={() => setActiveTableTab("BILLS")}
+              className={`px-3.5 py-2 rounded-t-xl text-xs font-bold whitespace-nowrap transition cursor-pointer border-b-2 ${
+                activeTableTab === "BILLS"
+                  ? "border-amber-500 text-slate-900 bg-white"
+                  : "border-transparent text-slate-500 hover:text-slate-800 hover:bg-slate-100/70"
+              }`}
+            >
+              Posted Bills ({bills.length})
+            </button>
+          )}
+          {materialSummaries.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setActiveTableTab("MATERIALS")}
+              className={`px-3.5 py-2 rounded-t-xl text-xs font-bold whitespace-nowrap transition cursor-pointer border-b-2 ${
+                activeTableTab === "MATERIALS"
+                  ? "border-amber-500 text-slate-900 bg-white"
+                  : "border-transparent text-slate-500 hover:text-slate-800 hover:bg-slate-100/70"
+              }`}
+            >
+              Materials ({materialSummaries.length})
+            </button>
+          )}
+          {canReadFinance && (
+            <button
+              type="button"
+              onClick={() => setActiveTableTab("DAMAGES")}
+              className={`px-3.5 py-2 rounded-t-xl text-xs font-bold whitespace-nowrap transition cursor-pointer border-b-2 ${
+                activeTableTab === "DAMAGES"
+                  ? "border-amber-500 text-slate-900 bg-white"
+                  : "border-transparent text-slate-500 hover:text-slate-800 hover:bg-slate-100/70"
+              }`}
+            >
+              Damages ({(excelDamages?.totalRecords ?? 0)})
+            </button>
+          )}
+          {isVendor && (
+            <button
+              type="button"
+              onClick={() => setActiveTableTab("PO")}
+              className={`px-3.5 py-2 rounded-t-xl text-xs font-bold whitespace-nowrap transition cursor-pointer border-b-2 ${
+                activeTableTab === "PO"
+                  ? "border-amber-500 text-slate-900 bg-white"
+                  : "border-transparent text-slate-500 hover:text-slate-800 hover:bg-slate-100/70"
+              }`}
+            >
+              Purchase Orders
+            </button>
+          )}
+        </div>
+
         {/* Material-wise Purchase Breakdown for Vendors */}
-        {materialSummaries.length > 0 && (
+        {activeTableTab === "MATERIALS" && materialSummaries.length > 0 && (
           <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
             <div className="p-4 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between">
               <h2 className="font-bold text-slate-900 text-sm flex items-center gap-2">
@@ -622,7 +692,7 @@ export default function PartyStatementPage() {
         )}
 
         {/* Posted Bills Table */}
-        {canReadFinance && (
+        {activeTableTab === "BILLS" && canReadFinance && (
         <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
           <div className="p-4 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between">
             <h2 className="font-bold text-slate-900 text-sm flex items-center gap-2">
@@ -892,7 +962,7 @@ export default function PartyStatementPage() {
         )}
 
         {/* Party Ledger (Vendor / Contractor Statement of Account) */}
-        {canReadFinance && (() => {
+        {activeTableTab === "LEDGER" && canReadFinance && (() => {
           type LedgerRow = {
             id: string;
             date: string;
@@ -1067,7 +1137,7 @@ export default function PartyStatementPage() {
         })()}
 
         {/* Purchase Orders to this Vendor */}
-        {isVendor && (
+        {activeTableTab === "PO" && isVendor && (
           <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
             <div className="p-4 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
