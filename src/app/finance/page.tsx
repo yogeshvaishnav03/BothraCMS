@@ -234,6 +234,7 @@ export default function FinancePage() {
   const [showEditPaymentModal, setShowEditPaymentModal] = useState(false);
   const [editPaymentReason, setEditPaymentReason] = useState("");
   const [editPaymentDate, setEditPaymentDate] = useState("");
+  const [paymentDate, setPaymentDate] = useState(() => new Date().toISOString().split("T")[0]);
   const [editPaymentAmount, setEditPaymentAmount] = useState("");
   const [editPaymentMethod, setEditPaymentMethod] = useState<"BANK_TRANSFER" | "UPI" | "CASH" | "CHEQUE" | "NEFT_RTGS">("BANK_TRANSFER");
   const [editPaymentAccount, setEditPaymentAccount] = useState("");
@@ -703,7 +704,7 @@ export default function FinancePage() {
         body: JSON.stringify({
           partyId: selectedPartyId,
           amount: paise,
-          paymentDate: new Date().toISOString(),
+          paymentDate: paymentDate ? new Date(`${paymentDate}T12:00:00`).toISOString() : new Date().toISOString(),
           allocations: selectedBillId ? [{ billId: selectedBillId, amount: paise }] : undefined,
           tds: { mode: tdsMode, amount: tdsMode === "MANUAL" ? Math.round(parseFloat(tdsManual || "0") * 100) : undefined, reason: tdsReason || null },
         }),
@@ -792,7 +793,7 @@ export default function FinancePage() {
         recipientName: finalRecipientName,
         payingAccount: effectivePayingAccount,
         approvalQuery: approvalQuery.trim(),
-        paymentDate: new Date().toISOString(),
+        paymentDate: paymentDate ? new Date(`${paymentDate}T12:00:00`).toISOString() : new Date().toISOString(),
         amount: paymentAmountPaise,
         method,
         referenceNumber: referenceNumber.trim() || `PAY-${Date.now().toString().slice(-6)}`,
@@ -4681,6 +4682,20 @@ export default function FinancePage() {
                     })()}
                   </div>
                 )}
+
+                {/* Payment Date (All Categories) */}
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
+                    Payment Date <span className="text-rose-500">*</span>
+                  </label>
+                  <input
+                    type="date"
+                    value={paymentDate}
+                    onChange={(e) => setPaymentDate(e.target.value)}
+                    required
+                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-amber-500/30"
+                  />
+                </div>
 
                 {/* 3. Construction Site & Expense Category / Cost Head */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
