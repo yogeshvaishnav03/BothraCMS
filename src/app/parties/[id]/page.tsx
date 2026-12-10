@@ -787,7 +787,7 @@ export default function PartyStatementPage() {
         )}
 
         {/* Liquidated Damages Deductions Register Table */}
-        {canReadFinance && (
+        {activeTableTab === "DAMAGES" && canReadFinance && (
           <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
             <div className="p-4 border-b border-slate-200 bg-slate-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
