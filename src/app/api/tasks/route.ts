@@ -229,7 +229,8 @@ export async function POST(req: NextRequest) {
       : calculateInitialReminder(normalizedPriority);
 
     const createdTasks = [];
-    for (const targetAssigneeId of targetAssigneeIds) {
+    const primaryAssigneeIds = [targetAssigneeIds[0] ?? null];
+    for (const targetAssigneeId of primaryAssigneeIds) {
       const task = await prisma.task.create({
         data: {
           organizationId: user.organizationId,
