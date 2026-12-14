@@ -453,6 +453,63 @@ export default function CommandCenter({
   }, []);
   const [showPaidModal, setShowPaidModal] = useState(false);
   const [showPendingModal, setShowPendingModal] = useState(false);
+  const [selectedPendingEntry, setSelectedPendingEntry] = useState<{ kind: "PAYMENT" | "BILL"; item: any } | null>(null);
+  const [pendingComments, setPendingComments] = useState<Array<{ id: string; authorName: string; authorRole?: string | null; message: string; createdAt: string }>>([]);
+  const [pendingCommentsLoading, setPendingCommentsLoading] = useState(false);
+  const [pendingCommentText, setPendingCommentText] = useState("");
+  const [pendingCommentSubmitting, setPendingCommentSubmitting] = useState(false);
+  const [pendingCommentError, setPendingCommentError] = useState<string | null>(null);
+
+  const openPendingEntryModal = async (kind: "PAYMENT" | "BILL", item: any) => {
+    setSelectedPendingEntry({ kind, item });
+    setPendingComments([]);
+    setPendingCommentText("");
+    setPendingCommentError(null);
+    if (kind === "PAYMENT" && item?.id) {
+      setPendingCommentsLoading(true);
+      try {
+        const res = await fetch(`/api/approvals/comments?entityType=PAYMENT&entityId=${item.id}`);
+        const json = await res.json();
+        if (res.ok && json?.success) {
+          setPendingComments(json.data?.comments || json.comments || []);
+        }
+      } catch {
+        // ignore
+      } finally {
+        setPendingCommentsLoading(false);
+      }
+    }
+  };
+
+  const handlePostPendingComment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedPendingEntry || selectedPendingEntry.kind !== "PAYMENT" || !pendingCommentText.trim() || pendingCommentSubmitting) return;
+    setPendingCommentSubmitting(true);
+    setPendingCommentError(null);
+    try {
+      const res = await fetch("/api/approvals/comments", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          entityType: "PAYMENT",
+          entityId: selectedPendingEntry.item.id,
+          message: pendingCommentText.trim(),
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json?.success) {
+        setPendingCommentError(json?.error?.message || json?.error || "Failed to post comment");
+      } else {
+        const created = json.data?.comment || json.comment;
+        if (created) setPendingComments((prev) => [...prev, created]);
+        setPendingCommentText("");
+      }
+    } catch {
+      setPendingCommentError("Failed to post comment");
+    } finally {
+      setPendingCommentSubmitting(false);
+    }
+  };
   const [paidSearch, setPaidSearch] = useState("");
   const [pendingTab, setPendingTab] = useState<"APPROVALS" | "BILLS">("APPROVALS");
   const [approvingId, setApprovingId] = useState<string | null>(null);
@@ -1718,7 +1775,8 @@ export default function CommandCenter({
                   return (
                     <div
                       key={p.id}
-                      className="p-3.5 rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900/60 shadow-xs hover:border-slate-300 transition"
+                      onClick={() => openPendingEntryModal("PAYMENT", p)}
+                      className="p-3.5 rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900/60 shadow-xs hover:border-amber-400 transition cursor-pointer"
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0 flex-1">
@@ -1892,7 +1950,8 @@ export default function CommandCenter({
                   (data?.approvals?.pendingPaymentsList || []).map((p: any) => (
                     <div
                       key={p.id}
-                      className="p-3.5 rounded-2xl border border-amber-200 dark:border-amber-900/40 bg-amber-50/30 dark:bg-amber-950/20 shadow-xs"
+                      onClick={() => openPendingEntryModal("PAYMENT", p)}
+                      className="p-3.5 rounded-2xl border border-amber-200 dark:border-amber-900/40 bg-amber-50/30 dark:bg-amber-950/20 shadow-xs hover:border-amber-400 transition cursor-pointer"
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0 flex-1">
@@ -1925,7 +1984,7 @@ export default function CommandCenter({
                           <div className="font-mono font-black text-amber-700 dark:text-amber-400 text-base">
                             {formatCurrency(p.amount)}
                           </div>
-                          <div className="flex items-center gap-1.5 mt-2 justify-end">
+                          <div className="flex items-center gap-1.5 mt-2 justify-end" onClick={(e) => e.stopPropagation()}>
                             <button
                               type="button"
                               onClick={() => handleApprovePayment(p.id)}
@@ -1966,7 +2025,8 @@ export default function CommandCenter({
                   (data?.unpaidBills || []).map((b: any) => (
                     <div
                       key={b.id}
-                      className="p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 shadow-xs"
+                      onClick={() => openPendingEntryModal("BILL", b)}
+                      className="p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 shadow-xs hover:border-amber-400 transition cursor-pointer"
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0 flex-1">
@@ -1996,6 +2056,7 @@ export default function CommandCenter({
                           </div>
                           <Link
                             href={`/finance?tab=bills&payBill=${b.id}`}
+                            onClick={(e) => e.stopPropagation()}
                             className="inline-flex items-center gap-1 text-[10px] font-bold text-blue-600 hover:text-blue-700 mt-1.5 hover:underline"
                           >
                             <span>{hi ? "भुगतान करें" : "Pay Bill →"}</span>
@@ -2046,6 +2107,157 @@ export default function CommandCenter({
         onClose={() => setSelectedTimelineEntry(null)}
         hi={hi}
       />
+      {/* ── Pending Entry Full Detail & Comments Modal ── */}
+      {selectedPendingEntry && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl w-full max-w-lg max-h-[85vh] flex flex-col overflow-hidden">
+            <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/50 flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <span
+                  className={`text-[10px] font-bold px-2 py-0.5 rounded uppercase ${
+                    selectedPendingEntry.kind === "PAYMENT"
+                      ? "bg-amber-100 text-amber-800"
+                      : "bg-rose-100 text-rose-800"
+                  }`}
+                >
+                  {selectedPendingEntry.kind === "PAYMENT" ? "Pending Payment" : "Unpaid Bill"}
+                </span>
+                <h3 className="text-sm font-black text-slate-900 dark:text-slate-100 mt-1 truncate">
+                  {selectedPendingEntry.kind === "PAYMENT"
+                    ? selectedPendingEntry.item.recipientName || selectedPendingEntry.item.partyName || "Payment"
+                    : selectedPendingEntry.item.partyName || "Vendor Bill"}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedPendingEntry(null)}
+                className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 rounded-lg transition"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 overflow-y-auto space-y-4 text-xs">
+              <div className="grid grid-cols-2 gap-3 bg-slate-50 dark:bg-slate-800/50 p-3 rounded-xl border border-slate-200/80 dark:border-slate-700">
+                <div>
+                  <div className="text-[10px] text-slate-400 uppercase font-bold">
+                    {selectedPendingEntry.kind === "PAYMENT" ? "Amount" : "Balance Due"}
+                  </div>
+                  <div className="font-mono font-black text-base text-slate-900 dark:text-slate-100 mt-0.5">
+                    {formatCurrency(
+                      selectedPendingEntry.kind === "PAYMENT"
+                        ? selectedPendingEntry.item.amount
+                        : selectedPendingEntry.item.outstandingAmount
+                    )}
+                  </div>
+                </div>
+                {selectedPendingEntry.kind === "BILL" ? (
+                  <div>
+                    <div className="text-[10px] text-slate-400 uppercase font-bold">Total Bill</div>
+                    <div className="font-mono font-bold text-slate-700 dark:text-slate-300 mt-0.5">
+                      {formatCurrency(selectedPendingEntry.item.totalAmount)}
+                    </div>
+                  </div>
+                ) : (
+                  <div>
+                    <div className="text-[10px] text-slate-400 uppercase font-bold">Reference #</div>
+                    <div className="font-mono font-bold text-slate-700 dark:text-slate-300 mt-0.5">
+                      {selectedPendingEntry.item.referenceNumber || "—"}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="space-y-1.5">
+                {selectedPendingEntry.item.siteName && (
+                  <div className="flex justify-between py-1 border-b border-slate-100 dark:border-slate-800">
+                    <span className="text-slate-500">Site</span>
+                    <span className="font-bold text-slate-800 dark:text-slate-200">{selectedPendingEntry.item.siteName}</span>
+                  </div>
+                )}
+                {selectedPendingEntry.item.creatorName && (
+                  <div className="flex justify-between py-1 border-b border-slate-100 dark:border-slate-800">
+                    <span className="text-slate-500">Submitted By</span>
+                    <span className="font-bold text-slate-800 dark:text-slate-200">{selectedPendingEntry.item.creatorName}</span>
+                  </div>
+                )}
+                {selectedPendingEntry.item.billNumber && (
+                  <div className="flex justify-between py-1 border-b border-slate-100 dark:border-slate-800">
+                    <span className="text-slate-500">Bill #</span>
+                    <span className="font-mono font-bold text-slate-800 dark:text-slate-200">{selectedPendingEntry.item.billNumber}</span>
+                  </div>
+                )}
+                {selectedPendingEntry.item.billDate && (
+                  <div className="flex justify-between py-1 border-b border-slate-100 dark:border-slate-800">
+                    <span className="text-slate-500">Bill Date</span>
+                    <span className="font-mono font-bold text-slate-800 dark:text-slate-200">{formatDate(selectedPendingEntry.item.billDate)}</span>
+                  </div>
+                )}
+                {(selectedPendingEntry.item.approvalQuery || selectedPendingEntry.item.notes) && (
+                  <div className="pt-1">
+                    <div className="text-slate-500 mb-1">Notes / Purpose</div>
+                    <div className="bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 rounded-lg p-2.5 text-slate-700 dark:text-slate-300 whitespace-pre-wrap">
+                      {selectedPendingEntry.item.approvalQuery || selectedPendingEntry.item.notes}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Comments / Questions Section */}
+              {selectedPendingEntry.kind === "PAYMENT" && (
+                <div className="pt-2 border-t border-slate-200 dark:border-slate-800">
+                  <div className="text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase mb-2">
+                    Comments &amp; Questions
+                  </div>
+                  <div className="space-y-2 max-h-44 overflow-y-auto mb-2.5">
+                    {pendingCommentsLoading ? (
+                      <div className="py-4 text-center text-slate-400">Loading comments...</div>
+                    ) : pendingComments.length === 0 ? (
+                      <div className="py-3 text-center text-slate-400 bg-slate-50 dark:bg-slate-800/40 rounded-lg">
+                        No comments yet. Ask a question to the submitter below.
+                      </div>
+                    ) : (
+                      pendingComments.map((c) => (
+                        <div key={c.id} className="bg-slate-50 dark:bg-slate-800/60 rounded-lg p-2.5 border border-slate-200/70 dark:border-slate-700">
+                          <div className="flex items-center justify-between gap-2 mb-0.5">
+                            <span className="font-bold text-slate-800 dark:text-slate-200">{c.authorName}</span>
+                            <span className="text-[10px] text-slate-400">
+                              {new Date(c.createdAt).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}
+                            </span>
+                          </div>
+                          <p className="text-slate-700 dark:text-slate-300 whitespace-pre-wrap">{c.message}</p>
+                        </div>
+                      ))
+                    )}
+                    {pendingCommentError && (
+                      <div className="text-rose-600 bg-rose-50 border border-rose-200 rounded-lg px-2.5 py-1.5">
+                        {pendingCommentError}
+                      </div>
+                    )}
+                  </div>
+                  <form onSubmit={handlePostPendingComment} className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={pendingCommentText}
+                      onChange={(e) => setPendingCommentText(e.target.value)}
+                      placeholder="Ask a question or leave a comment..."
+                      className="flex-1 px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500/30"
+                      disabled={pendingCommentSubmitting}
+                    />
+                    <button
+                      type="submit"
+                      disabled={pendingCommentSubmitting || !pendingCommentText.trim()}
+                      className="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-slate-950 font-bold text-xs transition shrink-0"
+                    >
+                      {pendingCommentSubmitting ? "..." : "Send"}
+                    </button>
+                  </form>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

@@ -12,6 +12,8 @@ import {
   Building,
 } from "lucide-react";
 import { formatCompactINR, formatDate } from "@/lib/formatters";
+import { useAppSession } from "@/components/providers/AppSessionProvider";
+import { canUser } from "@/lib/permissions";
 
 export interface PendingTaskItem {
   id: string;
@@ -63,6 +65,9 @@ export default function CheckOutConfirmationModal({
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<CheckOutStatusData | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const { user } = useAppSession();
+  const canReadFinance = canUser(user, "finance:read");
 
   useEffect(() => {
     if (!isOpen) return;
@@ -237,6 +242,7 @@ export default function CheckOutConfirmationModal({
               </div>
 
               {/* Payments & Bills Checklist */}
+              {canReadFinance && (
               <div className="space-y-2 pt-1">
                 <div className="flex items-center justify-between pb-1 border-b border-slate-100">
                   <div className="flex items-center gap-1.5 font-bold text-xs uppercase tracking-wider text-slate-700">
@@ -286,6 +292,7 @@ export default function CheckOutConfirmationModal({
                   </div>
                 )}
               </div>
+              )}
             </>
           ) : null}
         </div>

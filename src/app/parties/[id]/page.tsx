@@ -55,10 +55,33 @@ export default function PartyStatementPage() {
 
   // Liquidated Damages modal state
   const [showDamageModal, setShowDamageModal] = useState(false);
-  const [activeTableTab, setActiveTableTab] = useState<"LEDGER" | "BILLS" | "MATERIALS" | "DAMAGES" | "PO">("LEDGER");
+  const [activeTableTab, setActiveTableTab] = useState<"LEDGER" | "BILLS" | "MATERIALS" | "DAMAGES" | "PO" | "WORKERS">("LEDGER");
+  const [contractorWorkers, setContractorWorkers] = useState<any[]>([]);
+  const [workersLoading, setWorkersLoading] = useState(false);
   const [selectedLedgerEntry, setSelectedLedgerEntry] = useState<any | null>(null);
   const [ledgerAttachments, setLedgerAttachments] = useState<any[]>([]);
   const [ledgerAttachmentsLoading, setLedgerAttachmentsLoading] = useState(false);
+
+  useEffect(() => {
+    if (!partyId) return;
+    let cancelled = false;
+    setWorkersLoading(true);
+    fetch("/api/workforce/headcount")
+      .then((r) => r.json())
+      .then((json) => {
+        if (cancelled) return;
+        const rows = Array.isArray(json?.data) ? json.data : Array.isArray(json?.data?.records) ? json.data.records : [];
+        const matched = rows.filter((r: any) => r.contractorId === partyId);
+        setContractorWorkers(matched);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setWorkersLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [partyId]);
 
   const openLedgerEntryModal = async (row: any) => {
     setSelectedLedgerEntry(row);
@@ -942,6 +965,19 @@ export default function PartyStatementPage() {
               Damages ({(excelDamages?.totalRecords ?? 0)})
             </button>
           )}
+          {!isVendor && (
+            <button
+              type="button"
+              onClick={() => setActiveTableTab("WORKERS")}
+              className={`px-3.5 py-2 rounded-t-xl text-xs font-bold whitespace-nowrap transition cursor-pointer border-b-2 ${
+                activeTableTab === "WORKERS"
+                  ? "border-amber-500 text-slate-900 bg-white"
+                  : "border-transparent text-slate-500 hover:text-slate-800 hover:bg-slate-100/70"
+              }`}
+            >
+              Workers Entry ({contractorWorkers.length})
+            </button>
+          )}
           {isVendor && (
             <button
               type="button"
@@ -1484,6 +1520,69 @@ export default function PartyStatementPage() {
             </div>
           );
         })()}
+
+        {/* Contractor Workers Entry Table */}
+        {activeTableTab === "WORKERS" && !isVendor && (
+          <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+            <div className="p-4 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between">
+              <h2 className="font-bold text-slate-900 text-sm flex items-center gap-2">
+                <FileText className="w-4 h-4 text-amber-600" />
+                <span>Contractor Workers Deployment Log</span>
+              </h2>
+              <span className="text-xs font-mono font-bold bg-slate-200 text-slate-700 px-2 py-0.5 rounded">
+                {contractorWorkers.length} Entries
+              </span>
+            </div>
+            {workersLoading ? (
+              <div className="p-8 text-center text-slate-400 text-xs">Loading workers entries...</div>
+            ) : contractorWorkers.length === 0 ? (
+              <div className="p-8 text-center text-slate-400 text-xs">
+                No worker headcount entries recorded for this contractor yet.
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead className="bg-slate-900 text-slate-200 text-xs uppercase tracking-wider font-semibold">
+                    <tr>
+                      <th className="py-3 px-4">Date &amp; Shift</th>
+                      <th className="py-3 px-4">Site</th>
+                      <th className="py-3 px-4">Total Workers</th>
+                      <th className="py-3 px-4 text-right">Labour Expense</th>
+                      <th className="py-3 px-4">Logged By</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {contractorWorkers.map((w: any) => (
+                      <tr key={w.id} className="hover:bg-slate-50/80 transition-colors">
+                        <td className="py-3 px-4 text-xs">
+                          <div className="font-bold text-slate-900">{w.date}</div>
+                          <div className="text-[10px] text-slate-500 uppercase">{w.shift || "GENERAL"}</div>
+                        </td>
+                        <td className="py-3 px-4 text-xs font-semibold text-slate-700">
+                          {w.siteName || "—"}
+                        </td>
+                        <td className="py-3 px-4 text-xs">
+                          <span className="inline-block px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 font-bold font-mono border border-emerald-200">
+                            {w.grandTotal} Workers
+                          </span>
+                          <div className="text-[10px] text-slate-500 mt-0.5">
+                            Artisans: {w.artisanCount ?? 0} · Laborers: {w.laborerTotal ?? 0} (M: {w.laborerMale ?? 0}, F: {w.laborerFemale ?? 0})
+                          </div>
+                        </td>
+                        <td className="py-3 px-4 text-right font-mono font-bold text-emerald-700 tabular-nums">
+                          {w.totalExpense ? formatCurrency(w.totalExpense) : "—"}
+                        </td>
+                        <td className="py-3 px-4 text-xs text-slate-600">
+                          {w.supervisorName || "—"}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Purchase Orders to this Vendor */}
         {activeTableTab === "PO" && isVendor && (

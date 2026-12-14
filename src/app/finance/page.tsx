@@ -204,6 +204,7 @@ export default function FinancePage() {
   const [tdsPreview, setTdsPreview] = useState<any>(null);
   const [paymentFile, setPaymentFile] = useState<{ url: string; name: string; fileId?: string } | null>(null);
   const [paymentMaterialFile, setPaymentMaterialFile] = useState<{ url: string; name: string; fileId?: string } | null>(null);
+  const [paymentBillPhotoFile, setPaymentBillPhotoFile] = useState<{ url: string; name: string; fileId?: string } | null>(null);
   const [isAdvancePayment, setIsAdvancePayment] = useState(false);
   const [settlingEntry, setSettlingEntry] = useState<{
     id: string;
@@ -667,6 +668,7 @@ export default function FinancePage() {
         setShowPaymentModal(false);
         setPaymentFile(null);
         setPaymentMaterialFile(null);
+        setPaymentBillPhotoFile(null);
         setIsAdvancePayment(false);
         setShowExpenseModal(false);
         setSettlingEntry(null);
@@ -859,6 +861,7 @@ export default function FinancePage() {
         setSettlingEntry(null);
         setPaymentFile(null);
         setPaymentMaterialFile(null);
+        setPaymentBillPhotoFile(null);
         setIsAdvancePayment(false);
         loadData();
       }
@@ -2694,6 +2697,7 @@ export default function FinancePage() {
                   setErrorMessage(null);
                   setPaymentFile(null);
                   setPaymentMaterialFile(null);
+        setPaymentBillPhotoFile(null);
                   setIsAdvancePayment(false);
                   setShowPaymentModal(true);
                 }}
@@ -4471,6 +4475,7 @@ export default function FinancePage() {
                     setSettlingEntry(null);
                     setPaymentFile(null);
                     setPaymentMaterialFile(null);
+        setPaymentBillPhotoFile(null);
                     setIsAdvancePayment(false);
                   }}
                   className="p-1 text-slate-400 hover:text-slate-600 shrink-0 cursor-pointer"
@@ -4662,6 +4667,7 @@ export default function FinancePage() {
                                   setIsAdvancePayment(checked);
                                   if (checked) {
                                     setPaymentMaterialFile(null);
+        setPaymentBillPhotoFile(null);
                                     setSelectedBillId("");
                                   }
                                 }}
@@ -4986,6 +4992,20 @@ export default function FinancePage() {
                         />
                       </div>
                     )}
+
+                    <div>
+                      <label className="block text-xs font-bold text-slate-800 uppercase mb-1">
+                        3. Bill Photo (Invoice / Bill Copy) — Optional
+                      </label>
+                      <FileUpload
+                        value={paymentBillPhotoFile}
+                        onChange={setPaymentBillPhotoFile}
+                        entityType="PAYMENT"
+                        projectId={paymentProjectId || selectedProjectId || undefined}
+                        category="INVOICE"
+                        label="Upload Bill / Invoice Photo (Optional)"
+                      />
+                    </div>
                   </div>
                 </div>
 
@@ -5017,6 +5037,7 @@ export default function FinancePage() {
                       setSettlingEntry(null);
                       setPaymentFile(null);
                       setPaymentMaterialFile(null);
+        setPaymentBillPhotoFile(null);
                       setIsAdvancePayment(false);
                     }}
                     className="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
