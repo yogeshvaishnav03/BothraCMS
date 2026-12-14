@@ -998,7 +998,7 @@ export default function CommandCenter({
                   )}
                 >
                   <User className="w-3 h-3" />
-                  <span>{hi ? "मेरे कार्य" : "My Tasks"}</span>
+                  <span>{hi ? "मेरे द्वारा सौंपे गए" : "Assigned by me"}</span>
                   <span
                     className={cn(
                       "text-[10px] px-1.5 py-0.2 rounded-full font-bold",
