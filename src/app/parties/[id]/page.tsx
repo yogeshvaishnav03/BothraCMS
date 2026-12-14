@@ -56,6 +56,11 @@ export default function PartyStatementPage() {
   // Liquidated Damages modal state
   const [showDamageModal, setShowDamageModal] = useState(false);
   const [activeTableTab, setActiveTableTab] = useState<"LEDGER" | "BILLS" | "MATERIALS" | "DAMAGES" | "PO" | "WORKERS">("LEDGER");
+  const [ledgerSearch, setLedgerSearch] = useState("");
+  const [ledgerTypeFilter, setLedgerTypeFilter] = useState<"ALL" | "BILL" | "PAYMENT" | "DEDUCTION">("ALL");
+  const [ledgerModeFilter, setLedgerModeFilter] = useState<string>("ALL");
+  const [ledgerFromDate, setLedgerFromDate] = useState("");
+  const [ledgerToDate, setLedgerToDate] = useState("");
   const [allHeadcounts, setAllHeadcounts] = useState<any[]>([]);
   const [workersLoading, setWorkersLoading] = useState(false);
   const [selectedLedgerEntry, setSelectedLedgerEntry] = useState<any | null>(null);
@@ -1403,8 +1408,23 @@ export default function PartyStatementPage() {
             return { ...entry, balance: running };
           });
 
-          const totalCredit = ledgerRows.reduce((s, r) => s + r.credit, 0);
-          const totalDebit = ledgerRows.reduce((s, r) => s + r.debit, 0);
+          const filteredLedgerRows = ledgerRows.filter((row) => {
+            if (ledgerTypeFilter !== "ALL" && row.type !== ledgerTypeFilter) return false;
+            if (ledgerModeFilter !== "ALL" && (row.method || "").toUpperCase() !== ledgerModeFilter) return false;
+            const rowDateStr = row.date ? new Date(row.date).toISOString().slice(0, 10) : "";
+            if (ledgerFromDate && rowDateStr && rowDateStr < ledgerFromDate) return false;
+            if (ledgerToDate && rowDateStr && rowDateStr > ledgerToDate) return false;
+            if (ledgerSearch.trim()) {
+              const q = ledgerSearch.trim().toLowerCase();
+              const hay = `${row.particulars} ${row.subtext || ""} ${row.type} ${row.method || ""}`.toLowerCase();
+              if (!hay.includes(q)) return false;
+            }
+            return true;
+          });
+
+          const totalCredit = filteredLedgerRows.reduce((s, r) => s + r.credit, 0);
+          const totalDebit = filteredLedgerRows.reduce((s, r) => s + r.debit, 0);
+          const availableModes = Array.from(new Set(ledgerRows.map((r) => (r.method || "").toUpperCase()).filter(Boolean)));
 
           return (
             <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
@@ -1436,7 +1456,69 @@ export default function PartyStatementPage() {
                   No ledger entries recorded for this {isVendor ? "vendor" : "contractor"} yet.
                 </div>
               ) : (
-                <div className="overflow-x-auto">
+                <>
+                  {/* Mega Filter Bar */}
+                  <div className="p-3 border-b border-slate-200 bg-slate-50/50 flex flex-wrap items-center gap-2">
+                    <input
+                      type="text"
+                      value={ledgerSearch}
+                      onChange={(e) => setLedgerSearch(e.target.value)}
+                      placeholder="Search bill #, ref #, account, notes..."
+                      className="flex-1 min-w-[180px] px-3 py-1.5 text-xs rounded-lg border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-amber-500/30"
+                    />
+                    <select
+                      value={ledgerTypeFilter}
+                      onChange={(e) => setLedgerTypeFilter(e.target.value as any)}
+                      className="px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 bg-white font-semibold text-slate-700"
+                    >
+                      <option value="ALL">All Types</option>
+                      <option value="BILL">Bills (Credit)</option>
+                      <option value="PAYMENT">Payments (Debit)</option>
+                      <option value="DEDUCTION">Deductions</option>
+                    </select>
+                    <select
+                      value={ledgerModeFilter}
+                      onChange={(e) => setLedgerModeFilter(e.target.value)}
+                      className="px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 bg-white font-semibold text-slate-700"
+                    >
+                      <option value="ALL">All Modes</option>
+                      {availableModes.map((m) => (
+                        <option key={m} value={m}>
+                          {m}
+                        </option>
+                      ))}
+                    </select>
+                    <input
+                      type="date"
+                      value={ledgerFromDate}
+                      onChange={(e) => setLedgerFromDate(e.target.value)}
+                      title="From Date"
+                      className="px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 bg-white text-slate-700"
+                    />
+                    <input
+                      type="date"
+                      value={ledgerToDate}
+                      onChange={(e) => setLedgerToDate(e.target.value)}
+                      title="To Date"
+                      className="px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 bg-white text-slate-700"
+                    />
+                    {(ledgerSearch || ledgerTypeFilter !== "ALL" || ledgerModeFilter !== "ALL" || ledgerFromDate || ledgerToDate) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setLedgerSearch("");
+                          setLedgerTypeFilter("ALL");
+                          setLedgerModeFilter("ALL");
+                          setLedgerFromDate("");
+                          setLedgerToDate("");
+                        }}
+                        className="px-2.5 py-1.5 text-xs font-bold text-rose-600 hover:bg-rose-50 rounded-lg border border-rose-200 transition"
+                      >
+                        Reset
+                      </button>
+                    )}
+                  </div>
+                  <div className="overflow-x-auto">
                   <table className="w-full text-left text-sm">
                     <thead className="bg-slate-900 text-slate-200 text-xs uppercase tracking-wider font-semibold">
                       <tr>
@@ -1450,7 +1532,7 @@ export default function PartyStatementPage() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
-                      {ledgerRows.map((row) => (
+                      {filteredLedgerRows.map((row) => (
                         <tr
                           key={row.id}
                           onClick={() => openLedgerEntryModal(row)}
@@ -1520,6 +1602,7 @@ export default function PartyStatementPage() {
                     </tfoot>
                   </table>
                 </div>
+                </>
               )}
             </div>
           );

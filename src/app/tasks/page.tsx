@@ -1050,8 +1050,8 @@ export default function TasksPage() {
                       <Paperclip className="w-4 h-4" />
                     </button>
 
-                    {/* Edit Task */}
-                    {canWriteTasks && (
+                    {/* Edit Task (Creator only) */}
+                    {canWriteTasks && currentUser?.userId && (t.createdByUserId === currentUser.userId || t.creator?.id === currentUser.userId) && (
                       <button
                         onClick={() => handleOpenEdit(t)}
                         className="p-1.5 rounded-lg border border-slate-200 text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition"
@@ -1061,8 +1061,8 @@ export default function TasksPage() {
                       </button>
                     )}
 
-                    {/* Delete Task */}
-                    {canWriteTasks && (
+                    {/* Delete Task (Creator only) */}
+                    {canWriteTasks && currentUser?.userId && (t.createdByUserId === currentUser.userId || t.creator?.id === currentUser.userId) && (
                       <button
                         onClick={() => handleDeleteTask(t.id, t.title)}
                         title="Delete Task"
