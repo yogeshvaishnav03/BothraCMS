@@ -1051,7 +1051,7 @@ export default function TasksPage() {
                     </button>
 
                     {/* Edit Task (Creator only) */}
-                    {canWriteTasks && currentUser?.userId && (t.createdByUserId === currentUser.userId || t.creator?.id === currentUser.userId) && (
+                    {canWriteTasks && (currentUser?.id || currentUser?.userId) && (t.createdByUserId === (currentUser?.id || currentUser?.userId) || t.creator?.id === (currentUser?.id || currentUser?.userId)) && (
                       <button
                         onClick={() => handleOpenEdit(t)}
                         className="p-1.5 rounded-lg border border-slate-200 text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition"
@@ -1062,7 +1062,7 @@ export default function TasksPage() {
                     )}
 
                     {/* Delete Task (Creator only) */}
-                    {canWriteTasks && currentUser?.userId && (t.createdByUserId === currentUser.userId || t.creator?.id === currentUser.userId) && (
+                    {canWriteTasks && (currentUser?.id || currentUser?.userId) && (t.createdByUserId === (currentUser?.id || currentUser?.userId) || t.creator?.id === (currentUser?.id || currentUser?.userId)) && (
                       <button
                         onClick={() => handleDeleteTask(t.id, t.title)}
                         title="Delete Task"
