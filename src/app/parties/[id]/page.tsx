@@ -56,7 +56,7 @@ export default function PartyStatementPage() {
   // Liquidated Damages modal state
   const [showDamageModal, setShowDamageModal] = useState(false);
   const [activeTableTab, setActiveTableTab] = useState<"LEDGER" | "BILLS" | "MATERIALS" | "DAMAGES" | "PO" | "WORKERS">("LEDGER");
-  const [contractorWorkers, setContractorWorkers] = useState<any[]>([]);
+  const [allHeadcounts, setAllHeadcounts] = useState<any[]>([]);
   const [workersLoading, setWorkersLoading] = useState(false);
   const [selectedLedgerEntry, setSelectedLedgerEntry] = useState<any | null>(null);
   const [ledgerAttachments, setLedgerAttachments] = useState<any[]>([]);
@@ -71,8 +71,7 @@ export default function PartyStatementPage() {
       .then((json) => {
         if (cancelled) return;
         const rows = Array.isArray(json?.data) ? json.data : Array.isArray(json?.data?.records) ? json.data.records : [];
-        const matched = rows.filter((r: any) => r.contractorId === partyId);
-        setContractorWorkers(matched);
+        setAllHeadcounts(rows);
       })
       .catch(() => {})
       .finally(() => {
@@ -671,6 +670,11 @@ export default function PartyStatementPage() {
   const { party, totalBilled, totalPaid, outstandingBalance } = statementData;
   const isContractor = party.partyType === "CONTRACTOR" || party.partyType === "BOTH";
   const isVendor = party.partyType === "VENDOR" || party.partyType === "BOTH";
+  const contractorWorkers = allHeadcounts.filter(
+    (r: any) =>
+      r.contractorId === party.id ||
+      (party.name && r.contractorName && r.contractorName.trim().toLowerCase() === party.name.trim().toLowerCase())
+  );
 
   // Contractor contract progress
   const contractVal = party.contractValue || 0;
