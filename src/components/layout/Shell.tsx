@@ -602,11 +602,23 @@ export default function Shell({ children }: ShellProps) {
     },
   ];
 
-  const filteredNavGroups = useMemo(() => {
-    const q = menuSearch.trim().toLowerCase();
-    if (!q) return navGroups;
+  const isItAttendanceChatOnly =
+    user?.email === "yogesh.vaishnav@bothracms.com" ||
+    user?.email === "dushyant.prajapat@bothracms.com";
 
-    return navGroups
+  const filteredNavGroups = useMemo(() => {
+    const baseGroups = isItAttendanceChatOnly
+      ? navGroups
+          .map((g) => ({
+            ...g,
+            items: g.items.filter((it) => it.href === "/attendance" || it.href === "/chat"),
+          }))
+          .filter((g) => g.items.length > 0)
+      : navGroups;
+    const q = menuSearch.trim().toLowerCase();
+    if (!q) return baseGroups;
+
+    return baseGroups
       .map((group) => {
         const groupLabel = (t(group.key, group.label) || "").toLowerCase();
         const matchesGroupLabel = groupLabel.includes(q);
