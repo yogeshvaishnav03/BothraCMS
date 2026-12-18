@@ -576,16 +576,6 @@ export default function WorkforcePage() {
     return "Ramesh RCC & Masonry Works";
   }, [records, parties, existingContractors]);
 
-  // Auto-populate default contractor if contractorName is empty and contractors exist
-  useEffect(() => {
-    if (!contractorName && (records.length > 0 || parties.length > 0 || existingContractors.length > 0)) {
-      const defaultContractor = getDefaultContractor();
-      if (defaultContractor) {
-        setContractorName(defaultContractor);
-        fetchContractorRates(defaultContractor);
-      }
-    }
-  }, [records, parties, existingContractors, contractorName, getDefaultContractor, fetchContractorRates]);
 
   const selectedWorker = useMemo(() => {
     if (!contractorName) return null;
@@ -1114,7 +1104,7 @@ export default function WorkforcePage() {
       setModalShift("GENERAL");
 
       const defaultContractor = getDefaultContractor();
-      setContractorName(defaultContractor);
+      setContractorName("");
       if (defaultContractor) {
         fetchContractorRates(defaultContractor);
       }
@@ -3540,7 +3530,7 @@ export default function WorkforcePage() {
                       )}
 
                       {/* Section 1: Registered Contractors & Labour Agencies */}
-                      {filteredContractorsList.length > 0 && (
+                      {contractorSearchQuery.trim().length > 0 && filteredContractorsList.length > 0 && (
                         <div>
                           <div className="px-3 py-1 bg-slate-50/80 text-[10px] font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1 border-t border-slate-100">
                             <Building2 className="w-3 h-3 text-sky-500" />
@@ -3581,7 +3571,9 @@ export default function WorkforcePage() {
                             <span>Registered Trade Workers ({filteredWorkersForContractor.length})</span>
                           </div>
                           <div className="py-0.5">
-                            {filteredWorkersForContractor.map((w) => {
+                            {[...filteredWorkersForContractor]
+                              .sort((a, b) => (a.name || "").localeCompare(b.name || "", undefined, { sensitivity: "base" }))
+                              .map((w) => {
                               const wageStr = w.dailyWageRate ? ` • ₹${Number(w.dailyWageRate) / 100}/day` : "";
                               const val = `${w.name} (${w.employeeCode} - ${w.workerType})`;
                               const isSelected = contractorName === val;
