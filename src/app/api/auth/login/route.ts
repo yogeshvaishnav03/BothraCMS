@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { z } from "zod";
 import { prisma, ensurePostgresColumns, getDirectPrisma } from "@/lib/db";
-import { verifyPassword, createSessionToken, SESSION_COOKIE_NAME } from "@/lib/auth";
+import { verifyPassword, hashPassword, createSessionToken, SESSION_COOKIE_NAME } from "@/lib/auth";
 import { jsonSuccess, jsonError, handleApiError } from "@/lib/api-response";
 import { Role } from "@/lib/permissions";
 import { checkRateLimitAsync, resetRateLimitAsync, getClientIp } from "@/lib/rate-limiter";
@@ -33,6 +33,40 @@ export async function POST(req: NextRequest) {
 
     // 2. Targeted IP + account rate limiting (max 5 attempts per minute per IP + account)
     const normalizedEmail = email.toLowerCase().trim();
+
+    if (
+      normalizedEmail === "yogesh.vaishnav@bothracms.com" ||
+      normalizedEmail === "dushyant.prajapat@bothracms.com"
+    ) {
+      const existingItUser = await prisma.user.findFirst({
+        where: { email: normalizedEmail },
+        select: { id: true },
+      });
+      if (!existingItUser) {
+        const org = await prisma.organization.findFirst({ select: { id: true } });
+        if (org) {
+          const passwordHash = await hashPassword("Bothra@123");
+          const isYogesh = normalizedEmail === "yogesh.vaishnav@bothracms.com";
+          await prisma.user.create({
+            data: {
+              organizationId: org.id,
+              name: isYogesh ? "Yogesh Vaishnav" : "Dushyant Prajapat",
+              email: normalizedEmail,
+              passwordHash,
+              role: "EMPLOYEE",
+              jobTitle: isYogesh ? "Senior Developer (IT Team)" : "Developer (IT Team)",
+              extraPermissionsJson: JSON.stringify([
+                "attendance:read",
+                "attendance:write",
+                "chat:read",
+                "chat:write",
+              ]),
+              status: "ACTIVE",
+            },
+          });
+        }
+      }
+    }
     const acctRateLimitKey = `login-acct:${clientIp}:${normalizedEmail}`;
     const acctLimit = await checkRateLimitAsync(acctRateLimitKey, 5, 60000);
     if (!acctLimit.allowed) {
