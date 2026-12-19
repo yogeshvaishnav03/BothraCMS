@@ -97,15 +97,7 @@ async function bootstrapAllUsers() {
       });
 
       if (existingUser) {
-        await prisma.user.update({
-          where: { id: existingUser.id },
-          data: {
-            role: u.role,
-            status: "ACTIVE",
-            passwordHash,
-          },
-        }).catch(() => {});
-        console.log(`  ✓ Updated & verified active status & password for ${u.role}: ${normalizedEmail}`);
+        console.log(`  - Skipping existing user (left untouched): ${normalizedEmail}`);
       } else {
         await prisma.user.create({
           data: {

@@ -33,6 +33,8 @@ export async function GET(req: NextRequest) {
     const tables: Record<string, any[]> = {};
     const tableCounts: Record<string, number> = {};
 
+    const isFullBackupAuthorized = Boolean(isTokenAuthorized || user?.role === "SUPER_ADMIN");
+
     // Collect all data delegates from Prisma safely
     for (const [modelKey, delegate] of Object.entries(prisma)) {
       if (
@@ -41,7 +43,19 @@ export async function GET(req: NextRequest) {
         !modelKey.startsWith("_")
       ) {
         try {
-          const records = await (delegate as any).findMany();
+          let records: any[];
+          if (isFullBackupAuthorized) {
+            records = await (delegate as any).findMany();
+          } else if (modelKey.toLowerCase() === "organization") {
+            records = await (delegate as any).findMany({ where: { id: user.organizationId } });
+          } else {
+            try {
+              records = await (delegate as any).findMany({ where: { organizationId: user.organizationId } });
+            } catch {
+              // Model does not have an organizationId column; skip to prevent cross-org data leakage
+              records = [];
+            }
+          }
           if (Array.isArray(records)) {
             // Sanitize sensitive password hash from user records
             if (modelKey.toLowerCase() === "user") {

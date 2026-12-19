@@ -87,16 +87,12 @@ export function getJwtSecret(): Uint8Array {
   const isProdRuntime = process.env.NODE_ENV === "production" && !isBuildPhase;
 
   if (isProdRuntime) {
-    const pgBase = getCanonicalPostgresSecret();
-    if (pgBase) {
-      return new TextEncoder().encode(`bothra-jwt-key:${pgBase}`);
-    }
     const depSecret = getOtherDeploymentSecret();
     if (depSecret) {
       return new TextEncoder().encode(depSecret);
     }
     console.error(
-      "[JWT_SECRET] Production SESSION_SECRET and database/deployment secrets are missing; Node and Edge runtimes cannot share ephemeral keys."
+      "[JWT_SECRET] Production SESSION_SECRET and deployment secrets are missing; Node and Edge runtimes cannot share ephemeral keys."
     );
     return new TextEncoder().encode(getRuntimeRandomFallback());
   }

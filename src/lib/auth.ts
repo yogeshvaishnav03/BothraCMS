@@ -103,57 +103,27 @@ export async function getUserContext(req?: NextRequest): Promise<UserContext | n
       } | null;
     } | null = null;
 
-    try {
-      user = (await prisma.user.findUnique({
-        where: { id: session.userId },
-        select: {
-          id: true,
-          organizationId: true,
-          email: true,
-          name: true,
-          role: true,
-          status: true,
-          extraPermissionsJson: true,
-          assignedSiteIdsJson: true,
-          organization: {
-            select: {
-              status: true,
-              name: true,
-              currency: true,
-              timezone: true,
-            },
+    user = (await prisma.user.findUnique({
+      where: { id: session.userId },
+      select: {
+        id: true,
+        organizationId: true,
+        email: true,
+        name: true,
+        role: true,
+        status: true,
+        extraPermissionsJson: true,
+        assignedSiteIdsJson: true,
+        organization: {
+          select: {
+            status: true,
+            name: true,
+            currency: true,
+            timezone: true,
           },
         },
-      })) as any;
-    } catch (colErr: any) {
-      if (
-        colErr?.code !== "P2022" &&
-        !String(colErr?.message || "").includes("extraPermissionsJson") &&
-        !String(colErr?.message || "").includes("assignedSiteIdsJson")
-      ) {
-        throw colErr;
-      }
-      // Graceful fallback when schema migration is still rolling out
-      user = await prisma.user.findUnique({
-        where: { id: session.userId },
-        select: {
-          id: true,
-          organizationId: true,
-          email: true,
-          name: true,
-          role: true,
-          status: true,
-          organization: {
-            select: {
-              status: true,
-              name: true,
-              currency: true,
-              timezone: true,
-            },
-          },
-        },
-      });
-    }
+      },
+    })) as any;
 
     if (
       user &&

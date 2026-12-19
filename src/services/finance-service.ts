@@ -958,11 +958,15 @@ export class FinanceService {
 
     try {
       return await prisma.$transaction(async (tx: any) => {
-      // Check each bill's current outstanding balance
+      // Check each bill's current outstanding balance (aggregating duplicate billIds in input.allocations)
       if (input.allocations && input.allocations.length > 0) {
+        const allocatedByBill = new Map<string, number>();
         for (const alloc of input.allocations) {
+          allocatedByBill.set(alloc.billId, roundPaise((allocatedByBill.get(alloc.billId) || 0) + alloc.amount));
+        }
+        for (const [billId, totalRequestedForBill] of allocatedByBill.entries()) {
           const bill = await tx.bill.findUnique({
-            where: { id: alloc.billId },
+            where: { id: billId },
             include: {
               allocations: {
                 where: { reversedAt: null, payment: { status: "POSTED" } },
@@ -971,7 +975,7 @@ export class FinanceService {
           });
 
           if (!bill || bill.organizationId !== input.organizationId) {
-            throw new Error(`NotFound: Bill ${alloc.billId} not found`);
+            throw new Error(`NotFound: Bill ${billId} not found`);
           }
 
           if (input.partyId && bill.partyId !== input.partyId) {
@@ -983,9 +987,9 @@ export class FinanceService {
           );
           const currentOutstanding = roundPaise(bill.totalAmount - currentPaidOnBill);
 
-          if (alloc.amount > currentOutstanding) {
+          if (totalRequestedForBill > currentOutstanding) {
             throw new Error(
-              `Allocation of ${alloc.amount} paise exceeds outstanding balance of ${currentOutstanding} paise on Bill #${bill.billNumber}`
+              `Allocation of ${totalRequestedForBill} paise exceeds outstanding balance of ${currentOutstanding} paise on Bill #${bill.billNumber}`
             );
           }
         }

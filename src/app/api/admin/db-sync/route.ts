@@ -7,7 +7,7 @@ import { bootstrapWebsiteDataRuntime } from "@/lib/runtime-seeder";
 
 export const dynamic = "force-dynamic";
 
-const ALLOWED_REPAIR_ROLES = ["SUPER_ADMIN", "ORG_ADMIN", "OWNER", "PROJECT_MANAGER"];
+const ALLOWED_REPAIR_ROLES = ["SUPER_ADMIN", "ORG_ADMIN", "OWNER"];
 
 export async function GET(req: NextRequest) {
   try {
