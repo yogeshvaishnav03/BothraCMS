@@ -78,7 +78,11 @@ function getOtherDeploymentSecret(): string | null {
 }
 
 export function getJwtSecret(): Uint8Array {
-  const explicit = strong(process.env.SESSION_SECRET);
+  const explicit =
+    strong(process.env.SESSION_SECRET) ||
+    strong(process.env.JWT_SECRET) ||
+    strong(process.env.AUTH_SECRET) ||
+    strong(process.env.NEXTAUTH_SECRET);
   if (explicit) {
     return new TextEncoder().encode(explicit);
   }
