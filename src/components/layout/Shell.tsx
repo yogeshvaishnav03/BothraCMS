@@ -139,6 +139,15 @@ interface ShellProps {
   children: React.ReactNode;
 }
 
+const NAV_SECTIONS = [
+  { key: "nav.group.home", label: "Home", paths: ["/", "/approvals", "/day-book"] },
+  { key: "nav.group.projects", label: "Projects", paths: ["/projects", "/tasks", "/drawings", "/measurement-book"] },
+  { key: "nav.group.materials", label: "Materials", paths: ["/material-requests", "/materials", "/material-storage", "/material-pricing"] },
+  { key: "nav.group.finance", label: "Finance", paths: ["/finance", "/parties", "/exports"] },
+  { key: "nav.group.people", label: "People", paths: ["/attendance", "/workforce", "/payroll", "/team"] },
+  { key: "nav.group.more", label: "More", paths: ["/reports", "/chat", "/audit", "/settings", "/admin"] },
+];
+
 export default function Shell({ children }: ShellProps) {
   const pathname = usePathname();
   const isChatPage = pathname === "/chat" || pathname.startsWith("/chat/");
@@ -150,6 +159,16 @@ export default function Shell({ children }: ShellProps) {
   const [langDropdownOpen, setLangDropdownOpen] = useState(false);
   const [logoutConfirmCount, setLogoutConfirmCount] = useState<number | null>(null);
   const [menuSearch, setMenuSearch] = useState("");
+  const [collapsedNavGroups, setCollapsedNavGroups] = useState<string[]>([
+    "nav.group.projects", "nav.group.materials", "nav.group.finance", "nav.group.people", "nav.group.more",
+  ]);
+
+  useEffect(() => {
+    const section = NAV_SECTIONS.find((group) =>
+      group.paths.some((path) => pathname === path || (path !== "/" && pathname.startsWith(path + "/")))
+    );
+    if (section) setCollapsedNavGroups((prev) => prev.filter((key) => key !== section.key));
+  }, [pathname]);
 
   useEffect(() => {
     if (!(mobileMenuOpen || notificationsOpen || langDropdownOpen || logoutConfirmCount !== null)) return;
@@ -399,7 +418,7 @@ export default function Shell({ children }: ShellProps) {
     icon: typeof LayoutDashboard;
     keywords?: string[];
   };
-  const navGroups: { key: string; label: string; items: NavItem[] }[] = [
+  const rawNavGroups: { key: string; label: string; items: NavItem[] }[] = [
     {
       key: "nav.group.overview",
       label: "Overview",
@@ -602,6 +621,20 @@ export default function Shell({ children }: ShellProps) {
     },
   ];
 
+  const allNavItems: NavItem[] = [
+    ...rawNavGroups.flatMap((group) => group.items),
+    { key: "nav.approvals", defaultLabel: "Approvals", href: "/approvals", icon: ShieldCheck, keywords: ["pending", "review", "requests"] },
+  ];
+  const navGroups = NAV_SECTIONS.map(({ key, label, paths }) => ({
+    key, label,
+    items: paths.flatMap((href) => allNavItems.filter((item) => item.href === href)),
+  }));
+  const toggleNavGroup = (key: string) => {
+    setCollapsedNavGroups((prev) => prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]);
+  };
+  const isNavGroupOpen = (group: { key: string; items: NavItem[] }) =>
+    Boolean(menuSearch.trim()) || !collapsedNavGroups.includes(group.key);
+
   const isItAttendanceChatOnly =
     user?.email === "yogesh.vaishnav@bothracms.com" ||
     user?.email === "dushyant.prajapat@bothracms.com";
@@ -634,7 +667,7 @@ export default function Shell({ children }: ShellProps) {
         };
       })
       .filter((group) => group.items.length > 0);
-  }, [navGroups, menuSearch, t]);
+  }, [navGroups, menuSearch, t, isItAttendanceChatOnly]);
   const navItemsDef = navGroups.flatMap((g) => g.items);
   // The longest matching link wins, so /attendance/muster lights up Site Master, not Attendance.
   const currentNav = navItemsDef
@@ -820,10 +853,12 @@ export default function Shell({ children }: ShellProps) {
           ) : (
             filteredNavGroups.map((group) => (
               <div key={group.key}>
-                <div className="px-3 mb-1 text-[10px] uppercase tracking-[0.14em] font-semibold text-slate-600">
+                <button type="button" onClick={() => toggleNavGroup(group.key)} aria-expanded={isNavGroupOpen(group)}
+                  className="flex w-full items-center justify-between px-3 mb-1 text-[11px] uppercase tracking-[0.14em] font-semibold text-slate-400 hover:text-white">
                   {t(group.key, group.label)}
-                </div>
-                <div className="space-y-0.5">{group.items.map((item) => renderNavLink(item))}</div>
+                  <ChevronDown className={`h-3.5 w-3.5 transition-transform ${isNavGroupOpen(group) ? "" : "-rotate-90"}`} />
+                </button>
+                {isNavGroupOpen(group) && <div className="space-y-0.5">{group.items.map((item) => renderNavLink(item))}</div>}
               </div>
             ))
           )}
@@ -987,17 +1022,19 @@ export default function Shell({ children }: ShellProps) {
               ) : (
                 filteredNavGroups.map((group) => (
                   <div key={group.key}>
-                    <div className="px-3 mb-1 text-[10px] uppercase tracking-[0.14em] font-semibold text-slate-500">
+                    <button type="button" onClick={() => toggleNavGroup(group.key)} aria-expanded={isNavGroupOpen(group)}
+                      className="flex w-full items-center justify-between px-3 mb-1 text-[11px] uppercase tracking-[0.14em] font-semibold text-slate-400">
                       {t(group.key, group.label)}
-                    </div>
-                    <div className="grid grid-cols-1 gap-0.5">
+                      <ChevronDown className={`h-4 w-4 transition-transform ${isNavGroupOpen(group) ? "" : "-rotate-90"}`} />
+                    </button>
+                    {isNavGroupOpen(group) && <div className="grid grid-cols-1 gap-0.5">
                       {group.items.map((item) =>
                         renderNavLink(item, () => {
                           setMobileMenuOpen(false);
                           setMenuSearch("");
                         })
                       )}
-                    </div>
+                    </div>}
                   </div>
                 ))
               )}

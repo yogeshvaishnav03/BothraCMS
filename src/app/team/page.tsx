@@ -1020,6 +1020,59 @@ export default function TeamPage() {
                   )}
                 </div>
 
+                {form.role === "SITE_SUPERVISOR" && (
+                  <div className="space-y-2 rounded-xl border border-sky-200 bg-sky-50 p-3">
+                    <div>
+                      <h3 className="text-sm font-bold text-slate-900">Site Supervisor permissions</h3>
+                      <p className="mt-1 text-xs text-slate-600">Choose additional access for this supervisor. Permissions included in the role are shown below.</p>
+                        <p className="mt-1 text-xs font-medium text-amber-800">Finance access can include company-wide records, even when the supervisor is assigned to specific sites. Review access before enabling it.</p>
+                    </div>
+                    {([
+                      ["inventory:read", "View stock"],
+                      ["inventory:receipt", "Receive material"],
+                      ["inventory:issue", "Issue material"],
+                      ["inventory:transfer", "Transfer stock"],
+                      ["inventory:adjust", "Adjust stock"],
+                      ["finance:read", "View bills and payments"],
+                      ["finance:write", "Create and edit bills and payments"],
+                      ["finance:reverse", "Reverse financial entries"],
+                      ["payroll:read", "View payroll"],
+                      ["payroll:write", "Manage payroll"],
+                      ["attendance:correct", "Correct attendance"],
+                    ] as [Permission, string][]).map(([permission, label]) => {
+                      const included = roleIncludedSet.has(permission);
+                      const checked = included || (form.extraPermissions || []).includes(permission);
+                      const locked = editing?.id === me?.id && me?.role !== "SUPER_ADMIN" && me?.role !== "ORG_ADMIN";
+                      return (
+                        <label key={permission} className="flex items-center gap-2 rounded-lg bg-white px-2.5 py-2 text-xs text-slate-700">
+                          <input type="checkbox" checked={checked} disabled={included || locked}
+                            onChange={() => setForm((prev) => {
+                              const next = new Set<Permission>(prev.extraPermissions || []);
+                              const prerequisites: Partial<Record<Permission, Permission[]>> = {
+                                "finance:write": ["finance:read"],
+                                "finance:reverse": ["finance:read", "finance:write"],
+                                "payroll:write": ["payroll:read"],
+                              };
+                              if (next.has(permission)) {
+                                next.delete(permission);
+                                for (const [dependent, required] of Object.entries(prerequisites)) {
+                                  if (required?.includes(permission)) next.delete(dependent as Permission);
+                                }
+                              } else {
+                                next.add(permission);
+                                prerequisites[permission]?.forEach((p) => next.add(p));
+                              }
+                              return { ...prev, extraPermissions: Array.from(next).filter((p) => !roleIncludedSet.has(p)) };
+                            })}
+                            className="h-4 w-4 accent-sky-600"
+                          />
+                          <span className="flex-1">{label}</span>
+                          {included && <span className="text-[10px] text-slate-500">Role default</span>}
+                        </label>
+                      );
+                    })}
+                  </div>
+                )}
                 {/* Extra Accessibility Modules beyond the primary role */}
                 {(() => {
                   const isLockedSelf =

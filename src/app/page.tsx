@@ -72,6 +72,7 @@ import { useLanguage } from "@/lib/i18n";
 import { useAppSession } from "@/components/providers/AppSessionProvider";
 import CommandCenter from "@/components/dashboard/CommandCenter";
 import ApprovalsWidget from "@/components/dashboard/ApprovalsWidget";
+import SimpleOperationsDashboard from "@/components/dashboard/SimpleOperationsDashboard";
 import TaskTimeline from "@/components/tasks/TaskTimeline";
 import CheckOutConfirmationModal from "@/components/attendance/CheckOutConfirmationModal";
 import { canUser } from "@/lib/permissions";
@@ -81,6 +82,7 @@ export default function DashboardPage() {
   const { user: sessionUser, refreshUser, refreshSites } = useAppSession();
   const [currentUser, setCurrentUser] = useState<any>(null);
   const [dashboardMode, setDashboardMode] = useState<"EXECUTIVE" | "EMPLOYEE">("EXECUTIVE");
+  const [simpleDashboard, setSimpleDashboard] = useState(true);
   const [recentPhotos, setRecentPhotos] = useState<any[]>([]);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [photoMsg, setPhotoMsg] = useState<string | null>(null);
@@ -361,6 +363,7 @@ export default function DashboardPage() {
   const isAdminUser = activeUser?.role === "SUPER_ADMIN" || activeUser?.role === "ORG_ADMIN";
   const isSupervisor = activeUser?.role === "SITE_SUPERVISOR" || (activeUser?.role as string) === "SUPERVISOR";
   const isProjectManager = activeUser?.role === "PROJECT_MANAGER";
+  const supportsSimpleDashboard = isAdminUser || isSupervisor;
   const canViewFinance = !isProjectManager && (canUser(activeUser, "finance:read") || isAdminUser);
   const canViewStock = canUser(activeUser, "inventory:read") || isAdminUser || isProjectManager;
   const [selectedPhoto, setSelectedPhoto] = useState<any | null>(null);
@@ -2496,6 +2499,32 @@ export default function DashboardPage() {
   return (
     <Shell>
       <div className="space-y-4">
+        {supportsSimpleDashboard && (simpleDashboard ? (
+          <SimpleOperationsDashboard
+            user={activeUser}
+            siteName={sites.find((s: any) => s.id === activeSiteId)?.name}
+              summary={loading ? undefined : {
+                sites: activeSiteId ? 1 : sites.length,
+                projects: projects.length,
+                openTasks: tasks.length,
+              }}
+            onRequestMaterial={() => {
+              resetQuickMaterialForm();
+              setShowQuickMaterialModal(true);
+            }}
+            onCreateTask={() => setShowQuickTaskModal(true)}
+            onShowDetails={() => setSimpleDashboard(false)}
+          />
+        ) : (
+          <button
+            type="button"
+            onClick={() => setSimpleDashboard(true)}
+              className="scroll-mt-40 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50"
+          >
+            Back to simple dashboard
+          </button>
+        ))}
+        {(!supportsSimpleDashboard || !simpleDashboard) && <>
         {/* Supervisor Quick Actions Toolbar - AT VERY TOP OF DASHBOARD */}
         <div className="bg-slate-900 text-white rounded-xl px-4 py-2.5 border border-slate-800 shadow-sm flex flex-wrap items-center justify-between gap-3 transition-all">
           <div className="flex items-center gap-2">
@@ -4688,6 +4717,7 @@ export default function DashboardPage() {
       {/* FULL MATERIAL REQUESTS VIEW */}
       {activeSectionTab === "MATERIALS" && renderRequestedMaterialsSection(true)}
 
+        </>}
         {/* Modal: Confirm Dashboard Photo Delete */}
         {pendingDeletePhoto && (
           <div
