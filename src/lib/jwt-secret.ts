@@ -95,10 +95,14 @@ export function getJwtSecret(): Uint8Array {
     if (depSecret) {
       return new TextEncoder().encode(depSecret);
     }
-    console.error(
-      "[JWT_SECRET] Production SESSION_SECRET and deployment secrets are missing; Node and Edge runtimes cannot share ephemeral keys."
+    const platformId = process.env.VERCEL_PROJECT_ID || process.env.VERCEL_GIT_REPO_ID;
+    if (platformId) {
+      return new TextEncoder().encode(`bothra-jwt-platform:${platformId}`);
+    }
+    console.warn(
+      "[JWT_SECRET] Production SESSION_SECRET is missing; using shared fallback key. Set SESSION_SECRET in environment variables."
     );
-    return new TextEncoder().encode(getRuntimeRandomFallback());
+    return new TextEncoder().encode(DEV_ONLY_SESSION_SECRET);
   }
 
   return new TextEncoder().encode(DEV_ONLY_SESSION_SECRET);
