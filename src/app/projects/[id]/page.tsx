@@ -1216,7 +1216,7 @@ export default function ProjectDetailsPage() {
               <div className="flex items-center gap-2 self-start sm:self-auto">
                 {financeSubTab === "BILLS" && (
                   <Link
-                    href={`/finance/bills/new?projectId=${project.id}`}
+                    href={`/finance?tab=bills&projectId=${project.id}`}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs shadow-xs"
                   >
                     <Plus className="w-3.5 h-3.5" />
@@ -1225,7 +1225,7 @@ export default function ProjectDetailsPage() {
                 )}
                 {financeSubTab === "PAYMENTS" && (
                   <Link
-                    href={`/finance/payments/new?projectId=${project.id}`}
+                    href={`/finance?tab=payments&projectId=${project.id}`}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs shadow-xs"
                   >
                     <Plus className="w-3.5 h-3.5" />
