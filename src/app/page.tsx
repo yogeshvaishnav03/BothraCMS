@@ -3537,7 +3537,7 @@ export default function DashboardPage() {
         {activeSectionTab === "ALL" && (
           <div className="space-y-5">
             {/* Feature 14: Unified Approval Queue (hidden here when Admin CommandCenter above already renders it) */}
-            {!(isAdminUser && dashboardMode === "EXECUTIVE") && <ApprovalsWidget />}
+            {isAdminUser && dashboardMode !== "EXECUTIVE" && <ApprovalsWidget />}
 
             <div className={isAdminUser && dashboardMode === "EXECUTIVE" ? "grid grid-cols-1 gap-5 items-start" : "grid grid-cols-1 lg:grid-cols-2 gap-5 items-start"}>
             {/* Left Column: Active Site & Projects */}

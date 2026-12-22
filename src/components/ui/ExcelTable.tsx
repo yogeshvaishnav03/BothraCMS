@@ -631,6 +631,72 @@ export function useExcelTable<T = any>({
     downloadCsv(filename, [headers.join(","), ...rows].join("\n"));
   };
 
+  const exportExcel = (
+    filename: string = "table-export.xls",
+    selectedKeys?: string[],
+    customColumns?: ExcelColumn<T>[]
+  ) => {
+    if (filteredData.length === 0) return;
+    const sourceCols = customColumns && customColumns.length > 0 ? customColumns : columns;
+    const colsToExport =
+      selectedKeys && selectedKeys.length > 0
+        ? sourceCols.filter((c) => selectedKeys.includes(c.key))
+        : sourceCols;
+    if (colsToExport.length === 0) return;
+
+    const escapeHtml = (s: string) =>
+      s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+    const headerCells = colsToExport
+      .map((c) => `<th style="background:#0f172a;color:#f8fafc;font-weight:bold;padding:6px 10px;border:1px solid #cbd5e1;">${escapeHtml(c.label)}</th>`)
+      .join("");
+
+    const bodyRows = filteredData
+      .map((row) => {
+        const cells = colsToExport
+          .map((col) => {
+            const val = getCellValue(row, col);
+            const str = val === null || val === undefined ? "" : String(val);
+            return `<td style="padding:5px 10px;border:1px solid #e2e8f0;">${escapeHtml(str)}</td>`;
+          })
+          .join("");
+        return `<tr>${cells}</tr>`;
+      })
+      .join("");
+
+    const hasNumeric = colsToExport.some((c) => c.type === "number" || c.type === "currency");
+    let totalRow = "";
+    if (hasNumeric) {
+      const totalCells = colsToExport
+        .map((col, idx) => {
+          if (idx === 0) {
+            return `<td style="font-weight:bold;background:#f8fafc;padding:6px 10px;border:1px solid #cbd5e1;">Total</td>`;
+          }
+          if (col.type === "number" || col.type === "currency") {
+            const sum = filteredData.reduce((acc, row) => {
+              const v = Number(getCellValue(row, col));
+              return acc + (Number.isFinite(v) ? v : 0);
+            }, 0);
+            return `<td style="font-weight:bold;background:#f8fafc;padding:6px 10px;border:1px solid #cbd5e1;">${sum}</td>`;
+          }
+          return `<td style="background:#f8fafc;padding:6px 10px;border:1px solid #cbd5e1;"></td>`;
+        })
+        .join("");
+      totalRow = `<tr>${totalCells}</tr>`;
+    }
+
+    const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8"/></head><body><table><thead><tr>${headerCells}</tr></thead><tbody>${bodyRows}${totalRow}</tbody></table></body></html>`;
+    const blob = new Blob([html], { type: "application/vnd.ms-excel;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename.endsWith(".xls") ? filename : `${filename}.xls`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
   return {
     filteredData,
     paginatedData,
@@ -674,6 +740,7 @@ export function useExcelTable<T = any>({
     clearAllFilters,
     activeFiltersCount,
     exportCSV,
+    exportExcel,
     getCellValue,
   };
 }
@@ -2368,6 +2435,8 @@ export function ExcelTableToolbar<T = any>({
   showSearch = true,
   showExport = true,
   showEntries = true,
+  showMegaFilter = true,
+  exportColumns,
   dateRangeFilter,
 }: {
   table: ReturnType<typeof useExcelTable<T>>;
@@ -2376,9 +2445,16 @@ export function ExcelTableToolbar<T = any>({
   showSearch?: boolean;
   showExport?: boolean;
   showEntries?: boolean;
+  showMegaFilter?: boolean;
+  exportColumns?: ExcelColumn<T>[];
   dateRangeFilter?: DateRangeFilterConfig;
 }) {
+  const effectiveExportCols = exportColumns && exportColumns.length > 0 ? exportColumns : columns;
   const [isDeepModalOpen, setIsDeepModalOpen] = useState(false);
+  const [showExportModal, setShowExportModal] = useState(false);
+  const [selectedExportCols, setSelectedExportCols] = useState<string[]>(() =>
+    effectiveExportCols.map((c) => c.key)
+  );
   const activeColFilterKeys = Object.keys(table.columnFilters);
   const activeRangeFilterKeys = Object.keys(table.rangeFilters);
   const activeTextFilterKeys = Object.keys(table.textFilters || {});
@@ -2601,19 +2677,22 @@ export function ExcelTableToolbar<T = any>({
           {showExport && table.filteredCount > 0 && (
             <button
               type="button"
-              onClick={() => table.exportCSV(`${tableName}-filtered.csv`)}
-              className="order-2 md:order-3 ml-auto md:ml-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 sm:py-1 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-lg font-bold text-xs whitespace-nowrap shadow-2xs transition shrink-0"
-              title="Download visible rows as a spreadsheet (CSV)"
+              onClick={() => {
+                setSelectedExportCols(effectiveExportCols.map((c) => c.key));
+                setShowExportModal(true);
+              }}
+              className="order-2 md:order-3 ml-auto md:ml-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 sm:py-1 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-lg font-bold text-xs whitespace-nowrap shadow-2xs transition shrink-0 cursor-pointer"
+              title="Select columns and export to Excel (.xls)"
             >
-              <Download className="w-3.5 h-3.5 text-slate-500 shrink-0" />
-              <span>Export CSV</span>
+              <Download className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+              <span>Export Excel</span>
             </button>
           )}
         </div>
       </div>
 
       {/* Inline Mega Filter Drawer (matching the user's screenshot) */}
-      {table.isMegaFilterOpen && (
+      {showMegaFilter && table.isMegaFilterOpen && (
         <ExcelTableMegaDrawer
           table={table}
           columns={columns}
@@ -2627,6 +2706,99 @@ export function ExcelTableToolbar<T = any>({
       {isDeepModalOpen && typeof document !== "undefined" && createPortal(
         <MegaFilterModal table={table} columns={columns} tableName={tableName} onClose={() => setIsDeepModalOpen(false)} />,
         document.body
+      )}
+
+      {/* Select Columns to Export Modal */}
+      {showExportModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-md overflow-hidden">
+            <div className="px-5 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
+              <div>
+                <h3 className="text-sm font-black text-slate-900">Select Columns to Export</h3>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  Choose which columns to include in the Excel (.xls) download.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowExportModal(false)}
+                className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-4 space-y-3 max-h-[60vh] overflow-y-auto">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-semibold text-slate-600">
+                  {selectedExportCols.length} of {effectiveExportCols.length} selected
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedExportCols(effectiveExportCols.map((c) => c.key))}
+                    className="font-bold text-amber-700 hover:underline"
+                  >
+                    Select All
+                  </button>
+                  <span className="text-slate-300">|</span>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedExportCols([])}
+                    className="font-bold text-slate-500 hover:underline"
+                  >
+                    Clear
+                  </button>
+                </div>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {effectiveExportCols.map((col) => {
+                  const checked = selectedExportCols.includes(col.key);
+                  return (
+                    <label
+                      key={col.key}
+                      className="flex items-center gap-2 p-2 rounded-lg border border-slate-200 hover:bg-slate-50 cursor-pointer text-xs font-medium text-slate-700"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={(e) => {
+                          if (e.target.checked) {
+                            setSelectedExportCols((prev) => [...prev, col.key]);
+                          } else {
+                            setSelectedExportCols((prev) => prev.filter((k) => k !== col.key));
+                          }
+                        }}
+                        className="w-4 h-4 text-emerald-600 rounded"
+                      />
+                      <span className="truncate">{col.label}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+            <div className="px-5 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowExportModal(false)}
+                className="px-3.5 py-2 text-xs font-bold text-slate-600 hover:bg-slate-200/70 rounded-lg"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={selectedExportCols.length === 0}
+                onClick={() => {
+                  table.exportExcel(`${tableName}-export.xls`, selectedExportCols, effectiveExportCols);
+                  setShowExportModal(false);
+                }}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-bold transition"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Download .xls</span>
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

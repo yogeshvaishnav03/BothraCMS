@@ -852,9 +852,9 @@ export default function CommandCenter({
           />
           <HeroStat
             label={hi ? "साइट पर लोग" : "People on site"}
-            value={s?.workersPresentCount || 0}
+            value={s?.headcountTotal || 0}
             format={formatCompactNumber}
-            sub={`${s?.staffPresentCount || 0} ${hi ? "स्टाफ हाज़िर" : "staff checked in"}`}
+            sub={hi ? "कुल साइट मज़दूर" : "Total site workers"}
             Icon={HardHat}
             tone="bg-amber-500/15 text-amber-300"
             href={`/workforce?date=${date}${siteId ? `&siteId=${siteId}` : ""}`}

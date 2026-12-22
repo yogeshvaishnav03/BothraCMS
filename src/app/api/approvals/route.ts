@@ -23,6 +23,9 @@ export async function GET(req: NextRequest) {
 
     const roleStr = user.role as string;
     const isSuperAdmin = user.role === "SUPER_ADMIN" || user.role === "ORG_ADMIN";
+    if (!isSuperAdmin) {
+      return jsonSuccess([]);
+    }
     const isAccountant = user.role === "ACCOUNTANT";
     const isProjectManager = user.role === "PROJECT_MANAGER";
     const isSupervisor = user.role === "SITE_SUPERVISOR" || (user.name && user.name.toLowerCase().includes("ranjan"));

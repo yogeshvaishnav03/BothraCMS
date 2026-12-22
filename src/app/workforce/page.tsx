@@ -2323,7 +2323,7 @@ export default function WorkforcePage() {
       {
         key: "loggedBy",
         label: "Logged By",
-        accessor: (r) => r.creator?.name || "Supervisor",
+        accessor: (r) => r.supervisorName || r.loggedByName || r.creator?.name || "Supervisor",
         type: "text",
         headerClassName: "px-2.5",
       },
@@ -2331,8 +2331,21 @@ export default function WorkforcePage() {
     [getHeadcountTrade]
   );
 
+  const [hcDateFrom, setHcDateFrom] = useState("");
+  const [hcDateTo, setHcDateTo] = useState("");
+
+  const dateFilteredRecords = useMemo(() => {
+    if (!hcDateFrom && !hcDateTo) return filteredRecords;
+    return filteredRecords.filter((r) => {
+      const d = r.date ? String(r.date).slice(0, 10) : "";
+      if (hcDateFrom && d && d < hcDateFrom) return false;
+      if (hcDateTo && d && d > hcDateTo) return false;
+      return true;
+    });
+  }, [filteredRecords, hcDateFrom, hcDateTo]);
+
   const excelHeadcount = useExcelTable({
-    data: filteredRecords,
+    data: dateFilteredRecords,
     columns: headcountColumns,
   });
 
@@ -2700,6 +2713,26 @@ export default function WorkforcePage() {
                     tableName="headcount records"
                     showSearch={true}
                     showExport={true}
+                    showMegaFilter={false}
+                    exportColumns={[
+                      headcountColumns[0],
+                      headcountColumns[1],
+                      headcountColumns[2],
+                      { key: "grandTotal", label: "Total Workers", accessor: (r: any) => Number(r.grandTotal) || 0, type: "number" },
+                      { key: "artisans", label: "Artisans", accessor: (r: any) => Number(r.artisanCount ?? r.artisanTotal ?? 0) || 0, type: "number" },
+                      { key: "laborers", label: "Laborers", accessor: (r: any) => Number(r.laborerTotal) || 0, type: "number" },
+                      { key: "male", label: "Male", accessor: (r: any) => Number(r.laborerMale) || 0, type: "number" },
+                      { key: "female", label: "Female", accessor: (r: any) => Number(r.laborerFemale) || 0, type: "number" },
+                      headcountColumns[4],
+                      headcountColumns[5],
+                      headcountColumns[6],
+                    ]}
+                    dateRangeFilter={{
+                      startDate: hcDateFrom,
+                      endDate: hcDateTo,
+                      onStartDateChange: setHcDateFrom,
+                      onEndDateChange: setHcDateTo,
+                    }}
                   />
                   {/* Desktop Table View (≥ lg screens) */}
                   <div className="hidden lg:block overflow-x-auto min-h-[400px]">

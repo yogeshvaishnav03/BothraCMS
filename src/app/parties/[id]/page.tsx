@@ -1665,6 +1665,28 @@ export default function PartyStatementPage() {
                       </tr>
                     ))}
                   </tbody>
+                  <tfoot className="bg-slate-50 border-t-2 border-slate-200 text-xs font-bold">
+                    <tr>
+                      <td colSpan={2} className="py-3 px-4 text-slate-700 uppercase">
+                        Total
+                      </td>
+                      <td className="py-3 px-4">
+                        <span className="inline-block px-2 py-0.5 rounded bg-emerald-100 text-emerald-900 font-black font-mono border border-emerald-200">
+                          {contractorWorkers.reduce((s, w) => s + (Number(w.grandTotal) || 0), 0)} Workers
+                        </span>
+                        <div className="text-[10px] text-slate-500 mt-0.5 font-medium">
+                          Artisans: {contractorWorkers.reduce((s, w) => s + (Number(w.artisanCount) || 0), 0)} · Laborers:{" "}
+                          {contractorWorkers.reduce((s, w) => s + (Number(w.laborerTotal) || 0), 0)} (M:{" "}
+                          {contractorWorkers.reduce((s, w) => s + (Number(w.laborerMale) || 0), 0)}, F:{" "}
+                          {contractorWorkers.reduce((s, w) => s + (Number(w.laborerFemale) || 0), 0)})
+                        </div>
+                      </td>
+                      <td className="py-3 px-4 text-right font-mono font-black text-emerald-800 tabular-nums">
+                        {formatCurrency(contractorWorkers.reduce((s, w) => s + (Number(w.totalExpense) || 0), 0))}
+                      </td>
+                      <td className="py-3 px-4" />
+                    </tr>
+                  </tfoot>
                 </table>
               </div>
             )}
@@ -1783,6 +1805,28 @@ export default function PartyStatementPage() {
                       </tr>
                     ))}
                   </tbody>
+                  <tfoot className="bg-slate-50 border-t-2 border-slate-200 text-xs font-bold">
+                    <tr>
+                      <td colSpan={2} className="py-3 px-4 text-slate-700 uppercase">
+                        Total
+                      </td>
+                      <td className="py-3 px-4">
+                        <span className="inline-block px-2 py-0.5 rounded bg-emerald-100 text-emerald-900 font-black font-mono border border-emerald-200">
+                          {contractorWorkers.reduce((s, w) => s + (Number(w.grandTotal) || 0), 0)} Workers
+                        </span>
+                        <div className="text-[10px] text-slate-500 mt-0.5 font-medium">
+                          Artisans: {contractorWorkers.reduce((s, w) => s + (Number(w.artisanCount) || 0), 0)} · Laborers:{" "}
+                          {contractorWorkers.reduce((s, w) => s + (Number(w.laborerTotal) || 0), 0)} (M:{" "}
+                          {contractorWorkers.reduce((s, w) => s + (Number(w.laborerMale) || 0), 0)}, F:{" "}
+                          {contractorWorkers.reduce((s, w) => s + (Number(w.laborerFemale) || 0), 0)})
+                        </div>
+                      </td>
+                      <td className="py-3 px-4 text-right font-mono font-black text-emerald-800 tabular-nums">
+                        {formatCurrency(contractorWorkers.reduce((s, w) => s + (Number(w.totalExpense) || 0), 0))}
+                      </td>
+                      <td className="py-3 px-4" />
+                    </tr>
+                  </tfoot>
                 </table>
               </div>
               <TablePagination

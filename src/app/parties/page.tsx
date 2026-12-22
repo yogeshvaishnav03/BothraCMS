@@ -1214,7 +1214,7 @@ export default function PartiesPage() {
         ) : view === "cards" ? (
           <div className="space-y-4">
             <div className="bg-white rounded-2xl border border-slate-200/80 overflow-hidden shadow-xs">
-              <ExcelTableToolbar table={excelParties} columns={partyColumns} tableName="vendors & contractors" showSearch={true} showExport={true} />
+              <ExcelTableToolbar table={excelParties} columns={partyColumns} tableName="vendors & contractors" showSearch={true} showExport={true} showEntries={false} />
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 stagger">
             {cardsPagination.paginatedData.map((p) => {
@@ -1437,7 +1437,7 @@ export default function PartiesPage() {
           </div>
         ) : (
           <div className="bg-white rounded-2xl border border-slate-200/80 overflow-hidden shadow-xs min-h-[400px]">
-            <ExcelTableToolbar table={excelParties} columns={partyColumns} tableName="vendors & contractors" showSearch={true} showExport={true} />
+            <ExcelTableToolbar table={excelParties} columns={partyColumns} tableName="vendors & contractors" showSearch={true} showExport={true} showEntries={false} />
             {/* Desktop Table View (≥ lg screens) */}
             <div className="hidden lg:block overflow-x-auto min-h-[400px]">
               <table className="w-full text-left text-sm min-w-[700px]">
