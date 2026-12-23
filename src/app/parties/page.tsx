@@ -280,7 +280,7 @@ export default function PartiesPage() {
   const [cityFilter, setCityFilter] = useState("");
   const [onlyOutstanding, setOnlyOutstanding] = useState(false);
   const [onlyMissingBank, setOnlyMissingBank] = useState(false);
-  const [sortBy, setSortBy] = useState<"recent" | "name" | "outstanding" | "rating">("recent");
+  const [sortBy, setSortBy] = useState<"recent" | "name" | "outstanding" | "rating">("name");
   const [view, setView] = useState<"cards" | "table">("cards");
 
   // Register / Edit modal
@@ -1289,7 +1289,7 @@ export default function PartiesPage() {
                             )}
                             {p.taxIdentifier && (
                               <span>
-                                GSTIN: <strong className="text-slate-800">{p.taxIdentifier}</strong>
+                                GSTIN: <strong className="text-slate-800 uppercase">{p.taxIdentifier.toUpperCase()}</strong>
                               </span>
                             )}
                             <span className="px-1.5 py-0.5 rounded bg-purple-50 text-purple-900 border border-purple-200 text-[10px] font-bold">
@@ -1300,7 +1300,7 @@ export default function PartiesPage() {
                           <>
                             {p.taxIdentifier && (
                               <span>
-                                GSTIN: <strong className="text-slate-800">{p.taxIdentifier}</strong>
+                                GSTIN: <strong className="text-slate-800 uppercase">{p.taxIdentifier.toUpperCase()}</strong>
                               </span>
                             )}
                             <span className="px-1.5 py-0.5 rounded bg-amber-50 text-amber-900 border border-amber-200 text-[10px] font-bold">
@@ -1314,7 +1314,7 @@ export default function PartiesPage() {
                           <>
                             {p.taxIdentifier && (
                               <span>
-                                GSTIN: <strong className="text-slate-800">{p.taxIdentifier}</strong>
+                                GSTIN: <strong className="text-slate-800 uppercase">{p.taxIdentifier.toUpperCase()}</strong>
                               </span>
                             )}
                             <span className="px-1.5 py-0.5 rounded bg-amber-50 text-amber-900 border border-amber-200 text-[10px] font-bold">
@@ -1485,14 +1485,14 @@ export default function PartiesPage() {
                                   {isContractorParty ? (
                                     <>
                                       {p.panNumber && <span>PAN: {p.panNumber} &bull;</span>}
-                                      {p.taxIdentifier && <span>GSTIN: {p.taxIdentifier} &bull;</span>}
+                                      {p.taxIdentifier && <span>GSTIN: {p.taxIdentifier.toUpperCase()} &bull;</span>}
                                       <span className="px-1.5 py-0.5 rounded bg-purple-50 text-purple-900 border border-purple-200 font-bold">
                                         {tax.tdsSection === "NONE" ? "TDS: Exempt" : `TDS ${tax.tdsRate}% (${tax.tdsSection || "194C"})`}
                                       </span>
                                     </>
                                   ) : isBothParty ? (
                                     <>
-                                      {p.taxIdentifier && <span>GSTIN: {p.taxIdentifier} &bull;</span>}
+                                      {p.taxIdentifier && <span>GSTIN: {p.taxIdentifier.toUpperCase()} &bull;</span>}
                                       <span className="px-1.5 py-0.5 rounded bg-amber-50 text-amber-900 border border-amber-200 font-bold">
                                         GST {tax.gstRate}%
                                       </span>
@@ -1502,7 +1502,7 @@ export default function PartiesPage() {
                                     </>
                                   ) : (
                                     <>
-                                      {p.taxIdentifier && <span>GSTIN: {p.taxIdentifier} &bull;</span>}
+                                      {p.taxIdentifier && <span>GSTIN: {p.taxIdentifier.toUpperCase()} &bull;</span>}
                                       <span className="px-1.5 py-0.5 rounded bg-amber-50 text-amber-900 border border-amber-200 font-bold">
                                         GST {tax.gstRate}% (C: {tax.cgstRate}%, S: {tax.sgstRate}%)
                                       </span>

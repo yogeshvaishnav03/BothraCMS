@@ -418,16 +418,6 @@ export default function ReportsPage() {
         <PageHeader icon={FileText} title="Reports & Downloads" subtitle="Check current material stock, unpaid vendor balances, and worker attendance, or download spreadsheet files for your accountant.">
 
           <div className="flex items-center gap-2">
-            {reportType === "STOCK" && (
-              <button
-                onClick={exportStockCSV}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs shadow-sm transition-all"
-              >
-                <Download className="w-4 h-4 text-amber-400" />
-                <span>Export Stock CSV</span>
-              </button>
-            )}
-
             {canReadFinance && reportType === "PAYABLES" && (
               <button
                 onClick={exportPayablesCSV}
