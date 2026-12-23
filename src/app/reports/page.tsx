@@ -415,30 +415,7 @@ export default function ReportsPage() {
     <Shell>
       <div className="space-y-6">
         {/* Header */}
-        <PageHeader icon={FileText} title="Reports & Downloads" subtitle="Check current material stock, unpaid vendor balances, and worker attendance, or download spreadsheet files for your accountant.">
-
-          <div className="flex items-center gap-2">
-            {canReadFinance && reportType === "PAYABLES" && (
-              <button
-                onClick={exportPayablesCSV}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs shadow-sm transition-all"
-              >
-                <Download className="w-4 h-4 text-amber-400" />
-                <span>Export Payables CSV</span>
-              </button>
-            )}
-
-            {reportType === "ATTENDANCE" && (
-              <button
-                onClick={exportAttendanceCSV}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs shadow-sm transition-all"
-              >
-                <Download className="w-4 h-4 text-amber-400" />
-                <span>Export Attendance CSV</span>
-              </button>
-            )}
-          </div>
-        </PageHeader>
+        <PageHeader icon={FileText} title="Reports & Downloads" subtitle="Check current material stock, unpaid vendor balances, and worker attendance, or download spreadsheet files for your accountant." />
 
         {/* Report Selectors */}
         <div className="flex items-center gap-1.5 sm:gap-2 border-b border-slate-200 pb-2 overflow-x-auto max-w-full [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
