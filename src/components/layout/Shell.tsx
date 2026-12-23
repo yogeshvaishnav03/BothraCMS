@@ -7,6 +7,7 @@ import { NotificationBanner } from "@/components/layout/NotificationBanner";
 import { StickyTableScroller } from "@/components/ui/StickyTableScroller";
 import { unsubscribeCurrentDevicePush } from "@/lib/push-client";
 import { usePathname, useRouter } from "next/navigation";
+import { ArrowLeft } from "lucide-react";
 import {
   LayoutDashboard,
   FolderKanban,
@@ -889,11 +890,22 @@ export default function Shell({ children }: ShellProps) {
 
       {/* Mobile Top Header */}
       <header className="lg:hidden glass-dark text-white px-4 py-3 mobile-header-safe flex items-center justify-between sticky top-0 z-40 shrink-0 border-b border-white/10 print:hidden no-print">
-        <Link
-          href="/"
-          className="flex items-center gap-2.5 min-w-0 hover:opacity-90 active:scale-98 transition cursor-pointer"
-          title="Go to Dashboard"
-        >
+        <div className="flex items-center gap-2 min-w-0">
+          {pathname !== "/" && (
+            <button
+              type="button"
+              onClick={() => router.back()}
+              className="p-2 -ml-1 rounded-lg bg-white/10 hover:bg-white/20 text-white transition shrink-0"
+              title={language === "hi" ? "वापस जाएं" : "Back"}
+            >
+              <ArrowLeft className="w-4 h-4" />
+            </button>
+          )}
+          <Link
+            href="/"
+            className="flex items-center gap-2.5 min-w-0 hover:opacity-90 active:scale-98 transition cursor-pointer"
+            title="Go to Dashboard"
+          >
           <div className="w-8 h-8 rounded-lg bg-gradient-brand flex items-center justify-center font-display font-extrabold text-slate-950 text-base shadow-glow shrink-0">
             B
           </div>
@@ -903,7 +915,8 @@ export default function Shell({ children }: ShellProps) {
             </div>
             <div className="text-[10px] text-slate-400 truncate">{currentNav ? t(currentNav.key, currentNav.defaultLabel) : ""}</div>
           </div>
-        </Link>
+          </Link>
+        </div>
 
         <div className="flex items-center gap-1.5">
           <button
@@ -1064,7 +1077,19 @@ export default function Shell({ children }: ShellProps) {
         {/* Desktop top bar */}
         <div className="hidden lg:block shrink-0 sticky top-0 z-30 glass border-b border-slate-200/70 print:hidden no-print">
           <div className="max-w-7xl mx-auto px-8 py-3 flex items-center justify-between gap-4">
-            <div className="min-w-0">
+            <div className="flex items-center gap-3 min-w-0">
+              {pathname !== "/" && (
+                <button
+                  type="button"
+                  onClick={() => router.back()}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white ring-1 ring-slate-200 hover:bg-slate-50 text-slate-700 font-semibold text-xs shadow-xs transition shrink-0 cursor-pointer"
+                  title={language === "hi" ? "वापस जाएं" : "Go Back"}
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  <span>{language === "hi" ? "वापस" : "Back"}</span>
+                </button>
+              )}
+              <div className="min-w-0">
               <div className="flex items-center gap-2 text-[11px] text-slate-500">
                 <span suppressHydrationWarning>{todayLabel}</span>
                 <span className="text-slate-300">•</span>
@@ -1078,6 +1103,7 @@ export default function Shell({ children }: ShellProps) {
               </div>
               <div className="font-display text-[17px] font-bold text-slate-900 truncate">
                 {currentNav ? t(currentNav.key, currentNav.defaultLabel) : "Bothra CMS"}
+              </div>
               </div>
             </div>
 
