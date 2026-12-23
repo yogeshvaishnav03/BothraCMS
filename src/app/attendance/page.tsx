@@ -2568,7 +2568,7 @@ export default function AttendancePage() {
           const startWeekday = firstDay.getDay();
           const monthLabel = firstDay.toLocaleDateString("en-US", { month: "long", year: "numeric" });
 
-          const empSessions = excelAttendance.filteredData.filter(
+          const empSessions = sessions.filter(
             (sess: any) =>
               ((selectedEmployeeForModal.code && sess.employeeCode === selectedEmployeeForModal.code) ||
                 sess.employeeName === selectedEmployeeForModal.name) &&
