@@ -244,6 +244,13 @@ export default function AttendancePage() {
   const { activeSiteId, setActiveSiteId } = useActiveSite();
   const { user: sessionUser, refreshUser, refreshSites } = useAppSession();
   const [currentUser, setCurrentUser] = useState<any>(null);
+  const [selectedEmployeeForModal, setSelectedEmployeeForModal] = useState<{
+    id: string;
+    name: string;
+    role?: string;
+    code?: string;
+  } | null>(null);
+  const [modalMonth, setModalMonth] = useState(() => new Date().toISOString().slice(0, 7));
   const [sites, setSites] = useState<any[]>([]);
   const [selectedSiteId, setSelectedSiteId] = useState("");
 
@@ -1758,7 +1765,17 @@ export default function AttendancePage() {
                     return (
                       <tr
                         key={s.id}
-                        className={`hover:bg-slate-50/80 transition-colors ${
+                        onClick={() => {
+                          if (s.employeeCode || s.employeeName) {
+                            setSelectedEmployeeForModal({
+                              id: s.employeeCode || s.employeeName || s.id,
+                              name: s.employeeName || "Staff Member",
+                              role: s.employeeRole,
+                              code: s.employeeCode,
+                            });
+                          }
+                        }}
+                        className={`hover:bg-amber-50/50 transition-colors cursor-pointer ${
                           s.isToday ? "bg-amber-50/40" : ""
                         }`}
                       >
@@ -2540,6 +2557,217 @@ export default function AttendancePage() {
           onClose={() => setShowCheckOutModal(false)}
           onConfirm={executeCheckOut}
         />
+
+        {/* Modal: 1-Month Employee Attendance */}
+        {selectedEmployeeForModal && (() => {
+          const [yrStr, moStr] = modalMonth.split("-");
+          const yr = Number(yrStr);
+          const mo = Number(moStr) - 1;
+          const firstDay = new Date(yr, mo, 1);
+          const daysInMonth = new Date(yr, mo + 1, 0).getDate();
+          const startWeekday = firstDay.getDay();
+          const monthLabel = firstDay.toLocaleDateString("en-US", { month: "long", year: "numeric" });
+
+          const empSessions = excelAttendance.filteredData.filter(
+            (sess: any) =>
+              ((selectedEmployeeForModal.code && sess.employeeCode === selectedEmployeeForModal.code) ||
+                sess.employeeName === selectedEmployeeForModal.name) &&
+              String(sess.workDate || "").startsWith(modalMonth)
+          );
+          const byDate = new Map<string, any>();
+          empSessions.forEach((sess: any) => {
+            byDate.set(String(sess.workDate).slice(0, 10), sess);
+          });
+
+          const presentCount = empSessions.filter((x: any) => x.status === "PRESENT" || x.status === "CORRECTED").length;
+          const overtimeCount = empSessions.filter((x: any) => x.status === "OVERTIME").length;
+          const halfDayCount = empSessions.filter((x: any) => x.status === "HALF_DAY").length;
+          const absentCount = empSessions.filter((x: any) => x.status === "ABSENT" || x.status === "LEAVE").length;
+
+          const shiftMonth = (delta: number) => {
+            const d = new Date(yr, mo + delta, 1);
+            setModalMonth(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`);
+          };
+
+          return (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
+              <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden">
+                <div className="px-5 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-base font-black text-slate-900">{selectedEmployeeForModal.name}</h3>
+                    <div className="flex items-center gap-2 mt-1">
+                      {selectedEmployeeForModal.role && (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-200 text-slate-700 uppercase">
+                          {selectedEmployeeForModal.role}
+                        </span>
+                      )}
+                      {selectedEmployeeForModal.code && (
+                        <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-800">
+                          {selectedEmployeeForModal.code}
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-slate-500 mt-1">
+                      1-Month Employee Attendance &bull; <strong className="text-slate-700">{monthLabel}</strong>
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedEmployeeForModal(null)}
+                    className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 rounded-lg"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <div className="p-5 overflow-y-auto space-y-4">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => shiftMonth(-1)}
+                        className="px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-bold"
+                      >
+                        &lt;
+                      </button>
+                      <input
+                        type="month"
+                        value={modalMonth}
+                        onChange={(e) => e.target.value && setModalMonth(e.target.value)}
+                        className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-bold text-slate-800"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => shiftMonth(1)}
+                        className="px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-bold"
+                      >
+                        &gt;
+                      </button>
+                    </div>
+                    <div className="text-xs text-slate-500">
+                      Showing <strong className="text-slate-800">{empSessions.length}</strong> marked days in {monthLabel}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <div className="p-3 rounded-xl border border-emerald-200 bg-emerald-50/50">
+                      <div className="text-[10px] font-bold text-emerald-700 uppercase">Present</div>
+                      <div className="text-lg font-black text-emerald-800 mt-0.5">{presentCount} Days</div>
+                    </div>
+                    <div className="p-3 rounded-xl border border-sky-200 bg-sky-50/50">
+                      <div className="text-[10px] font-bold text-sky-700 uppercase">Overtime</div>
+                      <div className="text-lg font-black text-sky-800 mt-0.5">{overtimeCount} Days</div>
+                    </div>
+                    <div className="p-3 rounded-xl border border-amber-200 bg-amber-50/50">
+                      <div className="text-[10px] font-bold text-amber-700 uppercase">Half Day</div>
+                      <div className="text-lg font-black text-amber-800 mt-0.5">{halfDayCount} Days</div>
+                    </div>
+                    <div className="p-3 rounded-xl border border-rose-200 bg-rose-50/50">
+                      <div className="text-[10px] font-bold text-rose-700 uppercase">Absent / Leave</div>
+                      <div className="text-lg font-black text-rose-800 mt-0.5">{absentCount} Days</div>
+                    </div>
+                  </div>
+
+                  {/* Monthly Calendar Grid */}
+                  <div className="rounded-xl border border-slate-200 p-4">
+                    <div className="flex items-center justify-between gap-2 flex-wrap mb-3">
+                      <div className="text-xs font-black text-slate-800 uppercase">
+                        Monthly Attendance Calendar ({monthLabel.toUpperCase()})
+                      </div>
+                      <div className="flex items-center gap-1.5 text-[10px] font-bold">
+                        <span className="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800">P: Present</span>
+                        <span className="px-1.5 py-0.5 rounded bg-sky-100 text-sky-800">OT: Overtime</span>
+                        <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">HD: Half Day</span>
+                        <span className="px-1.5 py-0.5 rounded bg-rose-100 text-rose-800">A: Absent</span>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-7 gap-1.5 text-center text-[10px] font-bold text-slate-400 mb-1.5">
+                      <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
+                    </div>
+                    <div className="grid grid-cols-7 gap-1.5">
+                      {Array.from({ length: startWeekday }).map((_, i) => (
+                        <div key={`empty-${i}`} className="h-12 rounded-lg bg-slate-50/60" />
+                      ))}
+                      {Array.from({ length: daysInMonth }).map((_, idx) => {
+                        const day = idx + 1;
+                        const dateKey = `${modalMonth}-${String(day).padStart(2, "0")}`;
+                        const sess = byDate.get(dateKey);
+                        const st = sess?.status;
+                        const code =
+                          st === "PRESENT" || st === "CORRECTED"
+                            ? "P"
+                            : st === "OVERTIME"
+                            ? "OT"
+                            : st === "HALF_DAY"
+                            ? "HD"
+                            : st === "ABSENT" || st === "LEAVE"
+                            ? "A"
+                            : "—";
+                        const cls =
+                          code === "P"
+                            ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+                            : code === "OT"
+                            ? "bg-sky-50 border-sky-200 text-sky-800"
+                            : code === "HD"
+                            ? "bg-amber-50 border-amber-200 text-amber-800"
+                            : code === "A"
+                            ? "bg-rose-50 border-rose-200 text-rose-800"
+                            : "bg-slate-50 border-slate-100 text-slate-400";
+                        return (
+                          <div key={dateKey} className={`h-12 rounded-lg border p-1 flex flex-col justify-between ${cls}`}>
+                            <span className="text-[10px] font-semibold leading-none">{day}</span>
+                            <span className="text-xs font-black text-center leading-none">{code}</span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Daily Check-in / Check-out Log */}
+                  <div className="rounded-xl border border-slate-200 overflow-hidden">
+                    <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 text-xs font-black text-slate-800 uppercase">
+                      Daily Check-In / Check-Out Log ({empSessions.length})
+                    </div>
+                    {empSessions.length === 0 ? (
+                      <div className="p-6 text-center text-xs text-slate-400">
+                        No attendance logs for {monthLabel}.
+                      </div>
+                    ) : (
+                      <div className="divide-y divide-slate-100">
+                        {empSessions.map((sess: any) => (
+                          <div key={sess.id} className="px-4 py-2.5 flex items-center justify-between gap-2 text-xs">
+                            <div>
+                              <div className="font-bold text-slate-900">
+                                {sess.workDate} {sess.siteName ? `• ${sess.siteName}` : ""}
+                              </div>
+                              <div className="text-[11px] font-mono text-slate-500">
+                                In: {sess.checkInAt ? new Date(sess.checkInAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) : "—"} • Out:{" "}
+                                {sess.checkOutAt ? new Date(sess.checkOutAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) : "—"}
+                              </div>
+                            </div>
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-800 uppercase">
+                              {sess.status}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <div className="px-5 py-3 bg-slate-50 border-t border-slate-200 flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedEmployeeForModal(null)}
+                    className="px-4 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-xs font-bold text-slate-700"
+                  >
+                    Close
+                  </button>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
       </div>
       </AttendanceErrorBoundary>
     </Shell>
