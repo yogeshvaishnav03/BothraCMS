@@ -51,6 +51,13 @@ interface JargonTerm {
   meaningHi: string;
 }
 
+interface WorkExample {
+  titleEn: string;
+  titleHi: string;
+  descEn: string;
+  descHi: string;
+}
+
 interface PageGuideContent {
   icon: any;
   titleEn: string;
@@ -62,6 +69,7 @@ interface PageGuideContent {
   summaryEn: string;
   summaryHi: string;
   steps: StepGuide[];
+  examples?: WorkExample[];
   jargon: JargonTerm[];
   proTipsEn: string[];
   proTipsHi: string[];
@@ -329,8 +337,8 @@ const PAGE_GUIDES: Record<string, PageGuideContent> = {
     steps: [
       {
         number: 1,
-        titleEn: "Click '+ New Measurement'",
-        titleHi: "'+ New Measurement' पर क्लिक करें",
+        titleEn: "Click 'Add measurement'",
+        titleHi: "'Add measurement' पर क्लिक करें",
         descEn: "Select the project, contractor name, and specific work item (e.g. Brickwork 9\" or RCC Slab).",
         descHi: "प्रोजेक्ट, ठेकेदार का नाम और काम का प्रकार (जैसे ईंट चिनाई या आरसीसी स्लैब) चुनें।",
       },
@@ -347,6 +355,56 @@ const PAGE_GUIDES: Record<string, PageGuideContent> = {
         titleHi: "कटौती (Deduction) घटाएं और सुरक्षित करें",
         descEn: "Subtract door/window openings, then click Save. The measurement is now ready for contractor bill certification.",
         descHi: "दरवाजे या खिड़की का खाली हिस्सा घटाएं और सेव करें। यह नाप बिल बनाने के लिए तैयार है।",
+      },
+    ],
+    examples: [
+      {
+        titleEn: "RCC beam, column or footing",
+        titleHi: "RCC बीम, कॉलम या फुटिंग",
+        descEn: "Choose Beam, Column or Footing. The unit becomes CFT. Type Length, Width and Height / Depth in their own boxes, in feet. Example: 2 beams of 10 × 1 × 1.5 ft = 30 CFT.",
+        descHi: "Beam, Column या Footing चुनें। यूनिट CFT हो जाएगी। लंबाई, चौड़ाई और ऊंचाई अलग-अलग बॉक्स में फुट में भरें। उदाहरण: 10 × 1 × 1.5 फुट के 2 बीम = 30 CFT।",
+      },
+      {
+        titleEn: "RCC concrete in metres",
+        titleHi: "RCC कंक्रीट (मीटर में)",
+        descEn: "Choose Reinforced Cement Concrete (RCC). The unit becomes CUM. Type the three sizes in metres. To measure in feet, tap CFT.",
+        descHi: "Reinforced Cement Concrete (RCC) चुनें। यूनिट CUM हो जाएगी। तीनों नाप मीटर में भरें। फुट में नापना हो तो CFT दबाएं।",
+      },
+      {
+        titleEn: "RCC slab paid by area",
+        titleHi: "RCC स्लैब (क्षेत्रफल से)",
+        descEn: "Choose Slab / Roof Slab. The unit becomes SQFT. Type Length and Width only.",
+        descHi: "Slab / Roof Slab चुनें। यूनिट SQFT हो जाएगी। केवल लंबाई और चौड़ाई भरें।",
+      },
+      {
+        titleEn: "Steel bars",
+        titleHi: "सरिया (स्टील)",
+        descEn: "Choose Reinforcement Steel / TMT Rebar. Type the weight in Quantity. The unit is TONNE, or tap KG.",
+        descHi: "Reinforcement Steel / TMT Rebar चुनें। Quantity में वजन भरें। यूनिट TONNE है, या KG दबाएं।",
+      },
+      {
+        titleEn: "Plumbing pipes",
+        titleHi: "प्लंबिंग पाइप",
+        descEn: "Choose Plumbing / Sanitary. Type the total pipe length. The unit is RMT (metres), or tap RFT for feet.",
+        descHi: "Plumbing / Sanitary चुनें। पाइप की कुल लंबाई भरें। यूनिट RMT (मीटर) है, फुट के लिए RFT दबाएं।",
+      },
+      {
+        titleEn: "Taps, basins and WC",
+        titleHi: "नल, बेसिन और WC",
+        descEn: "Choose Plumbing / Sanitary, then tap NOS. Type the number of pieces in Quantity.",
+        descHi: "Plumbing / Sanitary चुनें, फिर NOS दबाएं। Quantity में कुल नग भरें।",
+      },
+      {
+        titleEn: "Electric wiring and conduit",
+        titleHi: "बिजली की वायरिंग और कंड्यूट",
+        descEn: "Choose Electrical Conduits / Wiring / Points. Type the total length. The unit is RMT (metres), or tap RFT for feet.",
+        descHi: "Electrical Conduits / Wiring / Points चुनें। कुल लंबाई भरें। यूनिट RMT (मीटर) है, फुट के लिए RFT दबाएं।",
+      },
+      {
+        titleEn: "Light points, switches and fans",
+        titleHi: "लाइट पॉइंट, स्विच और पंखे",
+        descEn: "Choose Electrical Conduits / Wiring / Points, then tap NOS. Type the number of points in Quantity. Example: 12 points at ₹350 = ₹4,200.",
+        descHi: "Electrical Conduits / Wiring / Points चुनें, फिर NOS दबाएं। Quantity में कुल पॉइंट भरें। उदाहरण: ₹350 के 12 पॉइंट = ₹4,200।",
       },
     ],
     jargon: [
@@ -1630,6 +1688,28 @@ export default function InteractiveGuideModal() {
                   ))}
                 </div>
               </div>
+
+              {/* Worked examples */}
+              {guide.examples && (
+                <div>
+                  <h3 className="text-xs sm:text-sm font-bold text-slate-900 uppercase tracking-wider mb-2.5 flex items-center gap-2">
+                    <ClipboardCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <span>{isHi ? "अलग-अलग काम कैसे भरें" : "How to enter each type of work"}</span>
+                  </h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {guide.examples.map((example) => (
+                      <div key={example.titleEn} className="p-3 rounded-xl border border-slate-200 bg-white shadow-xs">
+                        <h4 className="text-xs sm:text-sm font-bold text-slate-900">
+                          {isHi ? example.titleHi : example.titleEn}
+                        </h4>
+                        <p className="text-xs text-slate-600 mt-1 leading-normal">
+                          {isHi ? example.descHi : example.descEn}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               {/* Jargon Buster */}
               {guide.jargon && guide.jargon.length > 0 && (

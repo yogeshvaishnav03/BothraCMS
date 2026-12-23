@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState, useMemo } from "react";
 import Shell from "@/components/layout/Shell";
-import { formatCurrency, formatQuantity, formatCompactINR, formatCompactNumber, formatCompactQuantity, rupeesToPaise } from "@/lib/formatters";
+import { formatCurrency, formatQuantity, formatCompactINR, rupeesToPaise } from "@/lib/formatters";
 import { downloadCsv } from "@/lib/csv-download";
 import { compressImageFile } from "@/lib/image-compression";
 import { canUser } from "@/lib/permissions";
@@ -11,12 +11,12 @@ import { useTablePagination, ShowEntriesControl, TablePagination } from "@/compo
 import SearchableSelect from "@/components/ui/SearchableSelect";
 import { useActiveSite } from "@/hooks/useActiveSite";
 import { useAppSession } from "@/components/providers/AppSessionProvider";
-import {
-  MEASUREMENT_UNIT_GROUPS,
-  MEASUREMENT_TYPE_GROUPS,
-  getUnitMetadata,
-  type UnitOption,
-} from "@/lib/measurement-units";
+import MeasurementFormFields, {
+  getMeasurementType,
+  measurementInputClass,
+  type MeasurementFormValues,
+} from "@/components/measurement-book/MeasurementFormFields";
+import { getUnitMetadata } from "@/lib/measurement-units";
 import {
   BookOpen,
   Plus,
@@ -29,10 +29,7 @@ import {
   Download,
   AlertCircle,
   Clock,
-  Building2,
-  Ruler,
   Calculator,
-  Eye,
   X,
   FileText,
   ChevronDown,
@@ -45,13 +42,10 @@ import {
   Trash2,
   Copy,
   Printer,
-  ShieldCheck,
   Upload,
-  ArrowRight,
   ExternalLink,
   RefreshCw,
   GitPullRequest,
-  Check,
   Play,
 } from "lucide-react";
 
@@ -165,6 +159,15 @@ const STANDARD_ROOMS = [
   "Basement / Parking",
 ];
 
+const STATUS_TABS = [
+  { value: "ALL", label: "All" },
+  { value: "SUBMITTED", label: "To verify" },
+  { value: "VERIFIED", label: "To approve" },
+  { value: "APPROVED", label: "Approved" },
+  { value: "BILLED", label: "Billed" },
+  { value: "REJECTED", label: "Declined" },
+];
+
 function MeasurementSubgroupEntries({
   entries,
   subgroupName,
@@ -197,7 +200,7 @@ function MeasurementSubgroupEntries({
   if (entries.length === 0) {
     return (
       <div className="p-5 text-center text-xs text-slate-400">
-        No measurements recorded in {subgroupName} yet. Click &quot;+ Add Wall&quot; to create one.
+        No measurements in {subgroupName} yet.
       </div>
     );
   }
@@ -327,13 +330,13 @@ function MeasurementSubgroupEntries({
         <table className="w-full text-left border-collapse text-xs">
           <thead>
             <tr className="bg-slate-50 text-slate-600 border-b border-slate-200 font-semibold uppercase tracking-wider text-[11px]">
-              <th className="py-2.5 px-3">Work Item &amp; Ref</th>
-              <th className="py-2.5 px-3">Type &amp; Dimensions</th>
-              <th className="py-2.5 px-3 text-right">Net Billable Qty</th>
-              <th className="py-2.5 px-3 text-right font-bold text-slate-900">Total Amount &amp; Rate</th>
-              <th className="py-2.5 px-3">Date &amp; Status</th>
-              <th className="py-2.5 px-3 text-center">Evidence</th>
-              <th className="py-2.5 px-3 text-right">Actions</th>
+              <th className="py-2.5 px-2">Work</th>
+              <th className="py-2.5 px-2">Size</th>
+              <th className="py-2.5 px-2 text-right">Quantity</th>
+              <th className="py-2.5 px-2 text-right font-bold text-slate-900">Amount</th>
+              <th className="py-2.5 px-2">Status</th>
+              <th className="py-2.5 px-2 text-center">Photos</th>
+              <th className="py-2.5 px-2 text-right">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
@@ -343,7 +346,7 @@ function MeasurementSubgroupEntries({
               return (
                 <tr key={entry.id} className="hover:bg-amber-50/40 transition">
                   {/* Column 1: Work Item & Ref */}
-                  <td className="py-2.5 px-3 max-w-[240px]">
+                  <td className="py-2.5 px-2 max-w-[240px]">
                     <div className="font-bold text-slate-900 text-sm">
                       {entry.entryName || "Item"}
                     </div>
@@ -358,7 +361,7 @@ function MeasurementSubgroupEntries({
                   </td>
 
                   {/* Column 2: Type & Dimensions */}
-                  <td className="py-2.5 px-3">
+                  <td className="py-2.5 px-2">
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-800 border border-slate-200">
                         {entry.measurementType.replace(/_/g, " ")}
@@ -375,7 +378,7 @@ function MeasurementSubgroupEntries({
                   </td>
 
                   {/* Column 3: Net Billable Qty */}
-                  <td className="py-2.5 px-3 text-right">
+                  <td className="py-2.5 px-2 text-right">
                     <div className="flex items-center justify-end gap-1.5">
                       <span className="font-mono font-bold text-sm text-slate-900">
                         {formatQuantity(entry.quantity)}
@@ -395,7 +398,7 @@ function MeasurementSubgroupEntries({
                   </td>
 
                   {/* Column 4: Amount & Rate */}
-                  <td className="py-2.5 px-3 text-right">
+                  <td className="py-2.5 px-2 text-right">
                     <div className="font-bold text-sm text-slate-900 font-mono">
                       {formatCurrency(entry.totalAmount)}
                     </div>
@@ -405,7 +408,7 @@ function MeasurementSubgroupEntries({
                   </td>
 
                   {/* Column 5: Date & Status */}
-                  <td className="py-2.5 px-3 whitespace-nowrap">
+                  <td className="py-2.5 px-2 whitespace-nowrap">
                     <div>{getStatusBadge(entry.status)}</div>
                     <div className="text-[11px] text-slate-500 mt-1 font-mono">
                       {entry.measurementDate ? entry.measurementDate.split("T")[0] : ""}
@@ -413,7 +416,7 @@ function MeasurementSubgroupEntries({
                   </td>
 
                   {/* Column 6: Evidence / Photos */}
-                  <td className="py-2.5 px-3 text-center">
+                  <td className="py-2.5 px-2 text-center">
                     <button
                       onClick={() => openImagesModal(entry)}
                       className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold transition ${
@@ -429,40 +432,40 @@ function MeasurementSubgroupEntries({
                   </td>
 
                   {/* Column 7: Actions */}
-                  <td className="py-2.5 px-3 text-right">
-                    <div className="flex items-center justify-end gap-1">
+                  <td className="py-2.5 px-2 text-right">
+                    <div className="flex items-center justify-end gap-0.5">
                       {canManageMeasurements && entry.status !== "BILLED" && (
                         <button
                           onClick={() => openEditModal(entry)}
-                          className="p-1 rounded text-slate-500 hover:text-blue-600 hover:bg-blue-50 transition"
+                          className="p-1.5 rounded text-slate-500 hover:text-blue-600 hover:bg-blue-50 transition"
                           title="Edit measurement (reason required)"
                         >
-                          <Edit2 className="w-3.5 h-3.5" />
+                          <Edit2 className="w-4 h-4" />
                         </button>
                       )}
 
                       {canManageMeasurements && (
                         <button
                           onClick={() => openDuplicateMeasurementModal(entry)}
-                          className="p-1 rounded text-slate-500 hover:text-amber-600 hover:bg-amber-50 transition"
+                          className="p-1.5 rounded text-slate-500 hover:text-amber-600 hover:bg-amber-50 transition"
                           title="Duplicate measurement entry"
                         >
-                          <Copy className="w-3.5 h-3.5" />
+                          <Copy className="w-4 h-4" />
                         </button>
                       )}
 
                       <button
                         onClick={() => openHistoryModal(entry.id)}
-                        className="p-1 rounded text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition"
+                        className="p-1.5 rounded text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition"
                         title="View change history"
                       >
-                        <History className="w-3.5 h-3.5" />
+                        <History className="w-4 h-4" />
                       </button>
 
                       {canManageMeasurements && entry.status === "SUBMITTED" && (
                         <button
                           onClick={() => handleStatusChange(entry.id, "VERIFIED")}
-                          className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 transition"
+                          className="px-2.5 py-1 rounded-lg text-xs font-bold bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 transition"
                           title="Mark as site verified"
                         >
                           Verify
@@ -472,7 +475,7 @@ function MeasurementSubgroupEntries({
                       {canWriteFinance && entry.status === "VERIFIED" && (
                         <button
                           onClick={() => handleStatusChange(entry.id, "APPROVED")}
-                          className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 transition"
+                          className="px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 transition"
                           title="Approve measurement for contractor billing"
                         >
                           Approve
@@ -482,7 +485,7 @@ function MeasurementSubgroupEntries({
                       {canWriteFinance && entry.status === "APPROVED" && !entry.billId && (
                         <button
                           onClick={() => openConvertBillModal(entry)}
-                          className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-purple-50 text-purple-700 hover:bg-purple-100 border border-purple-200 transition flex items-center gap-1"
+                          className="px-2.5 py-1 rounded-lg text-xs font-bold bg-purple-50 text-purple-700 hover:bg-purple-100 border border-purple-200 transition flex items-center gap-1"
                           title="Generate Contractor Bill"
                         >
                           <Receipt className="w-3 h-3" /> Bill
@@ -492,10 +495,10 @@ function MeasurementSubgroupEntries({
                       {canManageMeasurements && entry.status !== "BILLED" && (
                         <button
                           onClick={() => openDeleteModal(entry)}
-                          className="p-1 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition"
+                          className="p-1.5 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition"
                           title="Delete measurement (reason required)"
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
+                          <Trash2 className="w-4 h-4" />
                         </button>
                       )}
                     </div>
@@ -585,7 +588,8 @@ export default function MeasurementBookPage() {
   const [changeRequests, setChangeRequests] = useState<any[]>([]);
   const [historyList, setHistoryList] = useState<any[]>([]);
   const [abstractData, setAbstractData] = useState<any>(null);
-  const [showMbGuide, setShowMbGuide] = useState(false);
+  const [showMoreMenu, setShowMoreMenu] = useState(false);
+  const [showFilters, setShowFilters] = useState(false);
 
   // Add Group Form
   const [grpProjectId, setGrpProjectId] = useState("");
@@ -609,24 +613,19 @@ export default function MeasurementBookPage() {
   const [isCustomRoom, setIsCustomRoom] = useState(false);
   const [useDirectSelection, setUseDirectSelection] = useState(false);
   const [formRefNumber, setFormRefNumber] = useState("");
-  const [formEntryName, setFormEntryName] = useState("Wall 1");
+  const [formEntryName, setFormEntryName] = useState("");
+  // While false, a new measurement is named after its type of work, e.g. "Brick Wall 2"
+  const [isNameEdited, setIsNameEdited] = useState(false);
   const [formItemDesc, setFormItemDesc] = useState("");
   const [formMeasurementType, setFormMeasurementType] = useState("WALL");
   const [formFormula, setFormFormula] = useState("AREA");
   const [formUnit, setFormUnit] = useState("SQFT");
-  const activeUnitMeta = useMemo(() => getUnitMetadata(formUnit), [formUnit]);
 
-  const handleSelectQuickUnit = (unitCode: string, recommendedFormula: string) => {
-    setFormUnit(unitCode);
-    if (recommendedFormula) {
-      setFormFormula(recommendedFormula);
-    }
-  };
   const [formCount, setFormCount] = useState<number | string>(1);
-  const [formLength, setFormLength] = useState<number | string>(1);
+  const [formLength, setFormLength] = useState<number | string>("");
   const [formBreadth, setFormBreadth] = useState<number | string>("");
   const [formDepth, setFormDepth] = useState<number | string>("");
-  const [formDeduction, setFormDeduction] = useState<number | string>(0);
+  const [formDeduction, setFormDeduction] = useState<number | string>("");
   const [formRateRupees, setFormRateRupees] = useState<number | string>("");
   const [formDate, setFormDate] = useState(() => istDateKey());
   const [formNotes, setFormNotes] = useState("");
@@ -877,10 +876,7 @@ export default function MeasurementBookPage() {
   const kpis = useMemo(() => {
     let totalEntries = 0;
     let totalPaise = 0;
-    let submittedCount = 0;
-    let verifiedCount = 0;
-    let approvedCount = 0;
-    let billedCount = 0;
+    const statusCounts: Record<string, number> = {};
     const unitQuantities: Record<string, number> = {};
 
     groups.forEach((g) => {
@@ -891,10 +887,7 @@ export default function MeasurementBookPage() {
           const u = e.unit.toUpperCase();
           unitQuantities[u] = Math.round(((unitQuantities[u] || 0) + e.quantity) * 10000) / 10000;
 
-          if (e.status === "SUBMITTED") submittedCount++;
-          if (e.status === "VERIFIED") verifiedCount++;
-          if (e.status === "APPROVED") approvedCount++;
-          if (e.status === "BILLED") billedCount++;
+          statusCounts[e.status] = (statusCounts[e.status] || 0) + 1;
         });
       });
     });
@@ -902,24 +895,79 @@ export default function MeasurementBookPage() {
     const pendingChangeRequestsCount = changeRequests.filter((cr) => cr.status === "PENDING").length;
 
     return {
-      totalGroups: groups.length,
       totalEntries,
       totalPaise,
-      submittedCount,
-      verifiedCount,
-      approvedCount,
-      billedCount,
+      statusCounts: { ...statusCounts, ALL: totalEntries } as Record<string, number>,
       unitQuantities,
       pendingChangeRequestsCount,
     };
   }, [groups, changeRequests]);
 
-  // Form Subgroups available based on selected Group
-  const currentSubgroupsForForm = useMemo(() => {
-    if (!formGroupId) return [];
-    const grp = groups.find((g) => g.id === formGroupId);
+  // Rooms already recorded for the project and contractor chosen in the form
+  const roomsInForm = useMemo(() => {
+    const grp = groups.find((g) =>
+      useDirectSelection ? g.projectId === formProjectId && g.partyId === formPartyId : g.id === formGroupId
+    );
     return grp ? grp.subgroups : [];
-  }, [groups, formGroupId]);
+  }, [groups, useDirectSelection, formProjectId, formPartyId, formGroupId]);
+
+  const suggestedEntryName = useMemo(() => {
+    const roomName = (formSubgroupId === "__CUSTOM__" ? formCustomRoom.trim() : formSubgroupId).toLowerCase();
+    const room = roomsInForm.find((sg) => sg.id === formSubgroupId || sg.name.toLowerCase() === roomName);
+    const sameType = (room?.entries || []).filter((entry) => entry.measurementType === formMeasurementType).length;
+    return `${getMeasurementType(formMeasurementType)?.name || "Item"} ${sameType + 1}`;
+  }, [roomsInForm, formSubgroupId, formCustomRoom, formMeasurementType]);
+
+  const formValues: MeasurementFormValues = {
+    entryName: isNameEdited ? formEntryName : suggestedEntryName,
+    itemDesc: formItemDesc,
+    measurementType: formMeasurementType,
+    formula: formFormula,
+    unit: formUnit,
+    count: formCount,
+    length: formLength,
+    breadth: formBreadth,
+    depth: formDepth,
+    deduction: formDeduction,
+    rateRupees: formRateRupees,
+    refNumber: formRefNumber,
+    notes: formNotes,
+  };
+
+  const updateForm = (patch: Partial<MeasurementFormValues>) => {
+    if (patch.entryName !== undefined) {
+      setFormEntryName(patch.entryName);
+      setIsNameEdited(true);
+    }
+    if (patch.itemDesc !== undefined) setFormItemDesc(patch.itemDesc);
+    if (patch.measurementType !== undefined) setFormMeasurementType(patch.measurementType);
+    if (patch.formula !== undefined) setFormFormula(patch.formula);
+    if (patch.unit !== undefined) setFormUnit(patch.unit);
+    if (patch.count !== undefined) setFormCount(patch.count);
+    if (patch.length !== undefined) setFormLength(patch.length);
+    if (patch.breadth !== undefined) setFormBreadth(patch.breadth);
+    if (patch.depth !== undefined) setFormDepth(patch.depth);
+    if (patch.deduction !== undefined) setFormDeduction(patch.deduction);
+    if (patch.rateRupees !== undefined) setFormRateRupees(patch.rateRupees);
+    if (patch.refNumber !== undefined) setFormRefNumber(patch.refNumber);
+    if (patch.notes !== undefined) setFormNotes(patch.notes);
+  };
+
+  // The description is optional on screen but always stored
+  const describeWork = () => formItemDesc.trim() || getMeasurementType(formMeasurementType)?.label || formMeasurementType;
+
+  const resetFormSizes = () => {
+    setIsNameEdited(false);
+    setFormEntryName("");
+    setFormRefNumber("");
+    setFormCount(1);
+    setFormLength("");
+    setFormBreadth("");
+    setFormDepth("");
+    setFormDeduction("");
+    setFormNotes("");
+    setFormRemarks("");
+  };
 
   // Handlers for Add Group
   const handleAddGroupSubmit = async (e: React.FormEvent) => {
@@ -1021,21 +1069,13 @@ export default function MeasurementBookPage() {
 
     setIsCustomRoom(false);
     setFormCustomRoom("");
-    setFormRefNumber("");
-    setFormEntryName("Wall 1");
+    resetFormSizes();
     setFormItemDesc("");
     setFormMeasurementType("WALL");
     setFormFormula("AREA");
     setFormUnit("SQFT");
-    setFormCount(1);
-    setFormLength(1);
-    setFormBreadth(1);
-    setFormDepth("");
-    setFormDeduction(0);
     setFormRateRupees("");
     setFormDate(istDateKey());
-    setFormNotes("");
-    setFormRemarks("");
     setShowAddEntryModal(true);
   };
 
@@ -1061,6 +1101,7 @@ export default function MeasurementBookPage() {
     setFormCustomRoom("");
     setFormRefNumber(entry.referenceNumber ? `${entry.referenceNumber}-COPY` : "");
     setFormEntryName(`${entry.entryName || "Entry"} (Copy)`);
+    setIsNameEdited(true);
     setFormItemDesc(entry.itemDescription);
     setFormMeasurementType(entry.measurementType);
     setFormFormula(entry.formula);
@@ -1080,6 +1121,8 @@ export default function MeasurementBookPage() {
   // Handle Add Measurement submit
   const handleAddMeasurementSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const submitter = (e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
+    const addNext = submitter?.value === "next";
 
     let targetProjectId = formProjectId;
     let targetPartyId = formPartyId;
@@ -1098,8 +1141,8 @@ export default function MeasurementBookPage() {
       setErrorMessage("Please select both a Project and a Contractor/Vendor Party.");
       return;
     }
-    if (!formItemDesc.trim() || !formRateRupees) {
-      setErrorMessage("Work Description and Unit Rate are required.");
+    if (!(Number(formLength) > 0) || !formRateRupees) {
+      setErrorMessage("Please enter the size and the rate.");
       return;
     }
 
@@ -1110,7 +1153,7 @@ export default function MeasurementBookPage() {
     if (isCustomRoom || formSubgroupId === "__CUSTOM__") {
       targetSubgroupName = formCustomRoom.trim() || STANDARD_ROOMS[0];
     } else if (STANDARD_ROOMS.includes(formSubgroupId)) {
-      const matchingSg = currentSubgroupsForForm.find((sg) => sg.name.toLowerCase() === formSubgroupId.toLowerCase());
+      const matchingSg = roomsInForm.find((sg) => sg.name.toLowerCase() === formSubgroupId.toLowerCase());
       if (matchingSg) {
         targetSubgroupId = matchingSg.id;
       } else {
@@ -1136,8 +1179,8 @@ export default function MeasurementBookPage() {
           subgroupId: targetSubgroupId,
           subgroupName: targetSubgroupName,
           referenceNumber: formRefNumber || undefined,
-          entryName: formEntryName || "Wall 1",
-          itemDescription: formItemDesc.trim(),
+          entryName: formValues.entryName.trim() || suggestedEntryName,
+          itemDescription: describeWork(),
           measurementType: formMeasurementType,
           formula: formFormula,
           unit: formUnit,
@@ -1158,8 +1201,14 @@ export default function MeasurementBookPage() {
         throw new Error(data.error?.message || "Failed to create measurement entry");
       }
 
-      setStatusMessage("Measurement entry recorded successfully!");
-      setShowAddEntryModal(false);
+      if (addNext) {
+        setStatusMessage(`Saved "${formValues.entryName}".`);
+        resetFormSizes();
+        document.getElementById("mb-length")?.focus();
+      } else {
+        setStatusMessage("Measurement saved.");
+        setShowAddEntryModal(false);
+      }
       loadData();
     } catch (err: any) {
       setErrorMessage(err.message || "Failed to record measurement.");
@@ -1170,6 +1219,7 @@ export default function MeasurementBookPage() {
 
   // Open Edit Modal with Mandatory Reason
   const openEditModal = (entry: MeasurementEntryItem) => {
+    setErrorMessage(null);
     setActiveEntry(entry);
     setMandatoryReason("");
     setFormEntryName(entry.entryName || "");
@@ -1206,7 +1256,7 @@ export default function MeasurementBookPage() {
         body: JSON.stringify({
           reason: mandatoryReason.trim(),
           entryName: formEntryName,
-          itemDescription: formItemDesc,
+          itemDescription: describeWork(),
           measurementType: formMeasurementType,
           formula: formFormula,
           unit: formUnit,
@@ -1746,90 +1796,131 @@ export default function MeasurementBookPage() {
     }
   };
 
+  const clearFilters = () => {
+    setSearch("");
+    setSelectedProject("ALL");
+    setSelectedParty("ALL");
+    setSelectedPartyType("ALL");
+    setSelectedStatus("ALL");
+    setSelectedSite("ALL");
+    setActiveSiteId("");
+  };
+
+  const activeFilterCount = [selectedProject, selectedParty, selectedSite, selectedPartyType].filter(
+    (value) => value !== "ALL"
+  ).length;
+  const hasFilters = activeFilterCount > 0 || selectedStatus !== "ALL" || search.trim() !== "";
+
+  // With a status chosen, leave out rooms that have nothing in that status
+  const visibleGroups =
+    selectedStatus === "ALL"
+      ? groups
+      : groups
+          .map((g) => ({ ...g, subgroups: g.subgroups.filter((sg) => (sg.entries || []).length > 0) }))
+          .filter((g) => g.subgroups.length > 0);
+  const anyGroupOpen = visibleGroups.some((g) => expandedGroups[g.id]);
+
+  const formErrorBanner = errorMessage && (
+    <p role="alert" className="text-sm font-medium text-rose-900 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2">
+      {errorMessage}
+    </p>
+  );
+
+  const formTotalLine = (
+    <div>
+      <div className="text-xs text-slate-500">Total</div>
+      <div className="text-xl font-extrabold text-slate-900 tabular-nums">
+        {Number(formLength) > 0 && Number(formRateRupees) > 0
+          ? `₹${calculatedFormTotalRupees.toLocaleString("en-IN", { minimumFractionDigits: 2 })}`
+          : "₹0.00"}
+      </div>
+    </div>
+  );
+
   return (
     <Shell>
       <div className="p-4 md:p-6 max-w-[1600px] mx-auto space-y-6">
         {/* Page Header */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <div className="flex items-center gap-3">
-              <span className="p-2.5 rounded-xl bg-amber-500/10 text-amber-600 border border-amber-500/20 shadow-sm">
-                <BookOpen className="w-7 h-7" />
-              </span>
-              <div>
-                <h1 className="font-display text-xl sm:text-[26px] font-extrabold text-slate-900 tracking-tight">
-                  Measurement Book (MB Record)
-                </h1>
-                <p className="text-xs md:text-sm text-slate-500 mt-0.5">
-                  Record site work measurements (Project → Room / Area → Item) with full change history.
-                </p>
-              </div>
-            </div>
+            <h1 className="font-display text-xl sm:text-[26px] font-extrabold text-slate-900 tracking-tight">
+              Measurement Book
+            </h1>
+            <p className="text-sm text-slate-500 mt-0.5">Record work done on site, room by room.</p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {/* Primary Action Button */}
-            {canManageMeasurements && (
-              <button
-                onClick={() => openAddMeasurementModal()}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-brand text-slate-950 font-bold text-xs md:text-sm shadow-glow hover:brightness-105 active:scale-98 transition-all"
-              >
-                <Plus className="w-4 h-4" />
-                <span>Add Measurement</span>
-              </button>
-            )}
-
-            {/* Main Group Pre-creation Button */}
-            {canManageMeasurements && (
-              <button
-                type="button"
-                onClick={() => setShowAddGroupModal(true)}
-                className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold shadow-2xs transition"
-                title="Create an empty Main Group folder"
-              >
-                <FolderPlus className="w-3.5 h-3.5 text-slate-500" />
-                <span>+ Group</span>
-              </button>
-            )}
-
-            {/* Quick Secondary Tools Button Group */}
-            <div className="inline-flex items-center rounded-xl bg-white border border-slate-200 p-0.5 shadow-xs">
-              <button
-                onClick={openAbstractModal}
-                className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg hover:bg-slate-100 text-slate-700 text-xs font-semibold transition"
-                title="MB Abstract Summary"
-              >
-                <Calculator className="w-3.5 h-3.5 text-amber-600" />
-                <span className="hidden sm:inline">MB Abstract</span>
-              </button>
-
-              <button
-                onClick={() => openHistoryModal()}
-                className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg hover:bg-slate-100 text-slate-700 text-xs font-semibold transition border-l border-slate-200"
-                title="Change History"
-              >
-                <History className="w-3.5 h-3.5 text-slate-500" />
-                <span className="hidden sm:inline">History</span>
-              </button>
-
-              <button
-                onClick={handleExportCSV}
-                className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg hover:bg-slate-100 text-slate-700 text-xs font-semibold transition border-l border-slate-200"
-                title="Export CSV"
-              >
-                <Download className="w-3.5 h-3.5 text-slate-500" />
-                <span className="hidden sm:inline">Export</span>
-              </button>
-            </div>
-
-            {/* Change Requests Alert (if any pending) */}
             {isSuperAdminOrAdmin && kpis.pendingChangeRequestsCount > 0 && (
               <button
                 onClick={() => setShowChangeRequestsModal(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold shadow-sm animate-pulse transition"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold transition"
               >
                 <GitPullRequest className="w-4 h-4" />
                 <span>Requests ({kpis.pendingChangeRequestsCount})</span>
+              </button>
+            )}
+
+            <div
+              className="relative"
+              onKeyDown={(e) => {
+                if (e.key === "Escape") setShowMoreMenu(false);
+              }}
+            >
+              <button
+                type="button"
+                aria-expanded={showMoreMenu}
+                onClick={() => setShowMoreMenu((prev) => !prev)}
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-sm font-semibold transition"
+              >
+                More options
+                <ChevronDown className="w-4 h-4" />
+              </button>
+              {showMoreMenu && (
+                <>
+                  <div className="fixed inset-0 z-30" onClick={() => setShowMoreMenu(false)} />
+                  <div className="absolute left-0 sm:left-auto sm:right-0 mt-1.5 z-40 w-64 py-1.5 bg-white border border-slate-200 rounded-xl shadow-xl">
+                    {[
+                      ...(canManageMeasurements
+                        ? [
+                            {
+                              label: "New project and contractor",
+                              icon: FolderPlus,
+                              run: () => {
+                                setErrorMessage(null);
+                                setShowAddGroupModal(true);
+                              },
+                            },
+                          ]
+                        : []),
+                      { label: "Summary (MB Abstract)", icon: Calculator, run: openAbstractModal },
+                      { label: "Change history", icon: History, run: () => openHistoryModal() },
+                      { label: "Download for Excel", icon: Download, run: handleExportCSV },
+                    ].map(({ label, icon: Icon, run }) => (
+                      <button
+                        key={label}
+                        type="button"
+                        onClick={() => {
+                          setShowMoreMenu(false);
+                          run();
+                        }}
+                        className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-left text-sm font-medium text-slate-700 hover:bg-slate-100 transition"
+                      >
+                        <Icon className="w-4 h-4 text-slate-500" />
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
+
+            {canManageMeasurements && (
+              <button
+                onClick={() => openAddMeasurementModal()}
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-gradient-brand text-slate-950 font-bold text-sm shadow-glow hover:brightness-105 transition-all"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Add measurement</span>
               </button>
             )}
           </div>
@@ -1860,272 +1951,157 @@ export default function MeasurementBookPage() {
           </div>
         )}
 
-        {/* Beginner 3-Step Guide (Collapsible on mobile) */}
-        <div className="px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-600">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="font-bold text-slate-800">How Measurement Book works:</span>
-              <span className="hidden sm:inline">1. Create a <strong>Main Group</strong> (Project + Vendor/Contractor)</span>
-              <span className="hidden sm:inline text-slate-300">→</span>
-              <span className="hidden sm:inline">2. Add a <strong>Room or Area</strong></span>
-              <span className="hidden sm:inline text-slate-300">→</span>
-              <span className="hidden sm:inline">3. Record <strong>Measurements &amp; Rates</strong></span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setShowMbGuide((prev) => !prev)}
-              className="text-[11px] font-bold text-amber-700 hover:text-amber-800 sm:hidden shrink-0 ml-auto"
-            >
-              {showMbGuide ? "Hide Steps" : "Show Steps"}
-            </button>
+        {/* Totals for what is listed below */}
+        <div className="bg-white px-4 py-3.5 rounded-2xl border border-slate-200 flex flex-wrap items-baseline gap-x-6 gap-y-1">
+          <div className="flex items-baseline gap-2">
+            <span className="text-sm text-slate-600">Total value</span>
+            <span className="font-display text-2xl font-extrabold text-slate-900 tabular-nums">
+              {formatCurrency(kpis.totalPaise)}
+            </span>
           </div>
-          {showMbGuide && (
-            <div className="mt-2 pt-2 border-t border-slate-200/60 text-xs text-slate-600 space-y-1 sm:hidden">
-              <div>1. Create a <strong>Main Group</strong> (Project + Vendor/Contractor)</div>
-              <div>2. Add a <strong>Room or Area</strong></div>
-              <div>3. Record <strong>Measurements &amp; Rates</strong> (with optional deductions)</div>
-            </div>
+          <span className="text-sm text-slate-600">
+            {kpis.totalEntries} {kpis.totalEntries === 1 ? "measurement" : "measurements"}
+          </span>
+          {Object.entries(kpis.unitQuantities).map(([unit, qty]) => (
+            <span key={unit} className="text-sm text-slate-600 tabular-nums">
+              {formatQuantity(qty)} {unit}
+            </span>
+          ))}
+          {!isSuperAdminOrAdmin && kpis.pendingChangeRequestsCount > 0 && (
+            <span className="text-sm font-semibold text-amber-800">
+              {kpis.pendingChangeRequestsCount} {kpis.pendingChangeRequestsCount === 1 ? "change" : "changes"} waiting for approval
+            </span>
           )}
         </div>
 
-        {/* KPI Summary Cards */}
-        {(() => {
-          const unitEntries = Object.entries(kpis.unitQuantities);
-          const hasUnits = unitEntries.length > 0;
-          const [primaryUnit, primaryQty] = hasUnits ? unitEntries[0] : ["", 0];
-          const otherUnits = hasUnits ? unitEntries.slice(1) : [];
-          const verifiedOrAbove = kpis.verifiedCount + kpis.approvedCount + kpis.billedCount;
-
-          const totalMeasuredFormatted = formatCurrency(kpis.totalPaise);
-
-          return (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 md:gap-4">
-              {/* Card 1: Total Measured Value & Quantities */}
-              <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-xs flex flex-col justify-between hover:border-slate-300 transition">
-                <div className="flex items-center justify-between gap-1.5">
-                  <span className="text-xs uppercase tracking-wider text-slate-500 font-bold leading-tight">
-                    Total Measured Value
-                  </span>
-                  <div className="w-8 h-8 rounded-xl bg-emerald-50 border border-emerald-200/60 flex items-center justify-center text-emerald-600 shrink-0">
-                    <Receipt className="w-4 h-4" />
-                  </div>
-                </div>
-                <div className="my-2 min-w-0">
-                  <div
-                    className="font-display text-2xl font-extrabold text-emerald-600 tabular-nums tracking-tight truncate"
-                    title={totalMeasuredFormatted}
-                  >
-                    {totalMeasuredFormatted}
-                  </div>
-                  {hasUnits && (
-                    <div className="flex items-center gap-1.5 text-xs text-slate-700 font-bold font-mono mt-1">
-                      <Ruler className="w-3.5 h-3.5 text-slate-400" />
-                      <span>{formatQuantity(primaryQty)} {primaryUnit}</span>
-                      {otherUnits.length > 0 && (
-                        <span className="text-indigo-600 font-medium text-[11px]">
-                          (+{otherUnits.map(([u, q]) => `${formatQuantity(q)} ${u}`).join(", ")})
-                        </span>
-                      )}
-                    </div>
-                  )}
-                </div>
-                <div className="text-[11px] text-slate-500">
-                  {kpis.totalEntries} {kpis.totalEntries === 1 ? "entry" : "entries"} recorded across {kpis.totalGroups} {kpis.totalGroups === 1 ? "group" : "groups"}
-                </div>
-              </div>
-
-              {/* Card 2: Verification Pipeline */}
-              <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-xs flex flex-col justify-between hover:border-slate-300 transition">
-                <div className="flex items-center justify-between gap-1.5">
-                  <span className="text-xs uppercase tracking-wider text-slate-500 font-bold leading-tight">
-                    Verification Pipeline
-                  </span>
-                  <div className="w-8 h-8 rounded-xl bg-blue-50 border border-blue-200/60 flex items-center justify-center text-blue-600 shrink-0">
-                    <FileCheck className="w-4 h-4" />
-                  </div>
-                </div>
-                <div className="my-2 flex items-baseline gap-1.5 min-w-0">
-                  <span className="font-display text-2xl font-extrabold text-blue-700 tabular-nums tracking-tight">
-                    {verifiedOrAbove}
-                  </span>
-                  <span className="text-xs font-semibold text-slate-500">
-                    / {formatCompactNumber(kpis.totalEntries)} Verified &amp; Approved
-                  </span>
-                </div>
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
-                    {kpis.submittedCount} Submitted
-                  </span>
-                  <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-blue-50 text-blue-800 border border-blue-200">
-                    {kpis.verifiedCount} Verified
-                  </span>
-                  <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
-                    {kpis.approvedCount} Approved
-                  </span>
-                  {kpis.billedCount > 0 && (
-                    <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-purple-50 text-purple-800 border border-purple-200">
-                      {kpis.billedCount} Billed
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              {/* Card 3: Change Log & Supervisor Requests */}
-              <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-xs flex flex-col justify-between hover:border-slate-300 transition">
-                <div className="flex items-center justify-between gap-1.5">
-                  <span className="text-xs uppercase tracking-wider text-slate-500 font-bold leading-tight">
-                    Change &amp; Audit Log
-                  </span>
-                  <div
-                    className={`w-8 h-8 rounded-xl flex items-center justify-center border shrink-0 ${
-                      kpis.pendingChangeRequestsCount > 0
-                        ? "bg-amber-50 border-amber-200 text-amber-600"
-                        : "bg-slate-50 border-slate-200 text-slate-600"
-                    }`}
-                  >
-                    <History className="w-4 h-4" />
-                  </div>
-                </div>
-                <div className="my-2 flex items-baseline gap-1.5 min-w-0">
-                  <span
-                    className={`font-display text-2xl font-extrabold tabular-nums tracking-tight ${
-                      kpis.pendingChangeRequestsCount > 0 ? "text-amber-600" : "text-slate-900"
-                    }`}
-                  >
-                    {kpis.pendingChangeRequestsCount}
-                  </span>
-                  <span className="text-xs font-semibold text-slate-500">
-                    Pending Requests
-                  </span>
-                </div>
-                <div className="flex items-center justify-between text-[11px]">
-                  {kpis.pendingChangeRequestsCount > 0 ? (
-                    <span className="text-amber-700 font-semibold">Requires Admin Review</span>
-                  ) : (
-                    <span className="text-emerald-700 font-medium flex items-center gap-1">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                      All requests cleared
-                    </span>
-                  )}
-                  <button
-                    onClick={() => openHistoryModal()}
-                    className="text-slate-500 hover:text-slate-900 font-semibold underline underline-offset-2 ml-auto"
-                  >
-                    View History
-                  </button>
-                </div>
-              </div>
-            </div>
-          );
-        })()}
-
-        {/* Filter and Search Bar */}
-        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-col lg:flex-row gap-3 items-center justify-between">
-          <div className="relative w-full lg:w-80">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
-            <input
-              type="text"
-              placeholder="Search project, party, room, wall..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-9 pr-4 py-2 text-xs md:text-sm bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500 focus:bg-white transition"
-            />
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
-            {/* Project Filter */}
-            <div className="w-full sm:w-64">
-              <SearchableSelect
-                options={[
-                  { value: "ALL", label: "All Projects" },
-                  ...projects.map((p) => ({
-                    value: p.id,
-                    label: p.name,
-                    badge: p.code || undefined,
-                  })),
-                ]}
-                value={selectedProject}
-                onChange={setSelectedProject}
-                placeholder="All Projects"
-                searchPlaceholder="Search project..."
+        {/* Search, status and filters */}
+        <div className="space-y-3">
+          <div className="flex flex-col sm:flex-row gap-2">
+            <div className="relative flex-1">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                aria-label="Search measurements"
+                placeholder="Search project, contractor, room or work"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="w-full pl-9 pr-4 py-2.5 text-sm bg-white border border-slate-300 rounded-xl"
               />
             </div>
-
-            {/* Site Filter */}
-            <select
-              value={selectedSite}
-              onChange={(e) => {
-                const val = e.target.value;
-                setSelectedSite(val);
-                setActiveSiteId(val === "ALL" ? "" : val);
-              }}
-              className="text-xs font-medium px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-slate-700 focus:outline-none focus:ring-2 focus:ring-amber-500"
-            >
-              <option value="ALL">All Sites</option>
-              {sites.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
-
-            {/* Party Type Filter */}
-            <select
-              value={selectedPartyType}
-              onChange={(e) => setSelectedPartyType(e.target.value)}
-              className="text-xs font-medium px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-slate-700 focus:outline-none focus:ring-2 focus:ring-amber-500"
-            >
-              <option value="ALL">All Party Types</option>
-              <option value="CONTRACTOR">Contractor</option>
-              <option value="VENDOR">Vendor</option>
-              <option value="CLIENT">Client</option>
-            </select>
-
-            {/* Party Filter */}
-            <select
-              value={selectedParty}
-              onChange={(e) => setSelectedParty(e.target.value)}
-              className="text-xs font-medium px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-slate-700 focus:outline-none focus:ring-2 focus:ring-amber-500 max-w-[200px]"
-            >
-              <option value="ALL">All Contractors/Vendors</option>
-              {parties.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name} ({p.partyType})
-                </option>
-              ))}
-            </select>
-
-            {/* Status Filter */}
-            <select
-              value={selectedStatus}
-              onChange={(e) => setSelectedStatus(e.target.value)}
-              className="text-xs font-medium px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-slate-700 focus:outline-none focus:ring-2 focus:ring-amber-500"
-            >
-              <option value="ALL">All Statuses</option>
-              <option value="SUBMITTED">Submitted</option>
-              <option value="VERIFIED">Verified</option>
-              <option value="APPROVED">Approved</option>
-              <option value="BILLED">Billed</option>
-              <option value="REJECTED">Declined</option>
-            </select>
-
-            {/* Expand / Collapse All */}
-            <div className="flex items-center gap-1 border-l border-slate-200 pl-2">
+            <div className="flex gap-2">
               <button
-                onClick={handleExpandAll}
-                className="px-2 py-1 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded transition"
-                title="Expand All Levels"
+                type="button"
+                aria-expanded={showFilters}
+                onClick={() => setShowFilters((prev) => !prev)}
+                className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-sm font-semibold text-slate-700 transition"
               >
-                Expand All
+                <Filter className="w-4 h-4" />
+                Filters{activeFilterCount > 0 && ` (${activeFilterCount})`}
               </button>
               <button
-                onClick={handleCollapseAll}
-                className="px-2 py-1 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded transition"
-                title="Collapse All Levels"
+                type="button"
+                onClick={anyGroupOpen ? handleCollapseAll : handleExpandAll}
+                className="flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-sm font-semibold text-slate-700 transition"
               >
-                Collapse All
+                {anyGroupOpen ? "Close all" : "Open all"}
               </button>
             </div>
+          </div>
+
+          {showFilters && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 p-4 bg-white border border-slate-200 rounded-xl">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Project</label>
+                <SearchableSelect
+                  options={[
+                    { value: "ALL", label: "All projects" },
+                    ...projects.map((p) => ({ value: p.id, label: p.name, badge: p.code || undefined })),
+                  ]}
+                  value={selectedProject}
+                  onChange={(value) => setSelectedProject(value || "ALL")}
+                  placeholder="All projects"
+                  searchPlaceholder="Search project..."
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Contractor / Vendor</label>
+                <SearchableSelect
+                  options={[
+                    { value: "ALL", label: "All contractors and vendors" },
+                    ...parties.map((p) => ({ value: p.id, label: p.name, badge: p.partyType || undefined })),
+                  ]}
+                  value={selectedParty}
+                  onChange={(value) => setSelectedParty(value || "ALL")}
+                  placeholder="All contractors and vendors"
+                  searchPlaceholder="Search contractor or vendor..."
+                />
+              </div>
+              <div>
+                <label htmlFor="mb-filter-site" className="block text-xs font-semibold text-slate-700 mb-1">Site</label>
+                <select
+                  id="mb-filter-site"
+                  value={selectedSite}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setSelectedSite(val);
+                    setActiveSiteId(val === "ALL" ? "" : val);
+                  }}
+                  className={measurementInputClass}
+                >
+                  <option value="ALL">All sites</option>
+                  {sites.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label htmlFor="mb-filter-type" className="block text-xs font-semibold text-slate-700 mb-1">Party type</label>
+                <select
+                  id="mb-filter-type"
+                  value={selectedPartyType}
+                  onChange={(e) => setSelectedPartyType(e.target.value)}
+                  className={measurementInputClass}
+                >
+                  <option value="ALL">All types</option>
+                  <option value="CONTRACTOR">Contractor</option>
+                  <option value="VENDOR">Vendor</option>
+                  <option value="CLIENT">Client</option>
+                </select>
+              </div>
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter by status">
+            {STATUS_TABS.map((tab) => {
+              const isActive = selectedStatus === tab.value;
+              return (
+                <button
+                  key={tab.value}
+                  type="button"
+                  aria-pressed={isActive}
+                  onClick={() => setSelectedStatus(tab.value)}
+                  className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${
+                    isActive
+                      ? "bg-slate-900 text-white border-slate-900"
+                      : "bg-white text-slate-700 border-slate-300 hover:bg-slate-50"
+                  }`}
+                >
+                  {tab.label}
+                  {selectedStatus === "ALL" && ` (${kpis.statusCounts[tab.value] || 0})`}
+                </button>
+              );
+            })}
+            {hasFilters && (
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="px-2 py-1.5 text-xs font-semibold text-amber-700 hover:underline"
+              >
+                Clear all
+              </button>
+            )}
           </div>
         </div>
 
@@ -2134,29 +2110,41 @@ export default function MeasurementBookPage() {
           {loading ? (
             <div className="bg-white rounded-xl border border-slate-200 p-12 text-center text-slate-500">
               <RefreshCw className="w-8 h-8 animate-spin mx-auto text-amber-500 mb-2" />
-              <p className="font-semibold text-slate-700">Loading hierarchical measurement records...</p>
+              <p className="font-semibold text-slate-700">Loading measurements...</p>
+            </div>
+          ) : visibleGroups.length === 0 && hasFilters ? (
+            <div className="bg-white rounded-xl border border-slate-200 p-12 text-center">
+              <p className="text-base font-bold text-slate-800">No measurements match</p>
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="mt-3 px-4 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-sm font-semibold text-slate-700 transition"
+              >
+                Clear search and filters
+              </button>
             </div>
           ) : groups.length === 0 ? (
             <div className="bg-white rounded-xl border border-slate-200 p-12 text-center text-slate-500">
               <BookOpen className="w-12 h-12 mx-auto text-slate-300 mb-3" />
-              <p className="text-lg font-bold text-slate-800">No Measurement Groups Found</p>
+              <p className="text-lg font-bold text-slate-800">No measurements yet</p>
               <p className="text-sm text-slate-500 max-w-md mx-auto mt-1">
-                Start by creating a Main Group (linking a Project and Contractor/Vendor), or click &quot;Add Measurement&quot; to record site work.
+                Choose the project, contractor and room, then enter the size and rate.
               </p>
               {canManageMeasurements && (
                 <button
-                  onClick={() => setShowAddGroupModal(true)}
+                  onClick={() => openAddMeasurementModal()}
                   className="mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-sm shadow transition"
                 >
-                  <FolderPlus className="w-4 h-4" />
-                  Create First Main Group
+                  <Plus className="w-4 h-4" />
+                  Add measurement
                 </button>
               )}
             </div>
           ) : (
-            groups.map((grp) => {
+            visibleGroups.map((grp) => {
               const isGrpExpanded = Boolean(expandedGroups[grp.id]);
-              const partyBadge = grp.party?.partyType === "VENDOR" ? "bg-purple-100 text-purple-800 border-purple-200" : "bg-blue-100 text-blue-800 border-blue-200";
+              const roomsCount = grp.subgroupsCount || grp.subgroups.length;
+              const entriesCount = grp.entriesCount || 0;
 
               return (
                 <div
@@ -2167,7 +2155,10 @@ export default function MeasurementBookPage() {
                   <div className="bg-slate-900 text-slate-100 px-4 py-3 flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-800">
                     <div className="flex items-center gap-3">
                       <button
+                        type="button"
                         onClick={() => toggleGroup(grp.id)}
+                        aria-expanded={isGrpExpanded}
+                        aria-label={`${isGrpExpanded ? "Close" : "Open"} ${grp.project?.name || "project"}`}
                         className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 transition"
                       >
                         {isGrpExpanded ? <ChevronDown className="w-5 h-5 text-amber-400" /> : <ChevronRight className="w-5 h-5 text-slate-400" />}
@@ -2178,39 +2169,21 @@ export default function MeasurementBookPage() {
                           <span className="font-extrabold text-base md:text-lg text-white tracking-wide">
                             {grp.project?.name || "Project"}
                           </span>
-                          {grp.project?.code && (
-                            <span className="px-2 py-0.5 rounded bg-slate-800 text-slate-300 text-xs font-mono font-bold">
-                              {grp.project.code}
-                            </span>
-                          )}
                           <span className="text-slate-500 font-semibold">•</span>
                           <span className="font-bold text-amber-400 text-sm md:text-base">
                             {grp.party?.name || "Party"}
                           </span>
-                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold border ${partyBadge}`}>
-                            {grp.party?.partyType || "CONTRACTOR"}
-                          </span>
                         </div>
-                        {grp.project?.site?.name && (
-                          <div className="text-xs text-slate-400 flex items-center gap-1 mt-0.5">
-                            <Building2 className="w-3.5 h-3.5 text-slate-500" />
-                            Site: {grp.project.site.name}
-                          </div>
-                        )}
+                        <div className="text-xs text-slate-400 mt-0.5">
+                          {grp.project?.site?.name && `${grp.project.site.name} · `}
+                          {roomsCount} {roomsCount === 1 ? "room" : "rooms"} · {entriesCount}{" "}
+                          {entriesCount === 1 ? "measurement" : "measurements"}
+                        </div>
                       </div>
                     </div>
 
                     <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 justify-between sm:justify-end w-full md:w-auto mt-2 md:mt-0 pt-2 sm:pt-0 border-t border-slate-800/60 sm:border-t-0">
                       <div className="flex items-center justify-between sm:justify-start gap-2 flex-wrap">
-                        <div className="flex items-center gap-1.5">
-                          <span className="px-2 py-0.5 rounded-md bg-slate-800 text-slate-300 text-[11px] font-medium">
-                            {grp.subgroupsCount || grp.subgroups.length} Subgroups
-                          </span>
-                          <span className="px-2 py-0.5 rounded-md bg-slate-800 text-slate-300 text-[11px] font-medium">
-                            {grp.entriesCount || 0} Measurements
-                          </span>
-                        </div>
-
                         {/* Group Unit Quantities */}
                         <div className="flex items-center gap-1.5 flex-wrap">
                           {Object.entries(grp.quantitiesByUnit || {}).map(([unit, qty]) => (
@@ -2224,7 +2197,7 @@ export default function MeasurementBookPage() {
                       <div className="flex items-center justify-between sm:justify-end gap-3">
                         {/* Group Total Amount */}
                         <div className="text-left sm:text-right shrink-0">
-                          <div className="text-[10px] text-slate-400 font-semibold uppercase whitespace-nowrap">Group Total</div>
+                          <div className="text-[10px] text-slate-400 font-semibold whitespace-nowrap">Total</div>
                           <div
                             className="text-sm md:text-base font-black text-emerald-400 tabular-nums whitespace-nowrap"
                             title={formatCurrency(grp.totalAmount || 0)}
@@ -2239,25 +2212,19 @@ export default function MeasurementBookPage() {
                               onClick={() => {
                                 setTargetGroupForSubgroup(grp.id);
                                 setSubgrpGroupId(grp.id);
+                                setErrorMessage(null);
                                 setShowAddSubgroupModal(true);
                               }}
-                              className="px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold shadow-xs transition"
-                              title="Add Room or Area to this Main Group"
+                              className="px-2.5 py-1.5 rounded-lg border border-slate-600 hover:bg-slate-800 text-white text-xs font-semibold transition"
+                              title="Add a room or area"
                             >
-                              + Subgroup
-                            </button>
-                            <button
-                              onClick={() => openAddMeasurementModal(grp.id)}
-                              className="px-2.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold shadow-xs transition"
-                              title="Add measurement to this group"
-                            >
-                              + Measurement
+                              + Room
                             </button>
                             {canWriteProjects && (
                               <button
                                 onClick={() => openDeleteGroupModal(grp)}
                                 className="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-slate-800 transition"
-                                title="Delete this Main Group"
+                                title="Delete" aria-label={`Delete ${grp.project?.name || "project"} and ${grp.party?.name || "contractor"}`}
                               >
                                 <Trash2 className="w-4 h-4" />
                               </button>
@@ -2273,7 +2240,7 @@ export default function MeasurementBookPage() {
                     <div className="divide-y divide-slate-100 bg-slate-50/50">
                       {grp.subgroups.length === 0 ? (
                         <div className="p-6 text-center text-slate-400 text-sm">
-                          No subgroups in this main group. Click &quot;+ Subgroup&quot; above to add rooms, floors, or work areas.
+                          No rooms yet. Press &quot;+ Room&quot; above to add one.
                         </div>
                       ) : (
                         grp.subgroups.map((sg) => {
@@ -2286,7 +2253,10 @@ export default function MeasurementBookPage() {
                               <div className="bg-slate-100/90 hover:bg-slate-100 px-4 py-2.5 flex flex-col md:flex-row md:items-center justify-between gap-2 transition">
                                 <div className="flex items-center gap-2.5 pl-3">
                                   <button
+                                    type="button"
                                     onClick={() => toggleSubgroup(sg.id)}
+                                    aria-expanded={isSubExpanded}
+                                    aria-label={`${isSubExpanded ? "Close" : "Open"} ${sg.name}`}
                                     className="p-1 rounded bg-white border border-slate-300 text-slate-600 hover:bg-slate-50 transition"
                                   >
                                     {isSubExpanded ? <ChevronDown className="w-4 h-4 text-blue-600" /> : <ChevronRight className="w-4 h-4 text-slate-400" />}
@@ -2295,9 +2265,6 @@ export default function MeasurementBookPage() {
                                   <div className="flex items-center gap-2 flex-wrap">
                                     <span className="font-bold text-slate-900 text-sm md:text-base">
                                       {sg.name}
-                                    </span>
-                                    <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-100 text-blue-800 border border-blue-200">
-                                      {sg.type}
                                     </span>
                                     <span className="text-xs text-slate-500">
                                       ({entries.length} {entries.length === 1 ? "item" : "items"})
@@ -2328,16 +2295,15 @@ export default function MeasurementBookPage() {
                                     <div className="flex flex-wrap items-center gap-1.5">
                                       <button
                                         onClick={() => openAddMeasurementModal(grp.id, sg.id)}
-                                        className="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-semibold shadow-xs transition"
-                                        title="Add measurement item to this room"
+                                        className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold transition"
                                       >
-                                        + Add Item
+                                        + Add measurement
                                       </button>
                                       {canWriteProjects && (
                                         <button
                                           onClick={() => openDeleteSubgroupModal(sg, grp)}
                                           className="p-1 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 border border-slate-200 transition"
-                                          title="Delete Room / Subgroup"
+                                          title="Delete room" aria-label={`Delete ${sg.name}`}
                                         >
                                           <Trash2 className="w-3.5 h-3.5" />
                                         </button>
@@ -2387,7 +2353,7 @@ export default function MeasurementBookPage() {
               <div className="flex items-center justify-between pb-4 border-b border-slate-100">
                 <div className="flex items-center gap-2 text-slate-900 font-bold text-lg">
                   <FolderPlus className="w-5 h-5 text-amber-600" />
-                  Add Main Group (Level 1)
+                  New project and contractor
                 </div>
                 <button onClick={() => setShowAddGroupModal(false)} className="text-slate-400 hover:text-slate-600">
                   <X className="w-5 h-5" />
@@ -2395,6 +2361,7 @@ export default function MeasurementBookPage() {
               </div>
 
               <form onSubmit={handleAddGroupSubmit} className="space-y-4 mt-4">
+                {formErrorBanner}
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
                     Select Project <span className="text-rose-500">*</span>
@@ -2437,7 +2404,7 @@ export default function MeasurementBookPage() {
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Site Location (Optional)
+                    Site (optional)
                   </label>
                   <select
                     value={grpSiteId}
@@ -2455,7 +2422,7 @@ export default function MeasurementBookPage() {
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Custom Group Name (Optional)
+                    Name (optional)
                   </label>
                   <input
                     type="text"
@@ -2490,7 +2457,7 @@ export default function MeasurementBookPage() {
                     disabled={actionLoading}
                     className="px-5 py-2 text-xs font-bold text-slate-950 bg-amber-500 hover:bg-amber-600 rounded-lg shadow"
                   >
-                    {actionLoading ? "Saving..." : "Create Main Group"}
+                    {actionLoading ? "Saving..." : "Create"}
                   </button>
                 </div>
               </form>
@@ -2505,7 +2472,7 @@ export default function MeasurementBookPage() {
               <div className="flex items-center justify-between pb-4 border-b border-slate-100">
                 <div className="flex items-center gap-2 text-slate-900 font-bold text-lg">
                   <Layers className="w-5 h-5 text-blue-600" />
-                  Add Room / Subgroup (Level 2)
+                  Add room or area
                 </div>
                 <button onClick={() => setShowAddSubgroupModal(false)} className="text-slate-400 hover:text-slate-600">
                   <X className="w-5 h-5" />
@@ -2513,9 +2480,10 @@ export default function MeasurementBookPage() {
               </div>
 
               <form onSubmit={handleAddSubgroupSubmit} className="space-y-4 mt-4">
+                {formErrorBanner}
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Select Main Group <span className="text-rose-500">*</span>
+                    Project and contractor <span className="text-rose-500">*</span>
                   </label>
                   <select
                     value={subgrpGroupId || targetGroupForSubgroup}
@@ -2523,7 +2491,7 @@ export default function MeasurementBookPage() {
                     required
                     className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500"
                   >
-                    <option value="">-- Choose Main Group --</option>
+                    <option value="">Select...</option>
                     {groups.map((g) => (
                       <option key={g.id} value={g.id}>
                         {g.project?.name} + {g.party?.name} ({g.party?.partyType})
@@ -2534,7 +2502,7 @@ export default function MeasurementBookPage() {
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Room / Subgroup Name <span className="text-rose-500">*</span>
+                    Room / Area name <span className="text-rose-500">*</span>
                   </label>
                   <input
                     type="text"
@@ -2547,7 +2515,7 @@ export default function MeasurementBookPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Subgroup Classification</label>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Type</label>
                   <select
                     value={subgrpType}
                     onChange={(e) => setSubgrpType(e.target.value)}
@@ -2586,7 +2554,7 @@ export default function MeasurementBookPage() {
                     disabled={actionLoading}
                     className="px-5 py-2 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-lg shadow"
                   >
-                    {actionLoading ? "Saving..." : "Create Subgroup"}
+                    {actionLoading ? "Saving..." : "Add room"}
                   </button>
                 </div>
               </form>
@@ -2597,64 +2565,43 @@ export default function MeasurementBookPage() {
         {/* 3. ADD / DUPLICATE MEASUREMENT MODAL */}
         {showAddEntryModal && (
           <div className="fixed inset-0 z-[70] flex items-center justify-center p-3 sm:p-6 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-150">
-            <div className="bg-white rounded-2xl max-w-4xl w-full shadow-2xl border border-slate-200/90 max-h-[92dvh] flex flex-col overflow-hidden animate-in zoom-in-95 duration-150">
-              {/* Modal Header */}
-              <div className="flex items-center justify-between px-5 sm:px-6 py-3.5 border-b border-slate-100 bg-white shrink-0">
-                <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-600 shadow-sm shrink-0">
-                    <Ruler className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <h2 className="text-base font-bold text-slate-900 tracking-tight">Record Measurement Entry</h2>
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
-                        Item Record
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-slate-500">
-                      Record site measurements with automatic quantity calculations, segregated units & rates
-                    </p>
-                  </div>
-                </div>
+            <div className="bg-white rounded-2xl max-w-2xl w-full shadow-2xl border border-slate-200/90 max-h-[92dvh] flex flex-col overflow-hidden animate-in zoom-in-95 duration-150">
+              <div className="flex items-center justify-between px-5 sm:px-6 py-3.5 border-b border-slate-200 shrink-0">
+                <h2 className="text-lg font-bold text-slate-900">Add measurement</h2>
                 <button
                   type="button"
                   onClick={() => setShowAddEntryModal(false)}
-                  className="w-8 h-8 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center transition"
-                  aria-label="Close modal"
+                  className="w-9 h-9 rounded-full text-slate-500 hover:text-slate-800 hover:bg-slate-100 flex items-center justify-center transition"
+                  aria-label="Close"
                 >
-                  <X className="w-4 h-4" />
+                  <X className="w-5 h-5" />
                 </button>
               </div>
 
               <form onSubmit={handleAddMeasurementSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
-                <div className="p-4 sm:px-6 sm:py-3.5 overflow-y-auto space-y-3 flex-1">
-                {groups.length > 0 && !useDirectSelection ? (
-                  <div className="p-3 bg-slate-50/70 border border-slate-200/80 rounded-xl">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                      <div>
-                        <div className="flex items-center justify-between mb-1">
-                          <label className="block text-xs font-bold text-slate-700">
-                            Main Group (Project + Party) <span className="text-rose-500">*</span>
-                          </label>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setUseDirectSelection(true);
-                              if (!formProjectId && projects.length > 0) setFormProjectId(projects[0].id);
-                              if (!formPartyId && parties.length > 0) setFormPartyId(parties[0].id);
-                            }}
-                            className="text-[11px] text-amber-600 hover:text-amber-700 font-semibold hover:underline"
-                          >
-                            + Pick Project & Party Directly
-                          </button>
-                        </div>
+                <div className="p-4 sm:px-6 overflow-y-auto space-y-4 flex-1">
+                  {formErrorBanner}
+                  {!errorMessage && statusMessage && (
+                    <p role="status" className="text-sm font-medium text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2">
+                      {statusMessage}
+                    </p>
+                  )}
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {groups.length > 0 && !useDirectSelection ? (
+                      <div className="sm:col-span-2">
+                        <label htmlFor="mb-group" className="block text-xs font-semibold text-slate-700 mb-1">
+                          Project and contractor <span className="text-rose-600">*</span>
+                        </label>
                         <select
+                          id="mb-group"
                           value={formGroupId}
                           onChange={(e) => {
                             if (e.target.value === "__DIRECT_PICK__") {
                               setUseDirectSelection(true);
                               if (!formProjectId && projects.length > 0) setFormProjectId(projects[0].id);
                               if (!formPartyId && parties.length > 0) setFormPartyId(parties[0].id);
+                              if (!isCustomRoom) setFormSubgroupId(STANDARD_ROOMS[0]);
                               return;
                             }
                             setFormGroupId(e.target.value);
@@ -2662,625 +2609,168 @@ export default function MeasurementBookPage() {
                             if (g) {
                               setFormProjectId(g.projectId);
                               setFormPartyId(g.partyId);
-                              if (g.subgroups.length > 0) {
-                                setFormSubgroupId(g.subgroups[0].id);
-                              } else {
-                                setFormSubgroupId(STANDARD_ROOMS[0]);
-                              }
+                              if (!isCustomRoom) setFormSubgroupId(g.subgroups[0]?.id || STANDARD_ROOMS[0]);
                             }
                           }}
                           required
-                          className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500 font-medium text-slate-800"
+                          className={measurementInputClass}
                         >
-                          <option value="">-- Select Main Group --</option>
+                          <option value="">Select...</option>
                           {groups.map((g) => (
                             <option key={g.id} value={g.id}>
-                              {g.project?.name || "Project"} — {g.party?.name || "Party"} ({g.party?.partyType || "Party"})
+                              {g.project?.name || "Project"} — {g.party?.name || "Party"}
                             </option>
                           ))}
-                          <option value="__DIRECT_PICK__">+ Select Different Project & Contractor...</option>
+                          <option value="__DIRECT_PICK__">+ Choose another project or contractor...</option>
                         </select>
                       </div>
-
-                      <div>
-                        <div className="flex items-center justify-between mb-1">
-                          <label className="block text-xs font-bold text-slate-700">
-                            Room / Subgroup <span className="text-rose-500">*</span>
+                    ) : (
+                      <>
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700 mb-1">
+                            Project <span className="text-rose-600">*</span>
                           </label>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setIsCustomRoom(!isCustomRoom);
-                              if (!isCustomRoom) setFormSubgroupId("__CUSTOM__");
-                            }}
-                            className="text-[11px] text-amber-600 hover:text-amber-700 font-semibold hover:underline"
-                          >
-                            {isCustomRoom ? "Select From List" : "+ Type Custom Room"}
-                          </button>
-                        </div>
-                        {isCustomRoom ? (
-                          <input
-                            type="text"
-                            placeholder="e.g. Master Bedroom, Living Room, External Plaster"
-                            value={formCustomRoom}
-                            onChange={(e) => setFormCustomRoom(e.target.value)}
+                          <SearchableSelect
                             required
-                            className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500 font-medium text-slate-800"
+                            options={projects.map((p) => ({ value: p.id, label: p.name, badge: p.code || undefined }))}
+                            value={formProjectId}
+                            onChange={setFormProjectId}
+                            placeholder="Select project"
+                            searchPlaceholder="Search project name or code..."
                           />
-                        ) : (
-                          <select
-                            value={formSubgroupId}
-                            onChange={(e) => {
-                              if (e.target.value === "__CUSTOM__") {
-                                setIsCustomRoom(true);
-                              } else {
-                                setFormSubgroupId(e.target.value);
-                              }
-                            }}
+                        </div>
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700 mb-1">
+                            Contractor / Vendor <span className="text-rose-600">*</span>
+                          </label>
+                          <SearchableSelect
                             required
-                            className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500 font-medium text-slate-800"
-                          >
-                            {currentSubgroupsForForm.length > 0 && (
-                              <optgroup label="Existing Rooms / Sections in Group">
-                                {currentSubgroupsForForm.map((sg) => (
-                                  <option key={sg.id} value={sg.id}>
-                                    {sg.name} ({sg.type})
-                                  </option>
-                                ))}
-                              </optgroup>
-                            )}
-                            <optgroup label="Standard Rooms / Work Sections">
-                              {STANDARD_ROOMS.map((r) => (
-                                <option key={r} value={r}>
-                                  {r}
+                            options={parties.map((p) => ({ value: p.id, label: p.name, badge: p.partyType || undefined }))}
+                            value={formPartyId}
+                            onChange={setFormPartyId}
+                            placeholder="Select contractor"
+                            searchPlaceholder="Search contractor or vendor..."
+                          />
+                          {groups.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const g = groups.find((grp) => grp.id === formGroupId) || groups[0];
+                                setUseDirectSelection(false);
+                                setFormGroupId(g.id);
+                                setFormProjectId(g.projectId);
+                                setFormPartyId(g.partyId);
+                                if (!isCustomRoom) setFormSubgroupId(g.subgroups[0]?.id || STANDARD_ROOMS[0]);
+                              }}
+                              className="mt-1 text-xs font-semibold text-amber-700 hover:underline"
+                            >
+                              Back to my list
+                            </button>
+                          )}
+                        </div>
+                      </>
+                    )}
+
+                    <div>
+                      <label htmlFor="mb-room" className="block text-xs font-semibold text-slate-700 mb-1">
+                        Room / Area <span className="text-rose-600">*</span>
+                      </label>
+                      {isCustomRoom ? (
+                        <input
+                          id="mb-room"
+                          type="text"
+                          autoFocus
+                          placeholder="e.g. Store Room"
+                          value={formCustomRoom}
+                          onChange={(e) => setFormCustomRoom(e.target.value)}
+                          required
+                          className={measurementInputClass}
+                        />
+                      ) : (
+                        <select
+                          id="mb-room"
+                          value={formSubgroupId}
+                          onChange={(e) => {
+                            if (e.target.value === "__CUSTOM__") setIsCustomRoom(true);
+                            setFormSubgroupId(e.target.value);
+                          }}
+                          required
+                          className={measurementInputClass}
+                        >
+                          {roomsInForm.length > 0 && (
+                            <optgroup label="Already in this project">
+                              {roomsInForm.map((sg) => (
+                                <option key={sg.id} value={sg.id}>
+                                  {sg.name}
                                 </option>
                               ))}
                             </optgroup>
-                            <option value="__CUSTOM__">+ Type Custom Room / Subgroup...</option>
-                          </select>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="p-3 bg-amber-50/70 border border-amber-200/90 rounded-xl space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-amber-950 flex items-center gap-1.5">
-                        <Building2 className="w-3.5 h-3.5 text-amber-600" />
-                        Direct Project, Contractor & Room Selection
-                      </span>
-                      {groups.length > 0 && (
+                          )}
+                          <optgroup label="Common rooms">
+                            {STANDARD_ROOMS.filter(
+                              (room) => !roomsInForm.some((sg) => sg.name.toLowerCase() === room.toLowerCase())
+                            ).map((room) => (
+                              <option key={room} value={room}>
+                                {room}
+                              </option>
+                            ))}
+                          </optgroup>
+                          <option value="__CUSTOM__">+ Type a new room...</option>
+                        </select>
+                      )}
+                      {isCustomRoom && (
                         <button
                           type="button"
                           onClick={() => {
-                            setUseDirectSelection(false);
-                            if (groups.length > 0) setFormGroupId(groups[0].id);
+                            setIsCustomRoom(false);
+                            setFormSubgroupId(roomsInForm[0]?.id || STANDARD_ROOMS[0]);
                           }}
-                          className="text-[11px] text-amber-800 hover:underline font-bold"
+                          className="mt-1 text-xs font-semibold text-amber-700 hover:underline"
                         >
-                          Use Existing Groups
+                          Choose from the list
                         </button>
                       )}
                     </div>
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
-                      <div>
-                        <label className="block text-xs font-semibold text-slate-800 mb-1">
-                          Project <span className="text-rose-500">*</span>
-                        </label>
-                        <SearchableSelect
-                          required
-                          options={[
-                            { value: "", label: "-- Select Project --" },
-                            ...projects.map((p) => ({
-                              value: p.id,
-                              label: p.name,
-                              badge: p.code || undefined,
-                            })),
-                          ]}
-                          value={formProjectId}
-                          onChange={setFormProjectId}
-                          placeholder="-- Select Project --"
-                          searchPlaceholder="Search project name or code..."
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-xs font-semibold text-slate-800 mb-1">
-                          Contractor / Vendor <span className="text-rose-500">*</span>
-                        </label>
-                        <select
-                          value={formPartyId}
-                          onChange={(e) => setFormPartyId(e.target.value)}
-                          required
-                          className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500 font-medium text-slate-800"
-                        >
-                          <option value="">-- Select Contractor / Party --</option>
-                          {parties.map((pa) => (
-                            <option key={pa.id} value={pa.id}>
-                              {pa.name} ({pa.partyType})
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                      <div>
-                        <div className="flex items-center justify-between mb-1">
-                          <label className="block text-xs font-semibold text-slate-800">
-                            Room / Subgroup <span className="text-rose-500">*</span>
-                          </label>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setIsCustomRoom(!isCustomRoom);
-                              if (!isCustomRoom) setFormSubgroupId("__CUSTOM__");
-                            }}
-                            className="text-[11px] text-amber-700 hover:underline font-semibold"
-                          >
-                            {isCustomRoom ? "Select From List" : "+ Type Custom"}
-                          </button>
-                        </div>
-                        {isCustomRoom ? (
-                          <input
-                            type="text"
-                            placeholder="e.g. Master Bedroom, Living Room"
-                            value={formCustomRoom}
-                            onChange={(e) => setFormCustomRoom(e.target.value)}
-                            required
-                            className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500 font-medium text-slate-800"
-                          />
-                        ) : (
-                          <select
-                            value={formSubgroupId}
-                            onChange={(e) => {
-                              if (e.target.value === "__CUSTOM__") {
-                                setIsCustomRoom(true);
-                              } else {
-                                setFormSubgroupId(e.target.value);
-                              }
-                            }}
-                            required
-                            className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500 font-medium text-slate-800"
-                          >
-                            <optgroup label="Standard Rooms / Work Sections">
-                              {STANDARD_ROOMS.map((r) => (
-                                <option key={r} value={r}>
-                                  {r}
-                                </option>
-                              ))}
-                            </optgroup>
-                            <option value="__CUSTOM__">+ Type Custom Room / Subgroup...</option>
-                          </select>
-                        )}
-                      </div>
+                    <div>
+                      <label htmlFor="mb-date" className="block text-xs font-semibold text-slate-700 mb-1">Date</label>
+                      <input
+                        id="mb-date"
+                        type="date"
+                        value={formDate}
+                        onChange={(e) => setFormDate(e.target.value)}
+                        className={measurementInputClass}
+                      />
                     </div>
                   </div>
-                )}
 
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      Entry / Component Name <span className="text-rose-500">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="e.g. Wall 1, Beam B1, Floor Plaster"
-                      value={formEntryName}
-                      onChange={(e) => setFormEntryName(e.target.value)}
-                      className="w-full px-3 py-1.5 text-xs bg-slate-50/70 border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 font-semibold text-slate-900"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      Reference Number
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="e.g. MB-04-W1"
-                      value={formRefNumber}
-                      onChange={(e) => setFormRefNumber(e.target.value)}
-                      className="w-full px-3 py-1.5 text-xs bg-slate-50/70 border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 font-mono text-slate-800"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      Measurement Date
-                    </label>
-                    <input
-                      type="date"
-                      value={formDate}
-                      onChange={(e) => setFormDate(e.target.value)}
-                      className="w-full px-3 py-1.5 text-xs bg-slate-50/70 border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 text-slate-800 font-medium"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Work / Item Description <span className="text-rose-500">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. 12mm thick internal cement plaster (1:4) with sponge finish"
-                    value={formItemDesc}
-                    onChange={(e) => setFormItemDesc(e.target.value)}
-                    className="w-full px-3 py-1.5 text-xs bg-slate-50/70 border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 text-slate-800"
+                  <MeasurementFormFields
+                    values={formValues}
+                    onChange={updateForm}
+                    grossQuantity={calculatedFormGross}
+                    netQuantity={calculatedFormNet}
+                    setUnitFromType
+                    showExtraFields
+                    detailsOpen={Boolean(formRefNumber || formNotes)}
                   />
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      Measurement Element / Type
-                    </label>
-                    <select
-                      value={formMeasurementType}
-                      onChange={(e) => setFormMeasurementType(e.target.value)}
-                      className="w-full px-3 py-1.5 text-xs bg-slate-50/70 border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 font-medium text-slate-800"
-                    >
-                      {MEASUREMENT_TYPE_GROUPS.map((grp) => (
-                        <optgroup key={grp.category} label={`🔹 ${grp.category}`}>
-                          {grp.types.map((t) => (
-                            <option key={t.code} value={t.code}>
-                              {t.label}
-                            </option>
-                          ))}
-                        </optgroup>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      Calculation Formula
-                    </label>
-                    <select
-                      value={formFormula}
-                      onChange={(e) => setFormFormula(e.target.value)}
-                      className="w-full px-3 py-1.5 text-xs bg-slate-50/70 border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 font-semibold text-slate-800"
-                    >
-                      <option value="AREA">AREA (N × L × H/B)</option>
-                      <option value="VOLUME">VOLUME (N × L × B × H)</option>
-                      <option value="LENGTH">LENGTH (N × L)</option>
-                      <option value="QUANTITY">QUANTITY (N × Unit Qty)</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <div className="flex items-center justify-between mb-1">
-                      <label className="block text-xs font-semibold text-slate-700">Unit of Measure</label>
-                      <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded border ${activeUnitMeta.badgeBg}`}>
-                        {activeUnitMeta.systemLabel}
-                      </span>
-                    </div>
-                    <select
-                      value={formUnit}
-                      onChange={(e) => {
-                        const newUnit = e.target.value;
-                        setFormUnit(newUnit);
-                        const meta = getUnitMetadata(newUnit);
-                        if (meta.formula) setFormFormula(meta.formula);
-                      }}
-                      className="w-full px-3 py-1.5 text-xs bg-slate-50/70 border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 font-bold text-slate-900"
-                    >
-                      {MEASUREMENT_UNIT_GROUPS.map((grp) => (
-                        <optgroup
-                          key={grp.system}
-                          label={`${grp.system === "IMPERIAL" ? "📐" : grp.system === "METRIC" ? "📏" : "📦"} ${grp.category} (${grp.badge})`}
-                        >
-                          {grp.units.map((u) => (
-                            <option key={u.code} value={u.code}>
-                              {u.label}
-                            </option>
-                          ))}
-                        </optgroup>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-
-                {/* Quick Unit Selection Bar (Segregated Systems) */}
-                <div className="p-2.5 bg-gradient-to-b from-slate-50 to-slate-100/70 rounded-xl border border-slate-200/90 space-y-2">
-                  <div className="flex flex-wrap items-center justify-between gap-1">
-                    <span className="text-[11px] font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
-                      <Ruler className="w-3.5 h-3.5 text-amber-600" />
-                      Quick Unit Selection (Segregated Systems)
-                    </span>
-                    <span className="text-[10px] text-slate-500">
-                      Click any unit to auto-apply formula & dimension units
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-1 lg:grid-cols-3 gap-2">
-                    {/* Imperial / FPS (Square Feet, Inch, CFT, RFT) */}
-                    <div className="flex flex-wrap items-center gap-1 bg-amber-50/90 border border-amber-200/90 rounded-lg p-1.5">
-                      <span className="text-[10px] font-black text-amber-900 uppercase tracking-tight px-1 flex items-center gap-1 w-full sm:w-auto">
-                        <span>📐</span> FPS / Imperial:
-                      </span>
-                      <div className="flex flex-wrap items-center gap-1">
-                        {MEASUREMENT_UNIT_GROUPS[0].units.map((u) => {
-                          const isSelected = formUnit.toUpperCase() === u.code;
-                          return (
-                            <button
-                              key={u.code}
-                              type="button"
-                              onClick={() => handleSelectQuickUnit(u.code, u.formula)}
-                              title={u.description}
-                              className={`px-2 py-0.5 rounded text-[11px] font-bold transition flex items-center gap-1 ${
-                                isSelected
-                                  ? "bg-amber-600 text-white shadow-sm ring-2 ring-amber-500/40"
-                                  : "bg-white text-amber-950 border border-amber-200/80 hover:bg-amber-100"
-                              }`}
-                            >
-                              <span>{u.code}</span>
-                              <span className={`text-[9px] ${isSelected ? "text-amber-100" : "text-amber-700"}`}>
-                                ({u.dimUnit})
-                              </span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    {/* Metric System (MKS / SI - MM, SQM, CUM, RMT) */}
-                    <div className="flex flex-wrap items-center gap-1 bg-blue-50/90 border border-blue-200/90 rounded-lg p-1.5">
-                      <span className="text-[10px] font-black text-blue-900 uppercase tracking-tight px-1 flex items-center gap-1 w-full sm:w-auto">
-                        <span>📏</span> Metric (SI):
-                      </span>
-                      <div className="flex flex-wrap items-center gap-1">
-                        {MEASUREMENT_UNIT_GROUPS[1].units.map((u) => {
-                          const isSelected = formUnit.toUpperCase() === u.code;
-                          return (
-                            <button
-                              key={u.code}
-                              type="button"
-                              onClick={() => handleSelectQuickUnit(u.code, u.formula)}
-                              title={u.description}
-                              className={`px-2 py-0.5 rounded text-[11px] font-bold transition flex items-center gap-1 ${
-                                isSelected
-                                  ? "bg-blue-600 text-white shadow-sm ring-2 ring-blue-500/40"
-                                  : "bg-white text-blue-950 border border-blue-200/80 hover:bg-blue-100"
-                              }`}
-                            >
-                              <span>{u.code}</span>
-                              <span className={`text-[9px] ${isSelected ? "text-blue-100" : "text-blue-700"}`}>
-                                ({u.dimUnit})
-                              </span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    {/* Counts, Bulk & Site Units */}
-                    <div className="flex flex-wrap items-center gap-1 bg-emerald-50/90 border border-emerald-200/90 rounded-lg p-1.5">
-                      <span className="text-[10px] font-black text-emerald-900 uppercase tracking-tight px-1 flex items-center gap-1 w-full sm:w-auto">
-                        <span>📦</span> Counts & Bulk:
-                      </span>
-                      <div className="flex flex-wrap items-center gap-1">
-                        {MEASUREMENT_UNIT_GROUPS[2].units.map((u) => {
-                          const isSelected = formUnit.toUpperCase() === u.code;
-                          return (
-                            <button
-                              key={u.code}
-                              type="button"
-                              onClick={() => handleSelectQuickUnit(u.code, u.formula)}
-                              title={u.description}
-                              className={`px-2 py-0.5 rounded text-[11px] font-bold transition flex items-center gap-1 ${
-                                isSelected
-                                  ? "bg-emerald-600 text-white shadow-sm ring-2 ring-emerald-500/40"
-                                  : "bg-white text-emerald-950 border border-emerald-200/80 hover:bg-emerald-100"
-                              }`}
-                            >
-                              <span>{u.code}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Dimension Inputs & Calculation */}
-                <div className="p-3 bg-slate-50/80 rounded-xl border border-slate-200/90 space-y-2.5">
-                  <div className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center justify-between">
-                    <div className="flex items-center gap-1.5 text-slate-900">
-                      <Calculator className="w-4 h-4 text-amber-600" />
-                      <span>Dimensions & Quantity Calculation</span>
-                    </div>
-                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded border ${activeUnitMeta.badgeBg}`}>
-                      Active Unit: {activeUnitMeta.code} · Dimensions in {activeUnitMeta.dimUnit} ({activeUnitMeta.systemLabel})
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-                    <div>
-                      <div className="flex items-center justify-between mb-1 min-h-[16px]">
-                        <label className="text-[11px] font-bold text-slate-700">Count</label>
-                        <span className="text-[10px] text-slate-400 font-medium">Nos</span>
-                      </div>
-                      <input
-                        type="number"
-                        min="1"
-                        step="1"
-                        value={formCount}
-                        onChange={(e) => setFormCount(e.target.value)}
-                        className="w-full px-2 py-1 text-xs bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500 font-mono text-center font-bold text-slate-800"
-                      />
-                    </div>
-
-                    <div>
-                      <div className="flex items-center justify-between mb-1 min-h-[16px]">
-                        <label className="text-[11px] font-bold text-slate-700">Length (L)</label>
-                        <span className="text-[10px] text-slate-500 font-medium">{activeUnitMeta.dimUnit}</span>
-                      </div>
-                      <input
-                        type="number"
-                        min="0"
-                        step="0.001"
-                        value={formLength}
-                        onChange={(e) => setFormLength(e.target.value)}
-                        className="w-full px-2 py-1 text-xs bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500 font-mono text-center font-bold text-slate-800"
-                      />
-                    </div>
-
-                    <div>
-                      <div className="flex items-center justify-between mb-1 min-h-[16px]">
-                        <label className="text-[11px] font-bold text-slate-700">Breadth (B)</label>
-                        <span className="text-[10px] text-slate-500 font-medium">{activeUnitMeta.dimUnit}</span>
-                      </div>
-                      <input
-                        type="number"
-                        min="0"
-                        step="0.001"
-                        placeholder="Optional"
-                        value={formBreadth}
-                        onChange={(e) => setFormBreadth(e.target.value)}
-                        className="w-full px-2 py-1 text-xs bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500 font-mono text-center font-medium text-slate-800"
-                      />
-                    </div>
-
-                    <div>
-                      <div className="flex items-center justify-between mb-1 min-h-[16px]">
-                        <label className="text-[11px] font-bold text-slate-700">Height / Depth (H)</label>
-                        <span className="text-[10px] text-slate-500 font-medium">{activeUnitMeta.dimUnit}</span>
-                      </div>
-                      <input
-                        type="number"
-                        min="0"
-                        step="0.001"
-                        placeholder="Optional"
-                        value={formDepth}
-                        onChange={(e) => setFormDepth(e.target.value)}
-                        className="w-full px-2 py-1 text-xs bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500 font-mono text-center font-medium text-slate-800"
-                      />
-                    </div>
-
-                    <div className="col-span-2 sm:col-span-1">
-                      <div className="flex items-center justify-between mb-1 min-h-[16px]">
-                        <label className="text-[11px] font-bold text-rose-700">Deduction (−)</label>
-                        <span className="text-[10px] text-rose-500 font-medium">{activeUnitMeta.code}</span>
-                      </div>
-                      <input
-                        type="number"
-                        min="0"
-                        step="0.001"
-                        placeholder="0.00"
-                        value={formDeduction}
-                        onChange={(e) => setFormDeduction(e.target.value)}
-                        className="w-full px-2 py-1 text-xs bg-white border border-rose-200 rounded-lg focus:ring-2 focus:ring-rose-400 font-mono text-center font-bold text-rose-600"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Realtime Formula & Quantity Breakdown */}
-                  <div className="mt-1.5 pt-2 border-t border-slate-200/80 flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <div className="flex items-center gap-2 text-slate-600 font-medium">
-                      <span>Gross: <strong className="font-mono text-slate-800">{formatQuantity(calculatedFormGross)}</strong></span>
-                      <span className="text-slate-400 font-black">−</span>
-                      <span>Ded: <strong className="font-mono text-rose-600">{formatQuantity(Number(formDeduction) || 0)}</strong></span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-slate-700 font-bold text-xs">Net Billable Quantity:</span>
-                      <span className="px-2.5 py-0.5 rounded-lg bg-emerald-100 border border-emerald-300 text-emerald-950 font-mono font-black text-sm shadow-xs">
-                        {formatQuantity(calculatedFormNet)} {formUnit}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Rate & Total Amount - Perfectly Aligned */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                  <div>
-                    <div className="flex items-center justify-between mb-1">
-                      <label className="block text-xs font-bold text-slate-700">
-                        Agreed Unit Rate <span className="text-rose-500">*</span>
-                      </label>
-                      <span className="text-[11px] text-slate-500 font-medium">
-                        ₹ per {formUnit}
-                      </span>
-                    </div>
-                    <div className="relative">
-                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-bold text-xs select-none">₹</span>
-                      <input
-                        type="number"
-                        required
-                        min="0.01"
-                        step="0.01"
-                        placeholder="0.00"
-                        value={formRateRupees}
-                        onChange={(e) => setFormRateRupees(e.target.value)}
-                        className="w-full pl-7 pr-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500 font-mono font-bold text-slate-800 h-[36px]"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <div className="flex items-center justify-between mb-1">
-                      <label className="block text-xs font-bold text-amber-950">
-                        Computed Work Total
-                      </label>
-                      <span className="text-[11px] text-amber-800 font-medium">
-                        Net Qty × Agreed Rate
-                      </span>
-                    </div>
-                    <div className="h-[36px] px-3 bg-gradient-to-r from-amber-50 to-amber-100/80 rounded-lg border border-amber-300/80 flex items-center justify-between shadow-xs">
-                      <span className="text-[11px] font-bold text-amber-900 uppercase tracking-tight">Total Amount:</span>
-                      <span className="text-base font-black text-amber-950 font-mono">
-                        ₹{calculatedFormTotalRupees.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <label className="block text-xs font-semibold text-slate-700">Site Notes / Remarks</label>
-                    <span className="text-[10px] text-slate-400">Optional specifications, location or elevation</span>
-                  </div>
-                  <textarea
-                    rows={2}
-                    value={formNotes}
-                    onChange={(e) => setFormNotes(e.target.value)}
-                    placeholder="e.g. Specific grid line, 1st floor exterior, 1:4 cement mortar with waterproofing compound..."
-                    className="w-full px-3 py-1.5 text-xs bg-slate-50/70 border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 resize-none text-slate-800"
-                  />
-                </div>
-                </div>
-
-                {/* Modal Footer */}
-                <div className="px-5 sm:px-6 py-3 bg-slate-50/95 border-t border-slate-200 flex items-center justify-between shrink-0">
-                  <div className="hidden sm:flex items-center gap-2 text-xs">
-                    <span className="text-slate-500">Summary:</span>
-                    <span className="font-mono font-bold text-slate-800 bg-white px-2 py-0.5 rounded border border-slate-200">
-                      {formatQuantity(calculatedFormNet)} {formUnit}
-                    </span>
-                    <span className="text-slate-400">×</span>
-                    <span className="font-mono font-bold text-slate-800 bg-white px-2 py-0.5 rounded border border-slate-200">
-                      ₹{Number(formRateRupees || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
-                    </span>
-                    <span className="text-slate-400">=</span>
-                    <span className="font-mono font-black text-amber-800 bg-amber-100/80 px-2 py-0.5 rounded border border-amber-300">
-                      ₹{calculatedFormTotalRupees.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
-                    </span>
-                  </div>
-
+                <div className="px-4 sm:px-6 py-3 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3 shrink-0">
+                  {formTotalLine}
                   <div className="flex items-center gap-2 ml-auto">
                     <button
-                      type="button"
-                      onClick={() => setShowAddEntryModal(false)}
-                      className="px-4 py-2 text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-200/70 rounded-xl transition"
+                      type="submit"
+                      value="next"
+                      disabled={actionLoading}
+                      className="px-4 py-2.5 text-sm font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-100 rounded-xl transition disabled:opacity-60"
                     >
-                      Cancel
+                      Save and add next
                     </button>
                     <button
                       type="submit"
                       disabled={actionLoading}
-                      className="px-5 py-2 text-xs font-bold text-slate-950 bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-500 hover:to-amber-600 rounded-xl shadow-md shadow-amber-500/20 active:scale-95 transition flex items-center gap-1.5"
+                      className="px-5 py-2.5 text-sm font-bold text-slate-950 bg-amber-500 hover:bg-amber-400 rounded-xl transition disabled:opacity-60"
                     >
-                      <Check className="w-4 h-4 text-slate-950" />
-                      <span>{actionLoading ? "Saving..." : "Record Measurement"}</span>
+                      {actionLoading ? "Saving..." : "Save"}
                     </button>
                   </div>
                 </div>
@@ -3292,455 +2782,78 @@ export default function MeasurementBookPage() {
         {/* 4. EDIT MEASUREMENT MODAL (WITH MANDATORY REASON) */}
         {showEditEntryModal && activeEntry && (
           <div className="fixed inset-0 z-[70] flex items-center justify-center p-3 sm:p-6 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-150">
-            <div className="bg-white rounded-2xl max-w-4xl w-full shadow-2xl border border-slate-200/90 max-h-[92dvh] flex flex-col overflow-hidden animate-in zoom-in-95 duration-150">
-              {/* Modal Header */}
-              <div className="flex items-center justify-between px-5 sm:px-6 py-4 border-b border-slate-100 bg-white shrink-0">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-600 shadow-sm shrink-0">
-                    <Edit2 className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <h2 className="text-base font-bold text-slate-900 tracking-tight">Edit Measurement Entry</h2>
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 border border-blue-200">
-                        v{activeEntry.version} · Audit Tracked
-                      </span>
-                    </div>
-                    <p className="text-xs text-slate-500">
-                      Update measurements safely — every change saves a permanent version record
-                    </p>
-                  </div>
-                </div>
+            <div className="bg-white rounded-2xl max-w-2xl w-full shadow-2xl border border-slate-200/90 max-h-[92dvh] flex flex-col overflow-hidden animate-in zoom-in-95 duration-150">
+              <div className="flex items-center justify-between px-5 sm:px-6 py-3.5 border-b border-slate-200 shrink-0">
+                <h2 className="text-lg font-bold text-slate-900">Edit measurement</h2>
                 <button
                   type="button"
                   onClick={() => setShowEditEntryModal(false)}
-                  className="w-8 h-8 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center transition"
-                  aria-label="Close modal"
+                  className="w-9 h-9 rounded-full text-slate-500 hover:text-slate-800 hover:bg-slate-100 flex items-center justify-center transition"
+                  aria-label="Close"
                 >
-                  <X className="w-4 h-4" />
+                  <X className="w-5 h-5" />
                 </button>
               </div>
 
               <form onSubmit={handleEditMeasurementSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
-                <div className="p-4 sm:px-6 sm:py-3.5 overflow-y-auto space-y-3 flex-1">
-                  {/* Notice for Supervisor vs Admin */}
-                  <div className="p-2.5 bg-blue-50/80 border border-blue-200/90 rounded-xl text-xs text-blue-900 flex items-start gap-2.5">
-                    <ShieldCheck className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
-                    <div>
-                      <span className="font-bold">Protected Record:</span> Existing measurements are never overwritten silently. Every edit requires a brief reason and saves a permanent version in Change History.
-                      {currentUser?.role === "SITE_SUPERVISOR" && (
-                        <span className="block mt-1 font-semibold text-amber-900">
-                          Note: As Site Supervisor, modifying approved records will automatically generate a Change Request for Admin approval.
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* MANDATORY REASON FIELD */}
-                  <div className="p-3 bg-amber-50/80 border-2 border-amber-300 rounded-xl space-y-1">
-                    <label className="block text-xs font-bold text-amber-950">
-                      Reason for Edit (Required) <span className="text-rose-600">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="e.g. Wall height adjusted following on-site remeasurement..."
-                      value={mandatoryReason}
-                      onChange={(e) => setMandatoryReason(e.target.value)}
-                      className="w-full px-3 py-1.5 text-xs bg-white border border-amber-300 rounded-lg focus:ring-2 focus:ring-amber-500 font-medium text-slate-900"
-                    />
-                    <span className="text-[10px] text-amber-800 block">
-                      This note is saved permanently in Change History for transparency.
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">
-                        Component / Entry Name <span className="text-rose-500">*</span>
+                <div className="p-4 sm:px-6 overflow-y-auto space-y-4 flex-1">
+                  {formErrorBanner}
+                  {currentUser?.role === "SITE_SUPERVISOR" && (
+                    <p className="text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                      If this measurement is already verified or approved, your change goes to an admin for approval first.
+                    </p>
+                  )}
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div className="sm:col-span-2">
+                      <label htmlFor="mb-reason" className="block text-xs font-semibold text-slate-700 mb-1">
+                        Why are you changing it? <span className="text-rose-600">*</span>
                       </label>
                       <input
+                        id="mb-reason"
                         type="text"
                         required
-                        value={formEntryName}
-                        onChange={(e) => setFormEntryName(e.target.value)}
-                        className="w-full px-3 py-1.5 text-xs bg-slate-50/70 border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 font-semibold text-slate-900"
+                        placeholder="e.g. Wall height measured again"
+                        value={mandatoryReason}
+                        onChange={(e) => setMandatoryReason(e.target.value)}
+                        className={measurementInputClass}
                       />
                     </div>
-
                     <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">Measurement Date</label>
+                      <label htmlFor="mb-edit-date" className="block text-xs font-semibold text-slate-700 mb-1">Date</label>
                       <input
+                        id="mb-edit-date"
                         type="date"
                         value={formDate}
                         onChange={(e) => setFormDate(e.target.value)}
-                        className="w-full px-3 py-1.5 text-xs bg-slate-50/70 border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 text-slate-800 font-medium"
+                        className={measurementInputClass}
                       />
                     </div>
                   </div>
 
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      Work / Item Description <span className="text-rose-500">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={formItemDesc}
-                      onChange={(e) => setFormItemDesc(e.target.value)}
-                      className="w-full px-3 py-1.5 text-xs bg-slate-50/70 border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 text-slate-800"
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">
-                        Measurement Element / Type
-                      </label>
-                      <select
-                        value={formMeasurementType}
-                        onChange={(e) => setFormMeasurementType(e.target.value)}
-                        className="w-full px-3 py-1.5 text-xs bg-slate-50/70 border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 font-medium text-slate-800"
-                      >
-                        {MEASUREMENT_TYPE_GROUPS.map((grp) => (
-                          <optgroup key={grp.category} label={`🔹 ${grp.category}`}>
-                            {grp.types.map((t) => (
-                              <option key={t.code} value={t.code}>
-                                {t.label}
-                              </option>
-                            ))}
-                          </optgroup>
-                        ))}
-                      </select>
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">Calculation Formula</label>
-                      <select
-                        value={formFormula}
-                        onChange={(e) => setFormFormula(e.target.value)}
-                        className="w-full px-3 py-1.5 text-xs bg-slate-50/70 border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 font-semibold text-slate-800"
-                      >
-                        <option value="AREA">AREA (N × L × H/B)</option>
-                        <option value="VOLUME">VOLUME (N × L × B × H)</option>
-                        <option value="LENGTH">LENGTH (N × L)</option>
-                        <option value="QUANTITY">QUANTITY (N × Unit Qty)</option>
-                      </select>
-                    </div>
-
-                    <div>
-                      <div className="flex items-center justify-between mb-1">
-                        <label className="block text-xs font-semibold text-slate-700">Unit of Measure</label>
-                        <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded border ${activeUnitMeta.badgeBg}`}>
-                          {activeUnitMeta.systemLabel}
-                        </span>
-                      </div>
-                      <select
-                        value={formUnit}
-                        onChange={(e) => {
-                          const newUnit = e.target.value;
-                          setFormUnit(newUnit);
-                          const meta = getUnitMetadata(newUnit);
-                          if (meta.formula) setFormFormula(meta.formula);
-                        }}
-                        className="w-full px-3 py-1.5 text-xs bg-slate-50/70 border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 font-bold text-slate-900"
-                      >
-                        {MEASUREMENT_UNIT_GROUPS.map((grp) => (
-                          <optgroup
-                            key={grp.system}
-                            label={`${grp.system === "IMPERIAL" ? "📐" : grp.system === "METRIC" ? "📏" : "📦"} ${grp.category} (${grp.badge})`}
-                          >
-                            {grp.units.map((u) => (
-                              <option key={u.code} value={u.code}>
-                                {u.label}
-                              </option>
-                            ))}
-                          </optgroup>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-
-                  {/* Quick Unit Selection Bar in Edit Modal */}
-                  <div className="p-2.5 bg-gradient-to-b from-slate-50 to-slate-100/70 rounded-xl border border-slate-200/90 space-y-2">
-                    <div className="flex flex-wrap items-center justify-between gap-1">
-                      <span className="text-[11px] font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
-                        <Ruler className="w-3.5 h-3.5 text-blue-600" />
-                        Quick Unit Selection (Segregated Systems)
-                      </span>
-                      <span className="text-[10px] text-slate-500">
-                        Click any unit to auto-apply formula & dimension units
-                      </span>
-                    </div>
-
-                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-2">
-                      {/* Imperial / FPS (Square Feet, Inch, CFT, RFT) */}
-                      <div className="flex flex-wrap items-center gap-1 bg-amber-50/90 border border-amber-200/90 rounded-lg p-1.5">
-                        <span className="text-[10px] font-black text-amber-900 uppercase tracking-tight px-1 flex items-center gap-1 w-full sm:w-auto">
-                          <span>📐</span> FPS / Imperial:
-                        </span>
-                        <div className="flex flex-wrap items-center gap-1">
-                          {MEASUREMENT_UNIT_GROUPS[0].units.map((u) => {
-                            const isSelected = formUnit.toUpperCase() === u.code;
-                            return (
-                              <button
-                                key={u.code}
-                                type="button"
-                                onClick={() => handleSelectQuickUnit(u.code, u.formula)}
-                                title={u.description}
-                                className={`px-2 py-0.5 rounded text-[11px] font-bold transition flex items-center gap-1 ${
-                                  isSelected
-                                    ? "bg-amber-600 text-white shadow-sm ring-2 ring-amber-500/40"
-                                    : "bg-white text-amber-950 border border-amber-200/80 hover:bg-amber-100"
-                                }`}
-                              >
-                                <span>{u.code}</span>
-                                <span className={`text-[9px] ${isSelected ? "text-amber-100" : "text-amber-700"}`}>
-                                  ({u.dimUnit})
-                                </span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-
-                      {/* Metric System (MKS / SI - MM, SQM, CUM, RMT) */}
-                      <div className="flex flex-wrap items-center gap-1 bg-blue-50/90 border border-blue-200/90 rounded-lg p-1.5">
-                        <span className="text-[10px] font-black text-blue-900 uppercase tracking-tight px-1 flex items-center gap-1 w-full sm:w-auto">
-                          <span>📏</span> Metric (SI):
-                        </span>
-                        <div className="flex flex-wrap items-center gap-1">
-                          {MEASUREMENT_UNIT_GROUPS[1].units.map((u) => {
-                            const isSelected = formUnit.toUpperCase() === u.code;
-                            return (
-                              <button
-                                key={u.code}
-                                type="button"
-                                onClick={() => handleSelectQuickUnit(u.code, u.formula)}
-                                title={u.description}
-                                className={`px-2 py-0.5 rounded text-[11px] font-bold transition flex items-center gap-1 ${
-                                  isSelected
-                                    ? "bg-blue-600 text-white shadow-sm ring-2 ring-blue-500/40"
-                                    : "bg-white text-blue-950 border border-blue-200/80 hover:bg-blue-100"
-                                }`}
-                              >
-                                <span>{u.code}</span>
-                                <span className={`text-[9px] ${isSelected ? "text-blue-100" : "text-blue-700"}`}>
-                                  ({u.dimUnit})
-                                </span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-
-                      {/* Counts, Bulk & Site Units */}
-                      <div className="flex flex-wrap items-center gap-1 bg-emerald-50/90 border border-emerald-200/90 rounded-lg p-1.5">
-                        <span className="text-[10px] font-black text-emerald-900 uppercase tracking-tight px-1 flex items-center gap-1 w-full sm:w-auto">
-                          <span>📦</span> Counts & Bulk:
-                        </span>
-                        <div className="flex flex-wrap items-center gap-1">
-                          {MEASUREMENT_UNIT_GROUPS[2].units.map((u) => {
-                            const isSelected = formUnit.toUpperCase() === u.code;
-                            return (
-                              <button
-                                key={u.code}
-                                type="button"
-                                onClick={() => handleSelectQuickUnit(u.code, u.formula)}
-                                title={u.description}
-                                className={`px-2 py-0.5 rounded text-[11px] font-bold transition flex items-center gap-1 ${
-                                  isSelected
-                                    ? "bg-emerald-600 text-white shadow-sm ring-2 ring-emerald-500/40"
-                                    : "bg-white text-emerald-950 border border-emerald-200/80 hover:bg-emerald-100"
-                                }`}
-                              >
-                                <span>{u.code}</span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Dimensions & Modification Calculation */}
-                  <div className="p-3 bg-slate-50/80 rounded-xl border border-slate-200/90 space-y-2.5">
-                    <div className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center justify-between">
-                      <div className="flex items-center gap-1.5 text-slate-900">
-                        <Calculator className="w-4 h-4 text-blue-600" />
-                        <span>Dimensions & Modification Calculation</span>
-                      </div>
-                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded border ${activeUnitMeta.badgeBg}`}>
-                        Active Unit: {activeUnitMeta.code} · Dimensions in {activeUnitMeta.dimUnit} ({activeUnitMeta.systemLabel})
-                      </span>
-                    </div>
-
-                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-                      <div>
-                        <div className="flex items-center justify-between mb-1 min-h-[16px]">
-                          <label className="text-[11px] font-bold text-slate-700">Count</label>
-                          <span className="text-[10px] text-slate-400 font-medium">Nos</span>
-                        </div>
-                        <input
-                          type="number"
-                          min="1"
-                          step="1"
-                          value={formCount}
-                          onChange={(e) => setFormCount(e.target.value)}
-                          className="w-full px-2 py-1 text-xs bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 font-mono text-center font-bold text-slate-800"
-                        />
-                      </div>
-
-                      <div>
-                        <div className="flex items-center justify-between mb-1 min-h-[16px]">
-                          <label className="text-[11px] font-bold text-slate-700">Length (L)</label>
-                          <span className="text-[10px] text-slate-500 font-medium">{activeUnitMeta.dimUnit}</span>
-                        </div>
-                        <input
-                          type="number"
-                          step="0.001"
-                          value={formLength}
-                          onChange={(e) => setFormLength(e.target.value)}
-                          className="w-full px-2 py-1 text-xs bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 font-mono text-center font-bold text-slate-800"
-                        />
-                      </div>
-
-                      <div>
-                        <div className="flex items-center justify-between mb-1 min-h-[16px]">
-                          <label className="text-[11px] font-bold text-slate-700">Breadth (B)</label>
-                          <span className="text-[10px] text-slate-500 font-medium">{activeUnitMeta.dimUnit}</span>
-                        </div>
-                        <input
-                          type="number"
-                          step="0.001"
-                          placeholder="Optional"
-                          value={formBreadth}
-                          onChange={(e) => setFormBreadth(e.target.value)}
-                          className="w-full px-2 py-1 text-xs bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 font-mono text-center font-medium text-slate-800"
-                        />
-                      </div>
-
-                      <div>
-                        <div className="flex items-center justify-between mb-1 min-h-[16px]">
-                          <label className="text-[11px] font-bold text-slate-700">Height / Depth (H)</label>
-                          <span className="text-[10px] text-slate-500 font-medium">{activeUnitMeta.dimUnit}</span>
-                        </div>
-                        <input
-                          type="number"
-                          step="0.001"
-                          placeholder="Optional"
-                          value={formDepth}
-                          onChange={(e) => setFormDepth(e.target.value)}
-                          className="w-full px-2 py-1 text-xs bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 font-mono text-center font-medium text-slate-800"
-                        />
-                      </div>
-
-                      <div className="col-span-2 sm:col-span-1">
-                        <div className="flex items-center justify-between mb-1 min-h-[16px]">
-                          <label className="text-[11px] font-bold text-rose-700">Deduction (−)</label>
-                          <span className="text-[10px] text-rose-500 font-medium">{activeUnitMeta.code}</span>
-                        </div>
-                        <input
-                          type="number"
-                          step="0.001"
-                          placeholder="0.00"
-                          value={formDeduction}
-                          onChange={(e) => setFormDeduction(e.target.value)}
-                          className="w-full px-2 py-1 text-xs bg-white border border-rose-200 rounded-lg focus:ring-2 focus:ring-rose-400 font-mono text-center font-bold text-rose-600"
-                        />
-                      </div>
-                    </div>
-
-                    {/* Realtime Formula & Quantity Breakdown */}
-                    <div className="mt-1.5 pt-2 border-t border-slate-200/80 flex flex-wrap items-center justify-between gap-2 text-xs">
-                      <div className="flex items-center gap-2 text-slate-600 font-medium">
-                        <span>Gross: <strong className="font-mono text-slate-800">{formatQuantity(calculatedFormGross)}</strong></span>
-                        <span className="text-slate-400 font-black">−</span>
-                        <span>Ded: <strong className="font-mono text-rose-600">{formatQuantity(Number(formDeduction) || 0)}</strong></span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-slate-700 font-bold text-xs">New Net Billable:</span>
-                        <span className="px-2.5 py-0.5 rounded-lg bg-emerald-100 border border-emerald-300 text-emerald-950 font-mono font-black text-sm shadow-xs">
-                          {formatQuantity(calculatedFormNet)} {formUnit}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Rate & Total Amount - Perfectly Aligned */}
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                    <div>
-                      <div className="flex items-center justify-between mb-1">
-                        <label className="block text-xs font-bold text-slate-700">
-                          Agreed Unit Rate <span className="text-rose-500">*</span>
-                        </label>
-                        <span className="text-[11px] text-slate-500 font-medium">
-                          ₹ per {formUnit}
-                        </span>
-                      </div>
-                      <div className="relative">
-                        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-bold text-xs select-none">₹</span>
-                        <input
-                          type="number"
-                          step="0.01"
-                          value={formRateRupees}
-                          onChange={(e) => setFormRateRupees(e.target.value)}
-                          className="w-full pl-7 pr-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 font-mono font-bold text-slate-800 h-[36px]"
-                        />
-                      </div>
-                    </div>
-
-                    <div>
-                      <div className="flex items-center justify-between mb-1">
-                        <label className="block text-xs font-bold text-blue-950">
-                          Computed Work Total
-                        </label>
-                        <span className="text-[11px] text-blue-800 font-medium">
-                          Net Qty × Agreed Rate
-                        </span>
-                      </div>
-                      <div className="h-[36px] px-3 bg-gradient-to-r from-blue-50 to-blue-100/80 rounded-lg border border-blue-300/80 flex items-center justify-between shadow-xs">
-                        <span className="text-[11px] font-bold text-blue-900 uppercase tracking-tight">Total Amount:</span>
-                        <span className="text-base font-black text-blue-950 font-mono">
-                          ₹{calculatedFormTotalRupees.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
+                  <MeasurementFormFields
+                    values={{ ...formValues, entryName: formEntryName }}
+                    onChange={updateForm}
+                    grossQuantity={calculatedFormGross}
+                    netQuantity={calculatedFormNet}
+                  />
                 </div>
 
-                {/* Modal Footer */}
-                <div className="px-5 sm:px-6 py-3 bg-slate-50/95 border-t border-slate-200 flex items-center justify-between shrink-0">
-                  <div className="hidden sm:flex items-center gap-2 text-xs">
-                    <span className="text-slate-500">New Total:</span>
-                    <span className="font-mono font-bold text-slate-800 bg-white px-2 py-0.5 rounded border border-slate-200">
-                      {formatQuantity(calculatedFormNet)} {formUnit}
-                    </span>
-                    <span className="text-slate-400">×</span>
-                    <span className="font-mono font-bold text-slate-800 bg-white px-2 py-0.5 rounded border border-slate-200">
-                      ₹{Number(formRateRupees || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
-                    </span>
-                    <span className="text-slate-400">=</span>
-                    <span className="font-mono font-black text-blue-900 bg-blue-100/80 px-2 py-0.5 rounded border border-blue-300">
-                      ₹{calculatedFormTotalRupees.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
-                    </span>
-                  </div>
-
+                <div className="px-4 sm:px-6 py-3 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3 shrink-0">
+                  {formTotalLine}
                   <div className="flex items-center gap-2 ml-auto">
                     <button
                       type="button"
                       onClick={() => setShowEditEntryModal(false)}
-                      className="px-4 py-2 text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-200/70 rounded-xl transition"
+                      className="px-4 py-2.5 text-sm font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-200/70 rounded-xl transition"
                     >
                       Cancel
                     </button>
                     <button
                       type="submit"
                       disabled={actionLoading}
-                      className="px-5 py-2 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-md shadow-blue-500/20 active:scale-95 transition flex items-center gap-1.5"
+                      className="px-5 py-2.5 text-sm font-bold text-slate-950 bg-amber-500 hover:bg-amber-400 rounded-xl transition disabled:opacity-60"
                     >
-                      <Check className="w-4 h-4 text-white" />
-                      <span>{actionLoading ? "Saving..." : "Save Measurement Update"}</span>
+                      {actionLoading ? "Saving..." : "Save changes"}
                     </button>
                   </div>
                 </div>
